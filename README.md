@@ -12,7 +12,36 @@
 
 [在线查看授课课件（PDF）](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E7%BD%91%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [查看美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
 
+[学生提交流程](#学生怎样提交) · [贡献者名单](#贡献者名单) · [测试文档列表](#测试文档列表)
+
 ![局域网擂台游戏内地图素材](./assets/arena.jpg)
+
+## 学生怎样提交
+
+1. 在原仓库点 **Fork**，把仓库复制到自己的 GitHub 账号。修改前同步上游 `develop`，在自己的 Fork 从 `develop` 建分支，例如 `feature/supply-pickup`。
+2. 一次 PR 提交一个主题。改完后按[测试流程](./test-reports/README.md)验证，从[报告模板](./test-reports/TEMPLATE.md)复制一份到 `test-reports/`，并在下方补上贡献者和报告索引。
+3. 发 PR 时检查 **base repository** 为 `Nicodemus-Lau/self_game`、**base** 为 `develop`，**head** 为你 Fork 里的改动分支。标题写成 `[类型] 改动摘要`，例如 `[机制] 增加一次性回血补给`。
+4. 用 [PR 模板](./.github/pull_request_template.md)写清**姓名、完整班级、GitHub 账号、具体改动、涉及文件和测试报告链接**。多人共创要逐人列出姓名、班级和各自负责的内容。
+5. 提交后等老师 `@Nicodemus-Lau` 审核。收到修改意见就把新提交推到同一个分支，并更新报告。通过审核后由老师合入 `develop`，供后续集成。
+
+仓库和 PR 是公开可见的。姓名和班级按课堂约定填写，截图与报告请去掉学号、联系方式、会话令牌等额外信息。在 PR 正文的报告链接使用自己 Fork 对应分支的完整文件链接，这样合并前老师也能打开。
+
+## 贡献者名单
+
+| 姓名或维护者账号 | 班级 | GitHub | 负责内容 |
+| --- | --- | --- | --- |
+| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目与审核 PR |
+
+每位学生在同一个 PR 中补一行姓名、班级、GitHub 账号和实际贡献。首页名单随审核通过的改动更新。
+
+## 测试文档列表
+
+[打开测试文档目录](./test-reports/) · [查看测试流程](./test-reports/README.md) · [使用报告模板](./test-reports/TEMPLATE.md)
+
+| 测试主题 | 提交者与班级 | 测试报告 |
+| --- | --- | --- |
+
+学生报告列表等待首次提交。请在对应 PR 中增加一行，用相对路径链接到本次报告，例如 `./test-reports/github-login-supply-pickup.md`。
 
 ## 开一局
 
