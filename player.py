@@ -1,5 +1,6 @@
-from dataclasses import dataclass, field
-from config import SPAWNS, SPAWN_SHIELD, ROLE_STATS
+from dataclasses import dataclass
+from config import (SPAWNS, SPAWN_SHIELD, ENERGY_MAX, ENERGY_START,
+                    ENERGY_CD_REDUCE, ULT_MIN_CD)
 
 @dataclass
 class Player:
@@ -9,11 +10,10 @@ class Player:
     slot: int
     seen: float
     team: int = 1
-    is_dummy: bool = False
     bonus_damage: int = 0
     x: float = 0
     y: float = 0
-    hp: int = 200
+    hp: int = 100
     score: int = 0
     facing: int = 1
     dx: int = 0
@@ -26,72 +26,64 @@ class Player:
     last_direction: tuple = (1, 0)
     revive_at: float = 0
     shield_until: float = 0
-    stats: dict = field(default_factory=lambda: ROLE_STATS[0], repr=False)
-    max_hp: int = 200
-    combo: int = 0
-    combo_until: float = 0
-    speed_boost: float = 1.0
-    boost_until: float = 0
+    invuln_until: float = 0
+    stun_until: float = 0
+    damage_dealt: int = 0
+    skill_ready_at: float = 0
+    skill_until: float = 0
     skill: bool = False
-    energy: int = 0
-    stunned_until: float = 0
-    skill_active_until: float = 0
-    skill_state: dict = field(default_factory=dict)
-    barrier: int = 0
-    barrier_until: float = 0
-    slow_until: float = 0
-    slow_factor: float = 1.0
-    # 破甲：在这之前受到的伤害按 vuln_factor 放大（娜琳铁膝挂上的减益）
-    vuln_until: float = 0
-    vuln_factor: float = 0.0
-    skill_speed: float = 1.0
-    zone_until: float = 0
-    zone_next: float = 0
-    zone_x: float = 0
-    zone_y: float = 0
-    zone_hit: set = field(default_factory=set)
-    spin_until: float = 0
-    spin_next: float = 0
-    spin_hits: dict = field(default_factory=dict)
-    burst_left: int = 0
-    burst_next: float = 0
-    burst_hit: set = field(default_factory=set)
+    guard_armed: bool = False
+    energy: int = ENERGY_START
+    ult_active: bool = False
+    dash_block_until: float = 0
+    ready: bool = False
+    zone_damage: float = 0
+    away: bool = False
+    # 方案 A 大招状态（见 ultimate-option-matrix.md）
+    charge_start: float = -1   # 蓄力起点，-1 表示未蓄力
+    roll_remaining: int = 0    # 剩余翻滚次数
+    roll_next_at: float = 0    # 下一次翻滚的最早时刻
+    grab_target_id: int = 0    # 我抓住的目标 id
+    grabbed_by_id: int = 0     # 抓住我的人 id
+    grabbed_until: float = 0   # 被抓住的结束时刻
+    marked_until: float = 0    # 标记失效时刻
+    marked_by: int = 0         # 标记来源小组
 
-    def __post_init__(self):
-        self.stats = ROLE_STATS[self.role]
-        self.max_hp = self.stats["hp"]
-        self.hp = self.max_hp
+    def gain_energy(self, amount, now):
+        """能量作为冷却加速器：获得即减冷却，但不早于下限；冷却已好时无意义。"""
+        self.energy = min(ENERGY_MAX, self.energy + amount)
+        if self.skill_ready_at <= now:
+            return
+        floor = now + ULT_MIN_CD
+        self.skill_ready_at = max(floor, self.skill_ready_at - amount * ENERGY_CD_REDUCE)
+
+    def halve_energy(self):
+        # 死亡惩罚：减半但不清零，劣势方留翻盘火种。
+        self.energy //= 2
 
     def spawn(self, now):
         self.x, self.y = SPAWNS[self.slot]
-        self.hp, self.revive_at = self.max_hp, 0
+        self.hp, self.revive_at = 100, 0
         self.bonus_damage = 0
         self.cooldown = now
         self.dash_ready_at = now
         self.facing, self.last_direction = 1, (1, 0)
         self.shield_until = now + SPAWN_SHIELD
-        self.combo, self.combo_until = 0, 0
-        self.speed_boost, self.boost_until = 1.0, 0
+        self.invuln_until = 0
+        self.stun_until = 0
+        self.skill_until = 0
         self.skill = False
-        self.energy = 0
-        self.stunned_until = 0
-        self.skill_active_until = 0
-        self.skill_state.clear()
-        self.skill_state["idle_since"] = now
-        self.barrier = 0
-        self.barrier_until = 0
-        self.slow_until = 0
-        self.slow_factor = 1.0
-        self.vuln_until = 0
-        self.vuln_factor = 0.0
-        self.skill_speed = 1.0
-        self.zone_until = 0
-        self.zone_next = 0
-        self.zone_hit.clear()
-        self.spin_until = 0
-        self.spin_hits.clear()
-        self.burst_left = 0
-        self.burst_next = 0
-        self.burst_hit.clear()
+        self.guard_armed = False
+        self.ult_active = False
+        self.zone_damage = 0
+        # 大招状态清零，避免复活后残留蓄力/翻滚/抓取/标记。
+        self.charge_start = -1
+        self.roll_remaining = 0
+        self.roll_next_at = 0
+        self.grab_target_id = 0
+        self.grabbed_by_id = 0
+        self.grabbed_until = 0
+        self.marked_until = 0
+        self.marked_by = 0
 
 

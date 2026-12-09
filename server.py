@@ -1,8 +1,9 @@
 """启动局域网擂台，Python 3.11+，仅标准库。"""
 import argparse, errno, ipaddress, threading, time, webbrowser
-from hub import MultiArena
+from room import Arena
 from web import ArenaServer, detect_ipv4, handler_class
 from rules.features import make_features
+from rules.errors import ErrorThrottle
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
@@ -15,19 +16,30 @@ def main():
     if not 1 <= args.port <= 65535:
         cli.error("端口须在 1 到 65535 之间。")
     addresses = [] if args.loopback else ([str(args.lan_ip)] if args.lan_ip else detect_ipv4())
-    hub, stopping = MultiArena(make_features(args.no_crates)), threading.Event()
+    arena, stopping = Arena(make_features(args.no_crates)), threading.Event()
 
     def simulate():
         last = time.monotonic()
+        throttle = ErrorThrottle()
         while not stopping.wait(.045):
             now = time.monotonic()
-            with hub.lock:
-                hub.step(now, min(.12, now-last))
+            # 单个 tick 的异常不能杀死模拟线程——否则全班的游戏世界永久冻结，
+            # 表现为"按键卡住、缩圈不动"，而 HTTP 还在响应，最难排查。
+            try:
+                with arena.lock:
+                    arena.step(now, min(.12, now-last))
+            except Exception as exc:
+                # 同类异常 5 秒内只记一条，否则 60 条事件日志 2.7 秒被冲满，
+                # 真出问题反而看不见——防御机制自己变成噪音源。
+                report = throttle.record(str(exc), now)
+                if report:
+                    with arena.lock:
+                        arena.event("server_error", error=report[0], count=report[1])
             last = now
 
     listen = "127.0.0.1" if args.loopback else "0.0.0.0"
     try:
-        handler = handler_class(hub, addresses)
+        handler = handler_class(arena, addresses)
         try:
             server = ArenaServer((listen,args.port),handler)
         except OSError as exc:

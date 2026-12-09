@@ -58,6 +58,7 @@
 | 谢广福 | 软件2504 | [baiye123434](https://github.com/baiye123434) | 游戏机制、触屏适配与前端特效 | [生命回复机制](./test-reports/regen.md) · [触屏摇杆](./test-reports/touch-controls.md) |
 | 罗俊杰 | 软件2502 | [Luo-j-j](https://github.com/Luo-j-j) | 3v3 决斗流程、六角色技能系统、账号与大厅、多对局调度、道具经济与数值配置 | [完整对战版本](./test-reports/luo-j-j-full-baseline.md) |
 | 姜怡聪 | 软件2502 | — | 共同参与完整对战版本的开发、联调与测试验证 | [完整对战版本](./test-reports/luo-j-j-full-baseline.md) |
+| 李远志 | 软件技术2502班 | [liyuanzhi-xiaoli](https://github.com/liyuanzhi-xiaoli) | 移动攻击闪避、顿帧击退硬直、六英雄专属武器与差异化大招、20 秒保底冷却；随机宝箱、武器拾取、能量加速、地形增益带、四阶段缩圈与团队占点；五阶段教学调度、全员准备开赛、MVP 结算与再来一局、教师台与观战页；六招专属特效与程序化音效、50 局数值校准、20 项回归自检与异常节流 | [完整对战版本](./test-reports/liyuanzhi-battle-system.md) |
 
 ## 许可证
 
