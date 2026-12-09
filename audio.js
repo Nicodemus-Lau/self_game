@@ -1,5 +1,5 @@
 // 程序化音效：零素材、离线可响。所有音色由 WebAudio 振荡器 + 噪声缓冲合成。
-// 设计依据见 E:\python\ultimate-feedback-design.md。数值均为 [PLACEHOLDER]，待真人 playtest。
+// 音色与时长为经验初值，需真人 playtest 后调整。
 // 只负责"听"，不读游戏规则、不改状态。
 
 let ctx = null;
