@@ -19,7 +19,7 @@
 ## 学生怎样提交
 
 1. 在原仓库点 **Fork**，把仓库复制到自己的 GitHub 账号。修改前同步上游 `develop`，在自己的 Fork 从 `develop` 建分支，例如 `feature/supply-pickup`。
-2. 一次 PR 提交一个主题。改完后按[测试流程](./test-reports/README.md)验证，从[报告模板](./test-reports/TEMPLATE.md)复制一份到 `test-reports/`，并在下方补上贡献者和报告索引。
+2. 一次 PR 提交一个主题。改完后按[测试流程](./test-reports/README.md)验证，从[报告模板](./test-reports/TEMPLATE.md)复制一份到 `test-reports/`，并在本次 PR 中登记贡献者和报告索引。
 3. 发 PR 时检查 **base repository** 为 `Nicodemus-Lau/self_game`、**base** 为 `develop`，**head** 为你 Fork 里的改动分支。标题写成 `[类型] 改动摘要`，例如 `[机制] 增加一次性回血补给`。
 4. 用 [PR 模板](./.github/pull_request_template.md)写清**姓名、完整班级、GitHub 账号、具体改动、涉及文件和测试报告链接**。多人共创要逐人列出姓名、班级和各自负责的内容。
 5. 提交后等老师 `@Nicodemus-Lau` 审核。收到修改意见就把新提交推到同一个分支，并更新报告。通过审核后由老师合入 `develop`，供后续集成。
@@ -28,20 +28,24 @@
 
 ## 贡献者名单
 
-| 姓名或维护者账号 | 班级 | GitHub | 负责内容 |
-| --- | --- | --- | --- |
-| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目与审核 PR |
+以下收录已合入 [`develop`](https://github.com/Nicodemus-Lau/self_game/tree/develop) 的学生贡献。新版对战功能可以在开发分支查看，首页的项目 ZIP 仍对应 `main` 课堂基础版。
 
-每位学生在同一个 PR 中补一行姓名、班级、GitHub 账号和实际贡献。首页名单随审核通过的改动更新。
+| 姓名 | 班级 | GitHub | 负责内容 | 已合并 PR |
+| --- | --- | --- | --- | --- |
+| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 生命回复规则、前端提示和回归测试，手机端触屏摇杆与攻击、闪避按钮 | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 多对局调度、账号与大厅、3v3 决斗、角色技能、道具经济与自检 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
+| 姜怡聪 | 软件2502 | — | 共同开发完整对战版本，参与联调和测试验证 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
+| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目与审核 PR | — |
 
 ## 测试文档列表
 
-[打开测试文档目录](./test-reports/) · [查看测试流程](./test-reports/README.md) · [使用报告模板](./test-reports/TEMPLATE.md)
+[查看已合并报告目录](https://github.com/Nicodemus-Lau/self_game/tree/develop/test-reports) · [查看测试流程](./test-reports/README.md) · [使用报告模板](./test-reports/TEMPLATE.md)
 
-| 测试主题 | 提交者与班级 | 测试报告 |
-| --- | --- | --- |
-
-学生报告列表等待首次提交。请在对应 PR 中增加一行，用相对路径链接到本次报告，例如 `./test-reports/github-login-supply-pickup.md`。
+| 测试主题 | 提交者 | 报告 | PR |
+| --- | --- | --- | --- |
+| 生命回复机制 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/regen.md) | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) |
+| 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 
 ## 开一局
 
