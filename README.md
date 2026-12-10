@@ -8,7 +8,8 @@
   <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载课堂基础版 ZIP</a> ·
   <a href="./开课与共创指南.md">教师开课指南</a> ·
   <a href="https://github.com/Nicodemus-Lau/self_game/tree/develop">查看共创版</a> ·
-  <a href="https://github.com/Nicodemus-Lau/self_game/issues/10">认领任务</a> ·
+  <a href="#游戏机制与认领">游戏机制清单</a> ·
+  <a href="https://github.com/Nicodemus-Lau/self_game/issues/10">登记认领</a> ·
   <a href="#贡献者名单">贡献者名单</a>
 </p>
 
@@ -33,9 +34,15 @@
 </tr>
 </table>
 
+## 游戏机制与认领
+
+最终版覆盖快速组局、角色对战、大地图、Boss、班赛前三和战后复盘。机制表记录已经完成的功能、在审方案和可认领任务。每项都有编号、名称、描述和归属。
+
+**[查看 48 项游戏机制](./docs/ai-studio/TASKS.md)** · [最终版发展路线](./docs/ai-studio/ROADMAP.md) · [登记认领 #10](https://github.com/Nicodemus-Lau/self_game/issues/10)
+
 ## 用 AI 开发下一版
 
-从[72 项任务](./docs/ai-studio/TASKS.md)中选一个，在 [#10 登记认领](https://github.com/Nicodemus-Lau/self_game/issues/10)。学生用中文向 AI 描述改动，亲手试玩并交叉验收。共创请从 [develop](https://github.com/Nicodemus-Lau/self_game/tree/develop) 开分支，PR 交老师审核。
+学生用中文描述本组机制的规则，交给 AI 实现，再亲手试玩和交叉验收。共创从 [develop](https://github.com/Nicodemus-Lau/self_game/tree/develop) 开分支，PR 交老师审核。
 
 | 我想做什么 | 从这里开始 |
 | --- | --- |
@@ -69,14 +76,14 @@
 
 ![局域网擂台游戏内地图素材](./assets/arena.jpg)
 
-> **课程共创进度**　已合并 **4 个学生 PR** · 3 位学生贡献者 · 6 组 × 5 人课堂规模
+> **课程共创进度**　已合并 **4 个学生 PR** · **5 位学生**留有公开贡献记录 · 6 组 × 5 席课堂配置
 >
 > [查看贡献者名单 ↓](#贡献者名单)　·　[查看测试报告 ↓](#测试文档列表)　·　[浏览 develop 最新版本](https://github.com/Nicodemus-Lau/self_game/tree/develop)
 
 ## 学生怎样提交
 
 1. 在原仓库点 **Fork**，把仓库复制到自己的 GitHub 账号。修改前同步上游 `develop`，在自己的 Fork 从 `develop` 建分支，例如 `feature/supply-pickup`。
-2. 一次 PR 提交一个主题。改完后按[测试流程](./test-reports/README.md)验证，从[报告模板](./test-reports/TEMPLATE.md)复制一份到 `test-reports/`，并在本次 PR 中登记贡献者和报告索引。
+2. 一次 PR 提交一个主题。改完后按[测试流程](./test-reports/README.md)验证，从[报告模板](./test-reports/TEMPLATE.md)复制一份到 `test-reports/`，并在本次 PR 中追加历次参与者的分工和报告索引。
 3. 发 PR 时检查 **base repository** 为 `Nicodemus-Lau/self_game`、**base** 为 `develop`，**head** 为你 Fork 里的改动分支。标题写成 `[类型] 改动摘要`，例如 `[机制] 增加一次性回血补给`。
 4. 用 [PR 模板](./.github/pull_request_template.md)写清**姓名、完整班级、GitHub 账号、具体改动、涉及文件和测试报告链接**。多人共创要逐人列出姓名、班级和各自负责的内容。
 5. 提交后等老师 `@Nicodemus-Lau` 审核。收到修改意见就把新提交推到同一个分支，并更新报告。通过审核后由老师合入 `develop`，供后续集成。
@@ -85,16 +92,18 @@
 
 ## 贡献者名单
 
-这是项目的独立贡献登记区。名单只收录已经合入 [`develop`](https://github.com/Nicodemus-Lau/self_game/tree/develop) 的实际贡献；每位同学的姓名、完整班级、账号（如有）和分工均按 PR 记录登记。课堂展示用的稳定基础版仍在 `main`，共创最新代码请切换到 `develop`。
+按项目全过程登记。设计、原型实现、美术、后续接入、联调、测试和提交评审有记录即可署名。同一机制后来由其他同学迭代时，前期成员和证据继续保留。当前确认有 5 位学生留有公开贡献记录。
 
-| 姓名 | 班级 | GitHub | 负责内容 | 已合并 PR |
+| 姓名 | 班级 | GitHub | 参与阶段与贡献 | 状态与记录 |
 | --- | --- | --- | --- | --- |
-| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 生命回复规则、前端提示与回归测试；手机端触屏摇杆、攻击/闪避按钮 | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
-| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 多对局调度、账号与大厅、3v3 决斗、角色技能、道具经济；手机横置/摇杆修复与 30 人大乱斗入口 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
-| 姜怡聪 | 软件2502 | — | 共同开发完整对战版本，参与联调和测试验证 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
-| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目、整理课程材料与审核 PR | — |
+| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 实现自然回血和移动端触屏操控的初版，补回归记录。后续版本接入这两项后继续保留原作者。 | 已合并 · [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 实现多房间、账号大厅、决斗、角色技能、道具经济与训练。接续触屏、横屏修复和大乱斗入场。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 姜怡聪 | 软件2502 | — | 共同参与完整对战版本，负责开发协作、联调与测试。参与横屏、摇杆和大乱斗入场复测。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 李远志 | 软件技术2502班 | [@liyuanzhi-xiaoli](https://github.com/liyuanzhi-xiaoli) | 提交对战候选方案，包含六英雄大招、占点、缩圈、开赛调度、结算及程序化音效。 | 在审 · [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
+| 李言浩 | 软件技术2502班 | [@lyh709](https://github.com/lyh709) | 提交短剑、长枪、重锤的分档、耐久和像素贴图方案。当前提交与说明需复核。 | 在审 · [#8](https://github.com/Nicodemus-Lau/self_game/pull/8) |
+| 项目维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 制作并维护项目基础版，整理课程材料、测试流程和审核记录。 | 课堂基础版 · [#1](https://github.com/Nicodemus-Lau/self_game/pull/1)、[#9](https://github.com/Nicodemus-Lau/self_game/pull/9)、[#11](https://github.com/Nicodemus-Lau/self_game/pull/11) |
 
-**合并记录：** [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) · [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) · [#5](https://github.com/Nicodemus-Lau/self_game/pull/5)
+追加参与者时请在 PR 或报告逐人写明姓名、班级、分工与证据。课程中的小组认领状态请到 [#10](https://github.com/Nicodemus-Lau/self_game/issues/10) 更新。
 
 ## 测试文档列表
 
@@ -108,6 +117,8 @@
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 | 横屏、摇杆与大乱斗入口 | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-front-lobby.md) | [#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+
+在审方案另行查询。[#7 候选版测试报告](https://github.com/liyuanzhi-xiaoli/self_game/blob/2f44ada1b6f6517fb7f9b829a6a74556e6e80106/test-reports/liyuanzhi-battle-system.md) · [#8 评审记录，报告待核对](https://github.com/Nicodemus-Lau/self_game/pull/8)
 
 ## 开一局
 
@@ -136,7 +147,9 @@
 
 ## 共创一个机制
 
-从改箱子刷新间隔或武器加成开始。也可以新写一个规则类，例如一次性回血补给，在 [机制注册表](./rules/features.py) 登记，有画面变化时再到 [绘制注册表](./feature_views.js) 登记同名绘制函数。伤害、拾取和计分均由服务端判定。
+面向最终版开发时先从[游戏机制清单](./docs/ai-studio/TASKS.md)认领一项，以[学生操作单](./docs/ai-studio/STUDENT.md)组织 AI 开发。下方是原课堂版的编程练习。
+
+可先尝试修改箱子刷新间隔或武器加成。也可以新写一个规则类，例如一次性回血补给，在 [机制注册表](./rules/features.py) 登记，有画面变化时再到 [绘制注册表](./feature_views.js) 登记同名绘制函数。伤害、拾取和计分均由服务端判定。
 
 提交时附上改动文件、复现步骤、预期与实测结果。至少检查一次正常触发、一个边界条件，以及两个浏览器是否显示同一个结果。基础自检命令如下。
 

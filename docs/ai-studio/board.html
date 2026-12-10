@@ -1,22 +1,967 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>共创选题与工作单</title><style>*{box-sizing:border-box}html{color-scheme:dark;scroll-behavior:smooth}body{margin:0;background:#101524;color:#f1f6ff;font:17px/1.7 "Microsoft YaHei",system-ui,sans-serif}main{max-width:1140px;margin:auto;padding:36px 5% 60px}h1{font-size:clamp(30px,4.7vw,55px);letter-spacing:-.04em;margin:10px 0 12px;line-height:1.23}h2{margin:28px 0 10px;font-size:25px}h3{font-size:19px}a,.mint{color:#80efcf}small,.dim{color:#b9c8de}p{margin:.6em 0 1em}button,select,input,textarea,.btn{font:inherit;color:inherit;border-radius:7px;border:1px solid #475979;background:#19243a;padding:8px 12px;min-width:0;max-width:100%}button,.btn{cursor:pointer;text-decoration:none;display:inline-block}button:hover,.btn:hover,summary:hover{color:#9cf4da;border-color:#78ddc0}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #ffc56c;outline-offset:3px}.go{background:#82efd1;color:#071727;border-color:#82efd1;font-weight:700}.go:hover{background:#d6fff1;color:#0b2738}.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}label{display:grid;gap:5px;font-size:15px;color:#c7d7eb}label>*{font-size:17px;color:#fff}textarea{width:100%;display:block;resize:vertical}summary{cursor:pointer;padding:14px 2px;font-weight:700}details{border-top:1px solid #35435b}details[open]{padding-bottom:22px}.tag{color:#ffca80;font-weight:700;letter-spacing:.06em}header{padding-bottom:16px;border-bottom:1px solid #39445d}.note{border-left:3px solid #ffbf54;padding:3px 0 3px 15px;color:#d7e3f5}.panel{background:#182336;padding:22px;border-radius:10px;margin:18px 0}b,strong{color:#fff}button[aria-pressed=true]{background:#a7f4d6;color:#061427}#status{min-height:1.9em;color:#ffcb84}.wide{flex:1 1 220px}pre{white-space:pre-wrap;font:inherit} @media(max-width:550px){main{padding:22px 16px}.panel{padding:15px}.row label{flex:1 1 140px}}@media print{body,main,*{background:white!important;color:#111!important;box-shadow:none}button,.btn,.filter{display:none}main{max-width:none;padding:0}details{break-inside:avoid}}</style></head><body><main><header><span class="tag">局域网擂台　/　学生共创</span><h1>挑一个你想改变的地方</h1><p>12 个方向，72 项提案。先看玩家会发现什么变化，再挑一项你愿意亲手验证的任务。</p><div class="row"><a class="btn go" href="https://github.com/Nicodemus-Lau/self_game/issues/10" target="_blank" rel="noopener">去 GitHub 核对并认领</a><a href="https://github.com/Nicodemus-Lau/self_game/pulls" target="_blank" rel="noopener">查在做的 PR</a></div><small>离线选题不会占位或同步。请在 #10 搜索编号、发评论并等老师确认。离开本页前保存草稿，网页不上传输入。</small></header>
-<div class="row filter"><label class="wide">搜索编号或玩法<input type="search" id="q" placeholder="例如 K01、角色、练习"></label><label>方向<select id="g"><option value="">全部方向</option></select></label><label>难度<select id="l"><option value="">全部难度</option><option value="1">入门</option><option value="2">联调</option><option value="3">综合</option></select></label><label>阶段<select id="p"><option value="">全部阶段</option><option value="1">1 上手</option><option value="2">2 扩展</option><option value="3">3 联赛</option><option value="4">4 交付</option></select></label><label>条件<select id="d"><option value="">全部条件</option><option value="free">无任务前置</option><option value="dep">需前置任务</option><option value="hold">待评审方案</option><option value="pick">六组首选</option></select></label><button id="reset">重置筛选</button></div><p id="count" aria-live="polite"></p>
-<section id="desk" class="panel" hidden><div class="row"><span class="tag">本次选题</span><button id="close">收起工作单</button></div><h2 id="title" tabindex="-1"></h2><p id="scope"></p><p id="warn" class="note"></p>
-<h3>先登记</h3><textarea rows="5" id="claim" aria-label="认领草稿"></textarea><div class="row"><button data-copy="claim">复制认领文字</button><a href="https://github.com/Nicodemus-Lau/self_game/issues/10" target="_blank" rel="noopener">打开 #10 手动登记</a></div>
-<h3>再和 AI 分轮对话</h3><p>先按学生操作单准备自己的 Fork 和独立副本。逐轮确认，遇到前置未满足就停在方案阶段。把方括号换成你自己的信息。复制不会执行操作。</p><label>当前步骤<select id="step"></select></label><textarea id="ask" rows="8" aria-label="对应任务的提示词" readonly></textarea><button data-copy="ask">复制这一轮</button><p role="status" id="status"></p>
-<h3>记录实测，保存给小组</h3><p>每行填写动作、甲乙实际结果、状态和脱敏证据。没做的保留“未执行”。导出后请 AI 按仓库模板整理，不要把草稿直接当成已通过的报告。</p><label>版本、设备、真实端数、改前表现和自检摘要<textarea id="env" rows="2"></textarea></label><div id="records"></div><label>失败、未测、修复和复测版本<textarea id="fix" rows="2"></textarea></label><div class="row"><button id="save" class="go">保存本题工作单 .md</button><button id="back">回到筛选区</button></div><small>输入只在当前页面临时保留。换题时各题草稿分别保留，刷新或关闭会丢失未保存内容。</small></section><section id="list"></section></main><script>const cards=[{"id":"A01","group":"新手与大厅","zone":"大厅页面","phase":1,"level":1,"dep":"-","title":"第一次进房的路线提示","goal":"在大厅加一句指路，分清课堂练习和组队决斗。沿用现有入口。","ok":"找一名没看过说明的同学，记录能否从首页进入练习。","edge":"窄屏也能读完，原决斗入口仍可用。"},{"id":"A02","group":"新手与大厅","zone":"大厅页面","phase":1,"level":1,"dep":"-","title":"房码粘贴纠错","goal":"粘贴自定义房码时去掉首尾空白，对长度错误给出说明。","ok":"带首尾空格的有效码能进入目标房。","edge":"空值、错误长度都留在原页，组队邀请码不受影响。"},{"id":"A03","group":"新手与大厅","zone":"大厅页面","phase":1,"level":2,"dep":"-","title":"昵称长度反馈","goal":"练习报名框显示还可输入多少字，规则以当前版本实际限制为准。","ok":"逐字输入、删除时余量同步变化。","edge":"粘贴超长中文不会误报成功，空白名字仍不可用。"},{"id":"A04","group":"新手与大厅","zone":"大厅页面","phase":1,"level":2,"dep":"-","title":"加入失败后的下一步","goal":"把已满、房间不存在、连接中断三类提示分开，保留无敏感性的选择。","ok":"实测或在隔离副本模拟三类失败，逐项记录提示。","edge":"恢复后可重试，提示不显示内部错误详情。"},{"id":"A05","group":"新手与大厅","zone":"大厅页面","phase":2,"level":2,"dep":"-","title":"六角色对照预览","goal":"入场前可并排看任意两名角色的现有属性和技能。","ok":"切三组组合，与原选角信息逐项核对。","edge":"关闭后保留原选择，角色数值不变。"},{"id":"A06","group":"新手与大厅","zone":"大厅页面","phase":2,"level":2,"dep":"A01","title":"可跳过的新手引导","goal":"只引导进练习、选组、找到移动键。","ok":"新访客走完三步并进入练习。","edge":"中途跳过不会自动报名，能主动重看。"},{"id":"B01","group":"操作与无障碍","zone":"学生对战界面","phase":1,"level":1,"dep":"-","title":"按住问号看操作","goal":"桌面端按住帮助键显示当前模式可用操作，松开隐藏。","ok":"打开两种模式，对照实际按键。","edge":"输入昵称、切走窗口、松键后都不残留提示。"},{"id":"B02","group":"操作与无障碍","zone":"学生对战界面","phase":1,"level":2,"dep":"-","title":"大字计分模式","goal":"给桌面学生端加本机字号开关，只放大分数和时间。","ok":"同场两端分别开关，读数一致。","edge":"小窗口不遮操作，恢复后布局还原。"},{"id":"B03","group":"操作与无障碍","zone":"学生对战界面","phase":1,"level":2,"dep":"-","title":"减少动态效果","goal":"加本机选项，减少非必要粒子，保留命中与状态信息。","ok":"两端分别开关，同一事件的分数与血量一致。","edge":"刷新按约定记住偏好，不影响另一端。"},{"id":"B04","group":"操作与无障碍","zone":"学生对战界面","phase":2,"level":2,"dep":"-","title":"触屏左手布局","goal":"可交换移动区和操作区，游戏规则保持原样。","ok":"在横屏真机上两种布局都能移动并操作。","edge":"转屏或松手不持续移动，模拟器结果单列。"},{"id":"B05","group":"操作与无障碍","zone":"学生对战界面","phase":2,"level":2,"dep":"-","title":"键盘重新绑定","goal":"先允许改一个闪避键，提供恢复默认。","ok":"改键后新键有效，恢复后原键有效。","edge":"与移动键冲突时拒绝且保留旧设置，聊天或输入框不触发。"},{"id":"B06","group":"操作与无障碍","zone":"学生对战界面","phase":2,"level":2,"dep":"C01","title":"按形状辨认队伍","goal":"把已验收队徽放进队伍标记，保留编号和颜色。","ok":"灰度下仍可识别六组，记录辨认结果。","edge":"不同屏宽不遮昵称，同组标志一致。"},{"id":"C01","group":"像素美术与表现","zone":"美术资源和演示图","phase":1,"level":1,"dep":"-","title":"六组像素队徽","goal":"交六枚原创透明队徽和一张对照图，第一版只交素材。","ok":"按项目规范在目标尺寸和灰度下辨认六组。","edge":"深浅背景无白边，说明尺寸、来源和使用许可。"},{"id":"C02","group":"像素美术与表现","zone":"美术资源和演示图","phase":1,"level":1,"dep":"-","title":"三种状态图标","goal":"给护盾、加速、减速各画一枚图标和小尺寸预览。","ok":"请另一组盲认含义并记录混淆项。","edge":"只看轮廓也能区分，素材命名不覆盖旧图。"},{"id":"C03","group":"像素美术与表现","zone":"美术资源和演示图","phase":2,"level":1,"dep":"-","title":"第二套场地配色","goal":"提供夜色场地试稿，沿用原地图比例和可走范围。","ok":"叠放六名现有角色预览，能看清轮廓。","edge":"四角无裁切，空地不画成可碰撞墙体。"},{"id":"C04","group":"像素美术与表现","zone":"美术资源和演示图","phase":2,"level":2,"dep":"C03","title":"切换场地外观","goal":"仅本机可在原场地和夜色试稿间切换。","ok":"两端用不同外观，角色位置和分数一致。","edge":"新图加载失败时仍显示原场地。"},{"id":"C05","group":"像素美术与表现","zone":"美术资源和演示图","phase":2,"level":2,"dep":"C02","title":"状态图标随效果消失","goal":"把通过辨认测试的图标接入角色状态显示。","ok":"逐个触发三种状态，对照出现和消失时刻。","edge":"两种并存不挤掉血条，重生不残留过期图标。"},{"id":"C06","group":"像素美术与表现","zone":"美术资源和演示图","phase":3,"level":2,"dep":"-","title":"原创角色外观试装","goal":"为一个已有角色做纯外观替换试装，限定练习预览。","ok":"左右朝向、移动和静止均能识别原角色。","edge":"缺帧退回原画，碰撞和技能不变，提交授权说明。"},{"id":"D01","group":"道具与团队机制","zone":"大乱斗规则和道具显示","phase":2,"level":2,"dep":"-","title":"一次性侦察标记","goal":"仅乱斗中，拾取标记后全场显示该位置 3 秒，无额外分数。","ok":"两端看到同一位置，3 秒后消失。","edge":"同一枚只能触发一次，换局清空。"},{"id":"D02","group":"道具与团队机制","zone":"大乱斗规则和道具显示","phase":2,"level":2,"dep":"-","title":"双人接力补给","goal":"新增独立练习点，两位不同队友先后在 5 秒内到达即亮一次。","ok":"不同队友在窗口内触发，两端各只看到一次成功。","edge":"同人反复经过、超时或异组均不算，不改血量和积分。"},{"id":"D03","group":"道具与团队机制","zone":"大乱斗规则和道具显示","phase":2,"level":2,"dep":"-","title":"限时队伍旗帜","goal":"乱斗中拾取旗帜后头顶显示队标 5 秒，只做展示。","ok":"两端辨认同一持有人和消失时机。","edge":"离场或结束立即清理，不改变得分。"},{"id":"D04","group":"道具与团队机制","zone":"大乱斗规则和道具显示","phase":3,"level":2,"dep":"D02","title":"接力成功计数","goal":"为双人接力另记本局次数，与比赛积分分开。","ok":"同组成功两轮显示 2，两端一致。","edge":"失败不计，重开归零，原名次不变。"},{"id":"D05","group":"道具与团队机制","zone":"大乱斗规则和道具显示","phase":3,"level":2,"dep":"PR8","title":"拾取结果说明","goal":"待装备方案确认后，解释本次拾取成功或未生效的原因。","ok":"各复现一个成功与受限案例，说明和实际一致。","edge":"多人靠近只给对应玩家准确提示，不改归属规则。"},{"id":"D06","group":"道具与团队机制","zone":"大乱斗规则和道具显示","phase":3,"level":2,"dep":"PR7","title":"占点争夺状态说明","goal":"待占点规则确定后，用文字显示空闲、占领、争夺。","ok":"让零组、一组、两组依次入区，状态符合已批准规则。","edge":"离区和换局清空，显示不额外加分。"},{"id":"E01","group":"训练与角色学习","zone":"训练场","phase":1,"level":1,"dep":"-","title":"六角色练习题卡","goal":"每个现有角色设计一道两人可复现的小练习，附成功信号。","ok":"另一组照卡完成至少两题，逐题标明实测情况。","edge":"角色名称与当前版本一致，没练过的题注明未测。"},{"id":"E02","group":"训练与角色学习","zone":"训练场","phase":2,"level":2,"dep":"-","title":"训练场单次记录","goal":"保留最近一次训练的命中和用时，供本人比较。","ok":"做两轮，上一轮数值和当时记录一致。","edge":"第一轮无旧记录，离开房间不串给别人。"},{"id":"E03","group":"训练与角色学习","zone":"训练场","phase":2,"level":2,"dep":"-","title":"连续命中挑战","goal":"仅训练场设连续三次命中目标，成功给文字反馈。","ok":"连续命中三次只提示一次。","edge":"中间落空重计，退出训练不带入比赛。"},{"id":"E04","group":"训练与角色学习","zone":"训练场","phase":2,"level":2,"dep":"-","title":"训练场距离练习","goal":"仅练习时按需显示当前角色的有效范围参考。","ok":"用两名角色在范围内外各试一次，说明偏差。","edge":"转向后指示跟随，正式对局隐藏，判定不变。"},{"id":"E05","group":"训练与角色学习","zone":"训练场","phase":3,"level":2,"dep":"E01","title":"引导式角色练习","goal":"选一张题卡做成训练场内可重试的两步挑战。","ok":"顺序完成两步显示成功。","edge":"跳步不算，重试清空上次进度。"},{"id":"E06","group":"训练与角色学习","zone":"训练场","phase":3,"level":3,"dep":"E02","title":"匿名训练对比","goal":"本机对比同一角色最近两轮的每分钟命中次数，列出原始时长。","ok":"自设两组不同用时，手算核对。","edge":"零时长不除零，不同角色分开，不上传个人数据。"},{"id":"F01","group":"玩法与地图","zone":"独立练习模式","phase":2,"level":2,"dep":"-","title":"地面打卡点","goal":"仅练习中加入三个固定点，按顺序经过会点亮。","ok":"正确走完三点显示完成。","edge":"逆序经过不计，重开清空，原比赛地图不变。"},{"id":"F02","group":"玩法与地图","zone":"独立练习模式","phase":3,"level":2,"dep":"F01","title":"两人接力跑","goal":"把打卡点扩成两棒接力，仅独立练习开启。","ok":"甲完成首棒后乙可接棒，双方看到完成。","edge":"同人不能跑两棒，中途离开有重试入口。"},{"id":"F03","group":"玩法与地图","zone":"独立练习模式","phase":3,"level":2,"dep":"-","title":"镜像出生点试验","goal":"在独立练习提供两套对称出生位置，记录到中心的距离。","ok":"交换双方后对照距离，所有点可活动。","edge":"满员模拟不越界，默认出生规则不改。"},{"id":"F04","group":"玩法与地图","zone":"独立练习模式","phase":3,"level":2,"dep":"-","title":"限时收集练习","goal":"独立练习中，30 秒内捡星，单列星数。","ok":"两人同抢一星只计一次，结束两端总数一致。","edge":"时间到停止累计，星数不进入原积分。"},{"id":"F05","group":"玩法与地图","zone":"独立练习模式","phase":3,"level":3,"dep":"F04","title":"合作收集关卡","goal":"同队累计 5 星完成，保留独立练习开关。","ok":"两人分别拿 2 和 3 星，两端同时判定成功。","edge":"其他组不贡献，重复事件不重复结算。"},{"id":"F06","group":"玩法与地图","zone":"独立练习模式","phase":3,"level":3,"dep":"F01","title":"可校验的练习地图","goal":"允许老师在本机摆放三个打卡点，预览后只在新练习生效。","ok":"保存并重开，三点位置可复现。","edge":"越界或重叠时拒绝，保留上个可用布局。"},{"id":"G01","group":"组队与赛事","zone":"自定义房间和赛务","phase":1,"level":1,"dep":"-","title":"六队对阵表","goal":"制作离线单循环对阵表，用队号标识，轮空有标记。","ok":"六队共 15 场，每对只出现一次，每轮每队最多一场。","edge":"改成五队时每轮有一队轮空。"},{"id":"G02","group":"组队与赛事","zone":"自定义房间和赛务","phase":2,"level":2,"dep":"-","title":"班赛积分册","goal":"线下记录胜平负，明确积分和并列规则，独立于游戏原分。","ok":"用三场样例手算并核对，允许更正一场。","edge":"平分按公示规则处理，空场不算平局。"},{"id":"G03","group":"组队与赛事","zone":"自定义房间和赛务","phase":2,"level":2,"dep":"-","title":"房间设置摘要","goal":"自定义房入座后看一行实际回合与复活设置。","ok":"房主改一次配置，两端开局前看到相同摘要。","edge":"使用默认值时也准确，旁观者不能编辑。"},{"id":"G04","group":"组队与赛事","zone":"自定义房间和赛务","phase":3,"level":2,"dep":"G01,G02","title":"对阵表联动积分册","goal":"离线记录已赛与未赛，按对阵编号更新赛事榜。","ok":"录两场后总场数和各队得分可手算。","edge":"重复录入需确认更正，不累计两次。"},{"id":"G05","group":"组队与赛事","zone":"自定义房间和赛务","phase":3,"level":3,"dep":"G03","title":"赛前规则确认","goal":"仅自定义房可选，每位成员确认当前规则版本。","ok":"两人确认后显示齐备，变更设置撤销旧确认。","edge":"成员离开后重算人数，默认房保持现状，避开 PR7 的全班准备。"},{"id":"G06","group":"组队与赛事","zone":"自定义房间和赛务","phase":4,"level":3,"dep":"G04","title":"班级决赛编排","goal":"离线按已完成的积分赛选前四进入半决赛并排出前三。","ok":"一对四、二对三，决赛和季军赛结果可复核。","edge":"未完赛或并列未裁决时不自动晋级。"},{"id":"H01","group":"教师工具与观战","zone":"投影页和教师台","phase":1,"level":1,"dep":"-","title":"无对局时的观战说明","goal":"在多局观战页空场时说明这里显示哪类对局、如何返回大厅。","ok":"零场可见引导，出现可观看决斗后引导消失。","edge":"最后一场结束或列表变空时恢复，不把断网写成空场。"},{"id":"H02","group":"教师工具与观战","zone":"投影页和教师台","phase":1,"level":2,"dep":"-","title":"复制学生地址后的反馈","goal":"教师复制地址时区分成功、失败，失败可手动选中。","ok":"把复制内容粘贴核对实际端口。","edge":"拒绝剪贴板权限仍可复制，不分享教师会话。"},{"id":"H03","group":"教师工具与观战","zone":"投影页和教师台","phase":2,"level":2,"dep":"-","title":"观战轮播","goal":"观战者可选每 15 秒轮换可观看的对局，随时停止。","ok":"两场并行自动切换，手动停止后保持。","edge":"只剩一场时不空白，关闭轮播不改变选手状态。"},{"id":"H04","group":"教师工具与观战","zone":"投影页和教师台","phase":2,"level":2,"dep":"-","title":"教师开赛前人数核对","goal":"按六组显示人数与空位，教师决定是否开局。","ok":"两组各进一人后退一人，总数和分组合计一致。","edge":"空组显示零，不新增强制开赛条件。"},{"id":"H05","group":"教师工具与观战","zone":"投影页和教师台","phase":3,"level":2,"dep":"-","title":"投影匿名显示","goal":"为观战页加本机匿名开关，以稳定的本局代号代替可见昵称。","ok":"全屏逐处查名，开关不改账号与其他端。","edge":"同名不同人代号不同，说明只隐藏画面。"},{"id":"H06","group":"教师工具与观战","zone":"投影页和教师台","phase":4,"level":2,"dep":"H05,K02","title":"赛后投影复盘","goal":"用已脱敏的单局摘要展示前三组和关键时间点。","ok":"另一组能从画面复述一次名次变化并与记录核对。","edge":"无得分显示空态，不编造关键时刻，不显示真名。"},{"id":"I01","group":"网络与可靠性","zone":"连接、状态同步与部署","phase":1,"level":2,"dep":"-","title":"最后同步时间","goal":"学生端显示距上次收到场上信息的秒数，超时明确标旧画面。","ok":"暂停测试端联网，数字增长，恢复后归零。","edge":"首次未收到时显示等待，不把旧分数当最终结果。"},{"id":"I02","group":"网络与可靠性","zone":"连接、状态同步与部署","phase":2,"level":2,"dep":"-","title":"多网卡选择指引","goal":"教师看到多个候选地址时，可按同一路由器实测结果标记本次可用地址。","ok":"第二台电脑用所选地址进房，记录实测端口。","edge":"不自动改系统网络，只有回环地址时说明限制。"},{"id":"I03","group":"网络与可靠性","zone":"连接、状态同步与部署","phase":2,"level":2,"dep":"I01","title":"恢复连接后的状态核对","goal":"连接恢复后说明仍在本局、已离场或本轮已结束。","ok":"短断和长断各试一次，与另一端名单核对。","edge":"不能静默创建重复角色，不替别人恢复身份。"},{"id":"I04","group":"网络与可靠性","zone":"连接、状态同步与部署","phase":3,"level":3,"dep":"I03","title":"跨局旧画面保护","goal":"在隔离测试中让上一局信息延迟到达，保证新局显示不倒退。","ok":"记录两端局次、分数和迟到顺序，重开后旧结果不覆盖。","edge":"正常连续两局仍能更新，老师先确认兼容方案。"},{"id":"I05","group":"网络与可靠性","zone":"连接、状态同步与部署","phase":3,"level":2,"dep":"-","title":"课堂容量分档实测","goal":"在获准的独立课堂环境逐档观察 2、6、12、30 端，记录响应和掉线。","ok":"每档记录设备、实际人数、持续时间和退出数。","edge":"达不到的档标未测，模拟端单列，异常即停且不影响公用场次。"},{"id":"I06","group":"网络与可靠性","zone":"连接、状态同步与部署","phase":4,"level":3,"dep":"I05","title":"降低空闲更新开销","goal":"根据实测选一处降低等待页开销，保持活动对局不变。","ok":"同机同人数同时间比较改前改后请求量及恢复延迟。","edge":"回场能看到最新状态，无改善则保留测量结论并撤回实验改动。"},{"id":"J01","group":"测试与质量","zone":"独立测试记录","phase":1,"level":1,"dep":"-","title":"双窗口冒烟测试","goal":"编一页最短检查单，覆盖进场、移动、退出和重开，并实际走一次。","ok":"记录甲乙各自看见什么、版本和脱敏证据。","edge":"补一次中途退出，区分同机双端与路由器双机。"},{"id":"J02","group":"测试与质量","zone":"独立测试记录","phase":1,"level":2,"dep":"-","title":"手机横竖屏复测","goal":"复测已合入的触屏方向与按钮，记录设备、方向、浏览器。","ok":"四方向逐个试，松手停下，连按时画面可读。","edge":"旋转后重试，没真机就明确留待实测，不能仅交模拟截图宣称通过。"},{"id":"J03","group":"测试与质量","zone":"独立测试记录","phase":1,"level":2,"dep":"-","title":"双房间互不影响","goal":"建立两个测试房，小组互换观察，整理可重复的检查单。","ok":"一房移动和结束，另一房人数、比分不被改写。","edge":"同名测试昵称按房区分，无法复现写明条件。"},{"id":"J04","group":"测试与质量","zone":"独立测试记录","phase":2,"level":2,"dep":"-","title":"同分与空组复核","goal":"按当前实际排序规则整理三组可重复的结算用例。","ok":"记录有分、同分和不足三组时两端名次。","edge":"期望与实测分栏，异常单列，不自行改排名规则。"},{"id":"J05","group":"测试与质量","zone":"独立测试记录","phase":3,"level":2,"dep":"PR7,PR8","title":"两条方案的兼容清单","goal":"教师选定保留内容后，比对大厅、决斗、道具与旧报告，先只交验证记录。","ok":"每项标保留、待接入或冲突，附可复现证据。","edge":"只在独立副本比较，不整包覆盖，未接入内容不记已通过。"},{"id":"J06","group":"测试与质量","zone":"独立测试记录","phase":2,"level":2,"dep":"-","title":"自检中断复现","goal":"记录同一版本在项目自带环境与另一可用环境的自检结束方式。","ok":"分别记录退出状态、最后一项和有无完整汇总，至少重复两次。","edge":"中途退出不能记全通过，复现不了也如实写明，先不改测试。"},{"id":"K01","group":"数据分析与复盘","zone":"匿名样例、统计与图表","phase":1,"level":1,"dep":"-","title":"一局比分时间线","goal":"自拟一份明确标为模拟的六组得分记录，用 AI 画累计分数变化并写一句发现。","ok":"按事件手算两组终值，与图和前三核对。","edge":"同秒多次得分不漏算，零分组保留，注明并列口径。"},{"id":"K02","group":"数据分析与复盘","zone":"匿名样例、统计与图表","phase":2,"level":2,"dep":"K01","title":"导出一局匿名摘要","goal":"教师主动导出本局队号、相对时间、得分变化和最终分数，只收当前局。","ok":"与结束画面逐组核对，重开后分开导出。","edge":"零分也有记录，文件不含昵称、地址、凭据，普通学生无管理操作。"},{"id":"K03","group":"数据分析与复盘","zone":"匿名样例、统计与图表","phase":2,"level":2,"dep":"K01","title":"领先变化标记","goal":"从匿名或模拟记录找出独占领先、并列和反超时刻，给出依据。","ok":"手造一例先平后反超，时间和分数匹配。","edge":"同一秒按约定顺序或合并口径处理，声明口径。"},{"id":"K04","group":"数据分析与复盘","zone":"匿名样例、统计与图表","phase":3,"level":2,"dep":"K02","title":"角色使用与样本量","goal":"另经同意只采集按角色汇总的出场次数，按模式分开。","ok":"对照一场人工计数，图上显示次数、分母和局数。","edge":"未出场与缺数据分开，小样本不推断强弱。"},{"id":"K05","group":"数据分析与复盘","zone":"匿名样例、统计与图表","phase":3,"level":2,"dep":"K02","title":"可拖动的比分回放","goal":"离线打开匿名摘要，拖到某一秒显示当时各组分数。","ok":"开头、中段、终局与人工记录一致。","edge":"前后反复拖动不重复加分，损坏文件有提示。"},{"id":"K06","group":"数据分析与复盘","zone":"匿名样例、统计与图表","phase":4,"level":2,"dep":"K02,K03","title":"两场规则试验对比","goal":"只在批准的练习副本调整一个因素，比较每分钟得分与领先变化。","ok":"列出时长、人数、两场原值和计算过程。","edge":"时长为零不算速率，说明样本和混杂因素，不改默认平衡。"},{"id":"L01","group":"课堂交付与维护","zone":"说明、隐私与版本发布","phase":1,"level":1,"dep":"-","title":"共创版开课单页","goal":"按实际大厅、练习和两分钟乱斗路径重写一页图解，注明适用版本。","ok":"让另一组从解压到进场照做，记下卡点。","edge":"地址举例脱敏，明确基础版差异和端口变化。"},{"id":"L02","group":"课堂交付与维护","zone":"说明、隐私与版本发布","phase":1,"level":1,"dep":"-","title":"学生隐私检查单","goal":"做一页提交前检查，用虚构样例演示哪些区域应遮盖。","ok":"另一组找到样例中所有预埋敏感项。","edge":"图片、文件名、日志都检查，不放真实账号数据。"},{"id":"L03","group":"课堂交付与维护","zone":"说明、隐私与版本发布","phase":2,"level":1,"dep":"-","title":"共创提案模板","goal":"设计一页新点子申请单，包含玩家场景、例外、预计冲突和验收。","ok":"两组分别用模板描述不同改动，能复述彼此预期。","edge":"重复提案引回原编号，信息不全保留待确认。"},{"id":"L04","group":"课堂交付与维护","zone":"说明、隐私与版本发布","phase":2,"level":2,"dep":"J01","title":"干净副本开箱验收","goal":"用全新解压目录按开课单试运行并记录缺项。","ok":"从带空格和中文的目录启动，双端走完检查单。","edge":"端口已占时核对实际地址，不覆盖原有课堂存档。"},{"id":"L05","group":"课堂交付与维护","zone":"说明、隐私与版本发布","phase":4,"level":2,"dep":"J01,L02","title":"候选版本说明","goal":"对教师指定候选版本列新增、证据、未测、已知问题和退回办法。","ok":"逐项链接合入记录，核对原大厅、练习和决斗。","edge":"未合并方案不算发布，去掉个人数据，不自行发布。"},{"id":"L06","group":"课堂交付与维护","zone":"说明、隐私与版本发布","phase":4,"level":3,"dep":"L04,L05","title":"回退演练与交接","goal":"在两个独立副本演练候选版失败后如何回到上一可用版。","ok":"另一组按单切回，复核入口、双端、版本和耗时。","edge":"使用虚构数据，验证不覆盖旧目录，不动线上分支。"}],prompts=[["查现状","你是本组的游戏开发助手。只在我指定的项目副本里工作，全程用玩家能听懂的中文说明，不给我代码、命令或需要手工编辑的步骤。先只读核对仓库、当前分支、来源版本、已有功能、未保存改动和可用的自检。若不能查看远端 PR，请明说并让我提供摘要。列出已有、缺少、可能重复的内容。不要读取或提交真实账号、密钥和运行数据。先停下等我确认。"],["定规则","请把这张任务卡改写成一份可试玩的约定。写明谁在什么场合触发、甲和乙分别看到什么、何时失效、哪些原行为保持不变。给一个容易做错的反例和最小方案。指出冲突和不确定点，最多问我三个问题。等我确认后再改。"],["做一小步","按我们确认的范围，只在本组功能分支完成最小改动。先记录原版表现和自检结果，保留可回到的版本。实现、补针对本题的检查、跑项目自检、启动或重启本组副本都由你完成。文档、美术或数据任务只生成约定成果及检查记录。不要整包替换、删旧检查、修改权限或推送。若需额外依赖、跨组改动或遇到未保存内容先停下。告诉我打开哪个实际地址、点哪里、会看到什么。"],["找反例","现在换成挑错的同学。按任务卡列出正常、边界、双端差异、旧功能回归四种可照做的测试。每项写前提、动作、甲乙预期和失败信号。个人设置允许两端不同，请说明哪些必须一致。你能实际执行的检查请给原始摘要、结束状态和版本，不能做的标未执行。不要代写我的试玩结果。"],["只修这一处","复现条件为【设备、版本、模式】。我做了【动作】，原本预计【预期】，甲看到【实际甲】，乙看到【实际乙】，附件是脱敏证据。先解释两个可能原因和区分方法。能复现后仅修这一处，补一条能抓住旧错误的检查，重跑受影响项，给我同样的复测步骤。不能复现请先问，不要顺带重写。"],["整理交付","根据我提供的实测和你实际跑过的记录，按原仓库 main 的测试模板起草报告，放进本分支 test-reports 目录，文件名用小写账号和主题短名。列版本、环境、改动文件、逐项证据、失败与未测、修复复测。把真实贡献逐人登记到本分支 README 的贡献与报告索引，保留他人记录。拟一份面向上游 develop 的 PR，附姓名、完整班级、账号、分工、AI 参与部分、报告链接位置和退回办法。先给我看文件清单和公开文本，不推送、不合并。"],["经确认后送审","我已经核对分工、脱敏和测试记录。仅提交我确认过的文件到本组功能分支，只推送到我的 Fork。核对报告链接指向我的 Fork 对应分支，生成上游 Nicodemus-Lau/self_game 的 develop 对比入口和 PR 正文，由我在网页确认提交。已有 PR 就更新原分支。分支、权限、冲突或测试有疑问先停下。不要改保护规则、强推、请求自动合并或关闭全班认领帖。"]],first=["A01","C01","E01","H01","J01","K01"],brief=t=>"本组任务 "+t.id+" "+t.title+"。"+t.goal+" 验收要求为"+t.ok+" "+t.edge+" 涉及"+t.zone+"。"+(t.dep==='-'?"先查是否与已有工作重复。":"前置为 "+t.dep+"，未确认时只讨论，不接入。");
-const $=id=>document.getElementById(id),el=(tag,txt)=>{let n=document.createElement(tag);n.textContent=txt;return n},levels=['','入门，约 1 课时','联调，约 2 至 3 课时','综合，约 4 至 6 课时'],kind=t=>t.dep==='-'?'free':t.dep.startsWith('PR')?'hold':'dep',rule=t=>kind(t)==='free'?'无任务前置，仍需查重':kind(t)==='hold'?'暂缓接入，等老师确定 '+t.dep+' 的方案':'先确认 '+t.dep+' 的交付';
-for(const g of new Set(cards.map(t=>t.group)))$('g').add(new Option(g,g));
-prompts.forEach(([s],i)=>$('step').add(new Option((i+1)+'　'+s,String(i))));
-const tests=['正常触发','边界或例外','双端或独立复核','旧功能回归'],ids=['claim','env','t0','t1','t2','t3','fix','step'],cache={};let active=null;
-tests.forEach((s,i)=>{let l=el('label',s),n=el('textarea','');n.id='t'+i;n.rows=2;l.append(n);$('records').append(l)});
-function render(){let shown=cards.filter(t=>(!$('g').value||$('g').value===t.group)&&(!$('l').value||Number($('l').value)===t.level)&&(!$('p').value||Number($('p').value)===t.phase)&&(!$('d').value||($('d').value==='pick'?first.includes(t.id):kind(t)===$('d').value))&&Object.values(t).join(' ').toLowerCase().includes($('q').value.trim().toLowerCase()));$('count').textContent='找到 '+shown.length+' / 72 项。'+(shown.length?'展开看验收要求。':'试试清除筛选条件。');$('list').replaceChildren();
-let prev='';for(let t of shown){if(prev!==t.group)$('list').append(el('h2',t.id[0]+'　'+(prev=t.group)));let n=el('details',''),s=el('summary',t.id+'　'+t.title+'　'),m=el('small',levels[t.level].split('，')[0]+' / '+(kind(t)==='free'?'无前置':rule(t)));s.append(m);let b=el('button','打开本题工作单和提示词');b.onclick=()=>choose(t);n.append(s,el('p','阶段 '+t.phase+'　'+levels[t.level]+'。'+rule(t)+'。'),el('p',t.goal),el('p','验收　'+t.ok),el('p','再试一次　'+t.edge),b);$('list').append(n)}}
-function ask(){$('ask').value=brief(active)+'\n\n'+prompts[+$('step').value][1];$('status').textContent=''}
-function stash(){if(active)cache[active.id]=Object.fromEntries(ids.map(i=>[i,$(i).value]))}
-function choose(t){stash();active=t;$('desk').hidden=false;$('title').textContent=t.id+'　'+t.title;$('scope').textContent=brief(t);$('warn').textContent=rule(t)+'。预估 '+levels[t.level]+'，占用情况以登记帖为准。';let d=cache[t.id]||{claim:'申请 '+t.id+' '+t.title+'，备选【填编号】\n班级、小组、成员分工【按课堂公开约定填写】\n计划 '+t.goal+'\n验收 '+t.ok+t.edge+'\n预计演示时间和所需条件【填写】\n状态 待确认，PR 与报告待补',step:'0'};ids.forEach(i=>$(i).value=d[i]??(i[0]==='t'?'未执行，原因待填':''));ask();$('title').focus({preventScroll:true});$('desk').scrollIntoView()}
-for(let i of ['q','g','l','p','d'])$(i).oninput=render;
-$('reset').onclick=()=>{for(let i of ['q','g','l','p','d'])$(i).value='';render()};
-$('step').onchange=ask;$('close').onclick=()=>{$('desk').hidden=true};$('back').onclick=()=>$('q').focus();
-for(let b of document.querySelectorAll('[data-copy]'))b.onclick=async()=>{let n=$(b.dataset.copy);try{await navigator.clipboard.writeText(n.value);$('status').textContent='已复制。请核对后自行粘贴。'}catch{n.focus();n.select();$('status').textContent='浏览器限制了自动复制，文字已选中，请按 Ctrl+C。'}};
-$('save').onclick=()=>{stash();let t=active,d=cache[t.id],s=['# '+t.id+' '+t.title+' 工作草稿',d.claim,brief(t),'## 环境与改前记录',d.env||'待填',...tests.map((v,i)=>'## '+v+'\n\n'+d['t'+i]),'## 遗留与复测',d.fix||'待填','## 交付前','核实证据，删除隐私，请 AI 按原模板补齐实测版本、动作、预期、实际和状态，更新首页索引。PR 目标选原仓库 develop。'].join('\n\n');let a=el('a','');a.href=URL.createObjectURL(new Blob([s],{type:'text/markdown;charset=utf-8'}));a.download=t.id+'-draft.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
-render();</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>局域网擂台 · 游戏机制认领</title>
+  <style>
+    :root {color-scheme:dark;--bg:#101524;--panel:#19243a;--line:#364762;--ink:#f1f6ff;--muted:#b9c8de;--mint:#80efcf;--amber:#ffca80}
+    * {box-sizing:border-box}
+    body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Microsoft YaHei",system-ui,sans-serif}
+    main {max-width:1140px;margin:auto;padding:34px 4% 60px}
+    header {border-bottom:1px solid var(--line);padding-bottom:16px}
+    h1 {font-size:clamp(29px,4vw,49px);line-height:1.15;margin:6px 0 14px}
+    h2 {font-size:22px;margin:20px 0 10px}
+    h3 {font-size:19px;margin:20px 0 8px}
+    p {margin:8px 0 12px}
+    nav,.row {display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+    a,.open {color:var(--mint)}
+    .muted,.credit {color:var(--muted)}
+    .review {color:var(--amber)}
+    .done {color:#c2d4ff}
+    label {display:grid;gap:5px;color:var(--muted)}
+    .grow {flex:1 1 210px}
+    input,select,textarea,button {font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:8px 12px;min-width:0;max-width:100%}
+    :is(button,input,select,textarea,a):focus-visible {outline:2px solid var(--amber);outline-offset:3px}
+    button {cursor:pointer}
+    button.primary {background:var(--mint);color:#08162b;border-color:var(--mint);font-weight:700}
+    button.title {padding:0;color:var(--mint);background:none;border:0;font-weight:700;text-align:left;text-decoration:underline;text-underline-offset:4px}
+    textarea {width:100%;resize:vertical}
+    .filters {margin:16px 0 6px;align-items:end}
+    .panel {background:#182336;border:1px solid var(--line);padding:22px;border-radius:10px;margin:18px 0;scroll-margin-top:12px}
+    .panel button {margin:6px 0}
+    .head {justify-content:space-between;align-items:baseline}
+    table {width:100%;border-collapse:collapse;table-layout:fixed;margin:10px 0 20px}
+    th,td {padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+    thead {background:#213448}
+    th:nth-child(1) {width:11%} th:nth-child(2) {width:25%} th:nth-child(4) {width:23%}
+    td a {white-space:nowrap}
+    .fields {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #feedback {color:var(--amber);min-height:24px}
+    @media(max-width:650px) {
+      main {padding:22px 16px 42px}
+      .filters label {flex:1 1 120px}
+      .filters .grow {flex-basis:100%}
+      .fields {grid-template-columns:1fr}
+      table,tbody {display:block}
+      thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+      tr {display:grid;grid-template-columns:3.5em 1fr;gap:2px 6px;padding:12px 0;border-bottom:1px solid var(--line)}
+      td {padding:0;border:0}
+      td:nth-child(3),td:nth-child(4) {grid-column:2}
+      .panel {padding:15px}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>游戏机制认领</h1>
+    <p>按最终成品规划。打开可认领的任务，准备给 AI 的要求与试玩记录。</p>
+    <nav><a href="https://github.com/Nicodemus-Lau/self_game/issues/10">在线认领与最新进度 #10</a><a href="https://github.com/Nicodemus-Lau/self_game/tree/main/docs/ai-studio">课程总览</a></nav>
+  </header>
+  <div class="row filters">
+    <label class="grow">搜索编号、玩法或贡献者<input id="q" type="search" placeholder="例如 M06、Boss、大地图"></label>
+    <label>方向<select id="group"><option value="">全部方向</option></select></label>
+    <label>状态<select id="state"><option value="">全部状态</option><option value="open" selected>可认领</option><option value="done">已完成</option><option value="review">在审</option></select></label>
+    <button id="reset" type="button">查看全部</button>
+  </div>
+  <p id="count" class="muted" aria-live="polite"></p>
+  <section id="desk" class="panel" aria-labelledby="task-title" hidden>
+    <div class="row head"><h2 id="task-title" tabindex="-1"></h2><button id="close" type="button">收起工作单</button></div>
+    <p id="description"></p>
+    <p id="requirement" class="muted"></p>
+    <p id="check"></p>
+    <h3>登记认领</h3>
+    <label>把方括号换成小组信息<textarea id="claim" rows="6"></textarea></label>
+    <div class="row"><button type="button" data-copy="claim">复制认领草稿</button><a href="https://github.com/Nicodemus-Lau/self_game/issues/10">在 #10 发布评论</a></div>
+    <h3>分轮指挥 AI</h3>
+    <label>选择要做的一步<select id="step"></select></label>
+    <label>这一轮的问题<textarea id="ask" rows="7" readonly></textarea></label>
+    <button type="button" data-copy="ask">复制给 AI</button>
+    <p id="feedback" role="status"></p>
+    <h3>试玩和交付</h3>
+    <label>版本、设备和改前表现<textarea id="environment" rows="2"></textarea></label>
+    <div class="fields" id="checks"></div>
+    <label>失败、返工与待测<textarea id="followup" rows="2"></textarea></label>
+    <button type="button" class="primary" id="save">下载工作单</button>
+    <p class="muted">页面仅在当前窗口保留文字。关闭前请下载，并在线更新认领进度。</p>
+  </section>
+  <div id="list"></div>
+</main>
+<script>
+const cards = [
+  {
+    "id": "M01",
+    "group": "入场与组局",
+    "title": "联机进退场与键盘操作",
+    "description": "玩家用浏览器加入局域网战场，键盘移动、攻击和闪避。离场后角色从战场消失。",
+    "state": "done",
+    "credit": "项目基础版",
+    "refs": [
+      [
+        "基础版记录",
+        "https://github.com/Nicodemus-Lau/self_game/commit/145a7b8"
+      ]
+    ],
+    "depends": "-",
+    "check": "用两个浏览器进场、移动和退出，确认另一端能看到角色出现与消失。"
+  },
+  {
+    "id": "M02",
+    "group": "入场与组局",
+    "title": "账号、好友与邀请",
+    "description": "玩家可注册本地账号，以昵称或 UID 添加好友，并发出或接受对局邀请。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "两人从互加好友走到同一个房间，检查拒绝后的界面。"
+  },
+  {
+    "id": "M03",
+    "group": "入场与组局",
+    "title": "房码房间与自定义规则",
+    "description": "房主创建房间并分享房码，成员选择红蓝席位，房主在开战前设置回合、复活和人机难度。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "用房码加入并选边，确认房主设定的规则在开局后生效。"
+  },
+  {
+    "id": "M04",
+    "group": "入场与组局",
+    "title": "多房间同时开战",
+    "description": "课堂大厅和独立决斗分开运行。各房间的角色、回合和比分分别推进。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "同时开两房，在一房改比分，再确认另一房无变化。"
+  },
+  {
+    "id": "M05",
+    "group": "入场与组局",
+    "title": "触屏操控与横屏适配",
+    "description": "手机用摇杆和按钮操作，自动横屏时画面和方向正确。键盘玩家仍用原有按键。",
+    "state": "done",
+    "credit": "谢广福（初版）、罗俊杰与姜怡聪（后续接入与联调）",
+    "refs": [
+      [
+        "#3",
+        "https://github.com/Nicodemus-Lau/self_game/pull/3"
+      ],
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ],
+      [
+        "#5",
+        "https://github.com/Nicodemus-Lau/self_game/pull/5"
+      ]
+    ],
+    "depends": "-",
+    "check": "用真机横竖各试一次，检查推动摇杆的方向和连续按键。"
+  },
+  {
+    "id": "M06",
+    "group": "入场与组局",
+    "title": "一键快速组局",
+    "description": "在现有大厅中一键按预设创建快局并生成可分享的入场链接。队友打开即可入席，房主能快速均分两队并开局。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M03、M04",
+    "check": "两位同学从已有登录状态进入同一快局。另试满员、重复点击和链接失效。"
+  },
+  {
+    "id": "M07",
+    "group": "入场与组局",
+    "title": "候补队列与局间补位",
+    "description": "满员时允许观众加入候补。下局开始前按队列与队伍空位通知候补者确认入场。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M03",
+    "check": "用一个空位和两位候补验证顺序，战斗中不换人。"
+  },
+  {
+    "id": "M08",
+    "group": "入场与组局",
+    "title": "断线返回对局",
+    "description": "短暂掉线后在约定时限内返回原房间和原席位，恢复当前对局状态。主动退房释放席位。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M04",
+    "check": "断网后恢复，确认不会多生成角色、重置血量或重复记分。"
+  },
+  {
+    "id": "M09",
+    "group": "入场与组局",
+    "title": "固定队伍与战队识别",
+    "description": "为班赛设置固定名单、队名和队徽，在房间、战场与榜单保持一致。临时练习仍可自由选组。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M02、M03",
+    "check": "建立两支固定队，核对越队误入和观战屏的队伍识别。"
+  },
+  {
+    "id": "M10",
+    "group": "攻防、技能与道具",
+    "title": "团队攻防与击倒得分",
+    "description": "玩家近身攻击或闪避。队友免伤，击倒对手为所属队计分，所有客户端按同一结果更新。",
+    "state": "done",
+    "credit": "项目基础版",
+    "refs": [
+      [
+        "基础版记录",
+        "https://github.com/Nicodemus-Lau/self_game/commit/145a7b8"
+      ]
+    ],
+    "depends": "-",
+    "check": "分别攻击队友和对手。两端核对伤害与团队得分。"
+  },
+  {
+    "id": "M11",
+    "group": "攻防、技能与道具",
+    "title": "六角色属性与专属技能",
+    "description": "六个角色各有战斗属性、被动和主动技能。玩家通过有效命中或道具获取能量，达到条件后释放技能。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "选两个不同角色，核对技能触发、范围和能量变化。"
+  },
+  {
+    "id": "M12",
+    "group": "攻防、技能与道具",
+    "title": "随机箱子与武器拾取",
+    "description": "箱子随机出现。击碎后掉落武器，角色靠近拾取后获得攻击加成，所有玩家看到同一掉落和归属。",
+    "state": "done",
+    "credit": "项目基础版，罗俊杰与姜怡聪（后续道具经济）",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "两人同时靠近同一掉落，核对只拾取一次。"
+  },
+  {
+    "id": "M13",
+    "group": "攻防、技能与道具",
+    "title": "角色自然回复",
+    "description": "特定战斗阶段，存活且受伤的角色按既定间隔与概率回复生命。最初实现接入后续角色血量上限。",
+    "state": "done",
+    "credit": "谢广福（初版）、罗俊杰与姜怡聪（后续接入与联调）",
+    "refs": [
+      [
+        "#2",
+        "https://github.com/Nicodemus-Lau/self_game/pull/2"
+      ],
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "用日志或重复试验核对受伤、满血和倒地三个状态。"
+  },
+  {
+    "id": "M14",
+    "group": "攻防、技能与道具",
+    "title": "战场补给与加速地带",
+    "description": "地图刷出一次性补给，玩家可拾取恢复状态。角色进出加速带时感受到移动速度变化。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "试同一处补给的争抢，以及离开加速带后的速度。"
+  },
+  {
+    "id": "M15",
+    "group": "攻防、技能与道具",
+    "title": "连击、护盾与破甲",
+    "description": "连续命中积累连击，护盾吸收部分伤害，破甲改变受击结算。玩家能从状态表现理解伤害变化。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "让护盾与破甲相继触发，用双端记录核对生效和结束。"
+  },
+  {
+    "id": "M16",
+    "group": "攻防、技能与道具",
+    "title": "武器三档与耐久",
+    "description": "短剑、长枪和重锤具有不同攻击距离、移速影响和使用次数。出手消耗耐久，用尽后清除加成。",
+    "state": "review",
+    "credit": "李言浩（版本待核对）",
+    "refs": [
+      [
+        "#8",
+        "https://github.com/Nicodemus-Lau/self_game/pull/8"
+      ]
+    ],
+    "depends": "M12",
+    "check": "同一把武器分别命中和落空，核对消耗及耗尽后的状态。"
+  },
+  {
+    "id": "M17",
+    "group": "攻防、技能与道具",
+    "title": "战斗音效与技能反馈",
+    "description": "攻击、受击、拾取与六种大招使用可辨认的反馈与音效，玩家能按提示理解战况。",
+    "state": "review",
+    "credit": "李远志",
+    "refs": [
+      [
+        "#7",
+        "https://github.com/Nicodemus-Lau/self_game/pull/7"
+      ]
+    ],
+    "depends": "M10、M11",
+    "check": "两端试玩同一事件，分别确认可听反馈、视觉提示和重复播放情况。"
+  },
+  {
+    "id": "M18",
+    "group": "攻防、技能与道具",
+    "title": "六英雄大招规则扩展",
+    "description": "在已有主动技能上验证另一套英雄专属大招、装备表现与保底触发规则。需要评审确认与现有角色机制的整合方式。",
+    "state": "review",
+    "credit": "李远志",
+    "refs": [
+      [
+        "#7",
+        "https://github.com/Nicodemus-Lau/self_game/pull/7"
+      ]
+    ],
+    "depends": "M11",
+    "check": "核对主动能量和保底触发各一次，以及进入新局后的清理。"
+  },
+  {
+    "id": "M19",
+    "group": "攻防、技能与道具",
+    "title": "队友救援与倒地抉择",
+    "description": "给独立模式加入短时倒地与读条救援，队友可冒险上前救人，受击或离开时中断。与既有复活次数一并结算。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M10、M33",
+    "check": "试一次救援成功、一次被打断，并核对状态和回合积分。"
+  },
+  {
+    "id": "M20",
+    "group": "攻防、技能与道具",
+    "title": "队友技能连携",
+    "description": "同组成员先后满足两种技能条件时触发一次组合效果，对方可以看出预兆并选择躲开。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M11",
+    "check": "先做一对角色的连携，换成敌队或打乱顺序时不触发。"
+  },
+  {
+    "id": "M21",
+    "group": "攻防、技能与道具",
+    "title": "角色定位与阵容预设",
+    "description": "开局前选择突击、控场或支援等阵容预设，给队友推荐互补角色。房间可继续使用自由选角。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M03、M11",
+    "check": "做一个预设并完成一次队内调整，再测原来的自由选角。"
+  },
+  {
+    "id": "M22",
+    "group": "地图、机关与事件",
+    "title": "大地图与镜头导航",
+    "description": "制作包含多个相连区域的大地图，让镜头跟随角色。标出本队出生区、通道和关键目标，两队能沿可读路线到达目标。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M01、M04",
+    "check": "先连通两个区域。用两端分别跨区，核对镜头、碰撞和地图标记。"
+  },
+  {
+    "id": "M23",
+    "group": "地图、机关与事件",
+    "title": "地图选择与轮换",
+    "description": "房间在局间选择擂台或多区域地图，或按房主设定轮换。新局同步相同出生点与目标位置。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M04、M22",
+    "check": "连续开两局并更换地图，确认旧道具和地图目标不残留。"
+  },
+  {
+    "id": "M24",
+    "group": "地图、机关与事件",
+    "title": "地形机关与风险捷径",
+    "description": "设计一条更短但有代价的路径，例如按时开闭的闸门。玩家可看见机关预告，原绕行路线始终可用。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M04",
+    "check": "从两边走过至少一个机关状态变换，检查不会卡墙或不同步。"
+  },
+  {
+    "id": "M25",
+    "group": "地图、机关与事件",
+    "title": "团队占点",
+    "description": "固定据点按场内队伍与争夺状态计分，双方同时在场时按同一中立规则处理。",
+    "state": "review",
+    "credit": "李远志",
+    "refs": [
+      [
+        "#7",
+        "https://github.com/Nicodemus-Lau/self_game/pull/7"
+      ]
+    ],
+    "depends": "M10",
+    "check": "分别试一队占领、两队争夺、玩家离开后计时。"
+  },
+  {
+    "id": "M26",
+    "group": "地图、机关与事件",
+    "title": "分阶段缩圈",
+    "description": "可选模式逐段缩小安全区，提前显示下一圈。圈外持续受影响，最终圈状态两端一致。",
+    "state": "review",
+    "credit": "李远志",
+    "refs": [
+      [
+        "#7",
+        "https://github.com/Nicodemus-Lau/self_game/pull/7"
+      ]
+    ],
+    "depends": "M10",
+    "check": "检查一次阶段跳转、一次跨入跨出和新局重置。"
+  },
+  {
+    "id": "M27",
+    "group": "地图、机关与事件",
+    "title": "Boss 首领争夺",
+    "description": "可选对局中预告并刷新首领。玩家识别首领的招式提示，按阶段应对，击败后按规则发一次团队奖励。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M10、M32",
+    "check": "在原擂台先做可见血条、一次招式与一次奖励，再补第二阶段和重开。"
+  },
+  {
+    "id": "M28",
+    "group": "地图、机关与事件",
+    "title": "争夺空投事件",
+    "description": "开局后在预告地点投下稀有补给。各队看到同一到达时间与位置，奖励只发给成功争得的一方。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M12",
+    "check": "让两队同时到达，核对预告、取得归属和无人领取超时。"
+  },
+  {
+    "id": "M29",
+    "group": "地图、机关与事件",
+    "title": "运载护送目标",
+    "description": "队伍推进一辆运载车到检查点，对手进入争夺区可阻停。到达终点或时间耗尽后结算。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M04、M10",
+    "check": "用一条短路线先验证推进、争夺暂停和终点结算。"
+  },
+  {
+    "id": "M30",
+    "group": "地图、机关与事件",
+    "title": "轮换出生点与防守保护",
+    "description": "按场上位置轮换候选重生点，降低刚重生就被围住的概率。短保护在离开区域或主动出手时结束。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M10、M32",
+    "check": "分别试有安全候选点和所有点被占的情况，确认保护能结束。"
+  },
+  {
+    "id": "M31",
+    "group": "地图、机关与事件",
+    "title": "可破坏掩体",
+    "description": "让特定墙体承受若干次命中后倒塌，打开一条新通路。同房玩家看到同样的碰撞变化。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M10",
+    "check": "两端在墙两侧检查倒塌前后通行，新局墙体恢复。"
+  },
+  {
+    "id": "M32",
+    "group": "对战模式与结算",
+    "title": "30 席课堂团队大乱斗",
+    "description": "六个小组可从大厅入场，教师控制开始。当前共创版设有 30 席、默认 120 秒，回合结束展示小组排名。",
+    "state": "done",
+    "credit": "项目基础版，罗俊杰与姜怡聪（大厅入场与开局联调）",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ],
+      [
+        "#5",
+        "https://github.com/Nicodemus-Lau/self_game/pull/5"
+      ]
+    ],
+    "depends": "-",
+    "check": "按实到设备逐批加入，核对组别、击倒、终局榜和重新开局。"
+  },
+  {
+    "id": "M33",
+    "group": "对战模式与结算",
+    "title": "3v3 多回合决斗",
+    "description": "红蓝选角后进入回合制对战，默认七回合先胜四。支持每回合有限复活、自定义局和人机补位。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "以自定义房开一局，核对选角、复活次数、回合胜负与结束返回。"
+  },
+  {
+    "id": "M34",
+    "group": "对战模式与结算",
+    "title": "训练场与人机陪练",
+    "description": "在教师控制的训练场测试移动、普攻和技能，可设置假人行为、难度或相关训练参数。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "切换两种假人行为并练习后退出，确认对战设置不受影响。"
+  },
+  {
+    "id": "M35",
+    "group": "对战模式与结算",
+    "title": "全员准备与开赛调度",
+    "description": "课堂整班战斗在开始前显示每人准备状态。全员就绪后开局，也允许教师按规则强制开始。",
+    "state": "review",
+    "credit": "李远志",
+    "refs": [
+      [
+        "#7",
+        "https://github.com/Nicodemus-Lau/self_game/pull/7"
+      ]
+    ],
+    "depends": "M32",
+    "check": "模拟迟到和一人未就绪，比较正常开局与教师强制开局的反馈。"
+  },
+  {
+    "id": "M36",
+    "group": "对战模式与结算",
+    "title": "回合限时与平局决胜",
+    "description": "给决斗每回合加入可见时限，依约定指标判胜。完全相同走明确平局或决胜流程。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M33",
+    "check": "用短回合试玩超时领先、完全平局、下一回合与旧玩法。"
+  },
+  {
+    "id": "M37",
+    "group": "对战模式与结算",
+    "title": "MVP 结算与原队再战",
+    "description": "终局用可解释指标展示 MVP 与结果，允许原队进入下一局，清除上一局得分和临时状态。",
+    "state": "review",
+    "credit": "李远志",
+    "refs": [
+      [
+        "#7",
+        "https://github.com/Nicodemus-Lau/self_game/pull/7"
+      ]
+    ],
+    "depends": "M32",
+    "check": "试两名选手同分后的展示，重开核对清零和队伍保留。"
+  },
+  {
+    "id": "M38",
+    "group": "对战模式与结算",
+    "title": "双队夺旗",
+    "description": "双方争夺对方旗帜并返回己方区域得分。掉旗可被归还，重开清理所有旗帜状态。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M04、M10",
+    "check": "各方各完成一次夺旗和归还，核对掉落、得分与重置。"
+  },
+  {
+    "id": "M39",
+    "group": "对战模式与结算",
+    "title": "组队 PvE 闯关",
+    "description": "同组成员抵御分波刷新的敌人，守住目标并在终局挑战首领，关卡可在失败后重新开始。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M27、M34",
+    "check": "先做一波敌人和失败重开，再接入首领，战绩与常规对抗分开。"
+  },
+  {
+    "id": "M40",
+    "group": "对战模式与结算",
+    "title": "擂台车轮战",
+    "description": "参赛者轮流出场，胜者留场、败者回到队列。教师可设轮数与计分，观众能看到下一位。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M04、M10",
+    "check": "用三人走完对阵、轮换、弃权和比赛结束。"
+  },
+  {
+    "id": "M41",
+    "group": "赛务、观战与复盘",
+    "title": "教师开房与赛务控制",
+    "description": "教师在电脑启动服务，获得学生使用的局域网地址和端口，可开局、回到等待并打开投影。",
+    "state": "done",
+    "credit": "项目基础版，罗俊杰与姜怡聪（登录器及赛务入口）",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ],
+      [
+        "#5",
+        "https://github.com/Nicodemus-Lau/self_game/pull/5"
+      ]
+    ],
+    "depends": "-",
+    "check": "用另一台设备访问实际地址，开局与结束各一次，确认学生界面同步。"
+  },
+  {
+    "id": "M42",
+    "group": "赛务、观战与复盘",
+    "title": "班级赛程与前三小组",
+    "description": "教师编排六组的多场比赛，记录胜负与积分。按照赛前公示的同分规则从多局成绩得出前三组。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M09、M32、M33",
+    "check": "先用两场模拟局手算结果，再验证录错更正、平分和榜单。"
+  },
+  {
+    "id": "M43",
+    "group": "赛务、观战与复盘",
+    "title": "多房间实时观战",
+    "description": "教师和观众从可观战列表选择正在进行的房间，看到对应对局的地图、角色和比赛状态。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "同开两房并切换观战，核对镜头状态和房间结束后返回。"
+  },
+  {
+    "id": "M44",
+    "group": "赛务、观战与复盘",
+    "title": "账号战绩与对局历史",
+    "description": "已登录的玩家查看已记录的对局信息，例如胜负、时间和表现。战绩与自己的账号关联。",
+    "state": "done",
+    "credit": "罗俊杰、姜怡聪",
+    "refs": [
+      [
+        "#4",
+        "https://github.com/Nicodemus-Lau/self_game/pull/4"
+      ]
+    ],
+    "depends": "-",
+    "check": "用两个测试账号结束一场决斗，核对各自历史记录。"
+  },
+  {
+    "id": "M45",
+    "group": "赛务、观战与复盘",
+    "title": "班赛导播与事件回放",
+    "description": "教师投影显示赛程、当前对局和关键事件，可选择回看最近事件。回放有明确标识，直播保持推进。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M42、M43",
+    "check": "先做一段终局回看，核对直播与回放各自的比分和进度。"
+  },
+  {
+    "id": "M46",
+    "group": "赛务、观战与复盘",
+    "title": "赛后战报与数据复盘",
+    "description": "按局产出匿名的小组得分、占点或首领事件时间线，让学生对照比分变动解释关键局势。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M32",
+    "check": "先用一局去标识的样例对账，检查同秒多事件、零分组和重复导出。"
+  },
+  {
+    "id": "M47",
+    "group": "赛务、观战与复盘",
+    "title": "战况播报与终局提醒",
+    "description": "对关键时间、比分追平和局末发简短提示。玩家在不同设备上看到的公共时点一致，重开不遗留旧提示。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M32",
+    "check": "用课堂最后十秒示范起步，再补一条战况消息、重复触发和重开。"
+  },
+  {
+    "id": "M48",
+    "group": "赛务、观战与复盘",
+    "title": "画面可读性与个人设置",
+    "description": "提供减少闪动、敌友高对比和独立音量选项。在同一局里，个人设置只影响本人的显示与听感。",
+    "state": "open",
+    "credit": "待认领",
+    "refs": [],
+    "depends": "M05、M10",
+    "check": "甲端调整显示，乙端保持原样。关闭动画后仍看得懂命中和比赛状态。"
+  }
+];
+const prompts = [
+  [
+    "1　查现状",
+    "你是本组的游戏开发助手。只在我指定的项目副本里工作，全程用玩家能听懂的中文说明，不给我代码、命令或需要手工编辑的步骤。先只读核对仓库、当前分支、来源版本、已有功能、未保存改动和可用的自检。若不能查看远端 PR，请明说并让我提供摘要。列出已有、缺少、可能重复的内容。不要读取或提交真实账号、密钥和运行数据。先停下等我确认。"
+  ],
+  [
+    "2　定规则",
+    "请把这个机制改写成一份可试玩的约定。写明谁在什么场合触发、甲和乙分别看到什么、何时失效、哪些原行为保持不变。给一个容易做错的反例和最小方案。指出冲突和不确定点，最多问我三个问题。等我确认后再改。"
+  ],
+  [
+    "3　做一小步",
+    "按我们确认的范围，只在本组功能分支完成最小改动。先记录原版表现和自检结果，保留可回到的版本。实现、补针对本题的检查、跑项目自检、启动或重启本组副本都由你完成。文档、美术或数据任务只生成约定成果及检查记录。不要整包替换、删旧检查、修改权限或推送。若需额外依赖、跨组改动或遇到未保存内容先停下。告诉我打开哪个实际地址、点哪里、会看到什么。"
+  ],
+  [
+    "4　找反例",
+    "现在换成挑错的同学。按这次机制范围列出正常、边界、双端差异、旧功能回归四种可照做的测试。每项写前提、动作、甲乙预期和失败信号。个人设置允许两端不同，请说明哪些必须一致。你能实际执行的检查请给原始摘要、结束状态和版本，不能做的标未执行。不要代写我的试玩结果。"
+  ],
+  [
+    "5　只修这一处",
+    "复现条件为【设备、版本、模式】。我做了【动作】，原本预计【预期】，甲看到【实际甲】，乙看到【实际乙】，附件是脱敏证据。先解释两个可能原因和区分方法。能复现后仅修这一处，补一条能抓住旧错误的检查，重跑受影响项，给我同样的复测步骤。不能复现请先问，不要顺带重写。"
+  ],
+  [
+    "6　整理交付",
+    "根据我提供的实测和你实际跑过的记录，按原仓库 main 的测试模板起草报告，放进本分支 test-reports 目录，文件名用小写账号和主题短名。列版本、环境、改动文件、逐项证据、失败与未测、修复复测。把真实贡献逐人登记到本分支 README 的贡献与报告索引，保留他人记录。拟一份面向上游 develop 的 PR，附姓名、完整班级、账号、分工、AI 参与部分、报告链接位置和退回办法。先给我看文件清单和公开文本，不推送、不合并。"
+  ],
+  [
+    "7　经确认后送审",
+    "我已经核对分工、脱敏和测试记录。仅提交我确认过的文件到本组功能分支，只推送到我的 Fork。核对报告链接指向我的 Fork 对应分支，生成上游 Nicodemus-Lau/self_game 的 develop 对比入口和 PR 正文，由我在网页确认提交。已有 PR 就更新原分支。分支、权限、冲突或测试有疑问先停下。不要改保护规则、强推、请求自动合并或关闭全班认领帖。"
+  ]
+];
+
+const get = id => document.getElementById(id);
+const stateLabel = {open: '可认领', done: '已完成', review: '在审'};
+const tests = ['正常路径', '异常或边界', '双端或换组复测', '原有玩法回归'];
+const fields = ['claim', 'step', 'environment', ...tests.map((_, index) => 'test' + index), 'followup'];
+const drafts = new Map();
+const groups = new Set(cards.map(card => card.group));
+let active = null;
+let selectedButton = null;
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+for (const group of groups) get('group').add(new Option(group, group));
+prompts.forEach(([name], index) => get('step').add(new Option(name, String(index))));
+tests.forEach((name, index) => {
+  const label = element('label', name);
+  const box = element('textarea', '');
+  box.id = 'test' + index;
+  box.rows = 2;
+  label.append(box);
+  get('checks').append(label);
+});
+
+function showTasks() {
+  const query = get('q').value.trim().toLowerCase();
+  const groupFilter = get('group').value;
+  const statusFilter = get('state').value;
+  const matches = cards.filter(card => {
+    const keywords = [card.id, card.title, card.description, card.credit, stateLabel[card.state]];
+    return (!groupFilter || card.group === groupFilter)
+      && (!statusFilter || card.state === statusFilter)
+      && keywords.join(' ').toLowerCase().includes(query);
+  });
+  get('count').textContent = '显示 ' + matches.length + ' / ' + cards.length + ' 项。在线登记以 #10 为准。';
+  get('list').replaceChildren();
+  for (const group of groups) {
+    const entries = matches.filter(card => card.group === group);
+    if (!entries.length) continue;
+    get('list').append(element('h2', group));
+    const table = element('table', '');
+    table.setAttribute('aria-label', group);
+    const head = table.createTHead().insertRow();
+    for (const label of ['任务序号', '任务名称', '任务描述', '状态与认领']) {
+      const column = element('th', label);
+      column.scope = 'col';
+      head.append(column);
+    }
+    const body = table.createTBody();
+    for (const card of entries) {
+      const row = body.insertRow();
+      row.insertCell().textContent = card.id;
+      const title = row.insertCell();
+      if (card.state === 'open') {
+        const button = element('button', card.title);
+        button.className = 'title';
+        button.type = 'button';
+        button.addEventListener('click', () => openDesk(card, button));
+        title.append(button);
+      } else title.textContent = card.title;
+      row.insertCell().textContent = card.description;
+      const status = element('strong', stateLabel[card.state]);
+      status.className = card.state;
+      const credit = element('div', card.credit);
+      credit.className = 'credit';
+      for (const [label, url] of card.refs) {
+        const link = element('a', label);
+        link.href = url;
+        credit.append(document.createTextNode(' '), link);
+      }
+      const statusCell = row.insertCell();
+      statusCell.append(status);
+      if (card.state !== 'open') statusCell.append(credit);
+    }
+    get('list').append(table);
+  }
+  if (!matches.length) get('list').append(element('p', '未找到符合条件的机制。可以换关键词或查看全部。'));
+}
+
+function saveDraft() {
+  if (active) drafts.set(active.id, Object.fromEntries(fields.map(id => [id, get(id).value])));
+}
+
+function taskBrief(card) {
+  return [
+    card.id + ' ' + card.title,
+    card.description,
+    '先在现有项目中核实 ' + card.depends + ' 的接口和进度。',
+    '首版试玩建议。' + card.check
+  ].join('\n');
+}
+
+function showPrompt() {
+  get('ask').value = taskBrief(active) + '\n\n' + prompts[Number(get('step').value)][1];
+  get('feedback').textContent = '';
+}
+
+function openDesk(card, button) {
+  saveDraft();
+  active = card;
+  selectedButton = button;
+  get('desk').hidden = false;
+  get('task-title').textContent = card.id + ' ' + card.title;
+  get('description').textContent = card.description;
+  get('requirement').textContent = '基于 ' + card.depends + '。请先打开 #10 确认有无认领。';
+  get('check').textContent = '首版试玩建议。' + card.check;
+  const defaults = {
+    claim: [
+      '认领 ' + card.id + ' ' + card.title + '，备选【编号】',
+      '班级、小组、成员与分工【填写】',
+      '首版打算实现【填写】',
+      '验收办法【填写】',
+      '状态 待老师确认，PR 与报告待补'
+    ].join('\n'),
+    step: '0'
+  };
+  const draft = drafts.get(card.id) || defaults;
+  for (const id of fields) get(id).value = draft[id] ?? (id.startsWith('test') ? '未执行，原因待填。' : '');
+  showPrompt();
+  get('task-title').focus({preventScroll:true});
+  get('desk').scrollIntoView();
+}
+
+for (const id of ['q', 'group', 'state']) get(id).addEventListener('input', showTasks);
+get('reset').addEventListener('click', () => {
+  for (const id of ['q', 'group', 'state']) get(id).value = '';
+  showTasks();
+});
+get('close').addEventListener('click', () => {
+  get('desk').hidden = true;
+  if (selectedButton?.isConnected) selectedButton.focus();
+  else get('q').focus();
+});
+get('step').addEventListener('change', showPrompt);
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const box = get(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(box.value);
+      get('feedback').textContent = '已复制。';
+    } catch {
+      box.focus();
+      box.select();
+      get('feedback').textContent = '文字已选中，请按 Ctrl+C 复制。';
+    }
+  });
+}
+
+get('save').addEventListener('click', () => {
+  saveDraft();
+  const draft = drafts.get(active.id);
+  const text = [
+    '# ' + active.id + ' ' + active.title + ' 工作单',
+    draft.claim,
+    taskBrief(active),
+    '## 环境与改前记录', draft.environment || '待填写',
+    ...tests.flatMap((name, index) => ['## ' + name, draft['test' + index]]),
+    '## 返工与待测', draft.followup || '待填写',
+    '核对逐人署名与测试记录，PR 目标选上游 develop。'
+  ].join('\n\n');
+  const url = URL.createObjectURL(new Blob([text], {type:'text/markdown;charset=utf-8'}));
+  const link = element('a', '');
+  link.href = url;
+  link.download = active.id + '-draft.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+});
+
+showTasks();
+
+</script>
+</body>
+</html>
