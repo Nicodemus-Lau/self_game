@@ -5,9 +5,10 @@
 ### 把一间教室，变成一场可共同开发的 2D 团队赛
 
 <p>
-  <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载项目 ZIP</a> ·
+  <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载课堂基础版 ZIP</a> ·
   <a href="./开课与共创指南.md">教师开课指南</a> ·
   <a href="https://github.com/Nicodemus-Lau/self_game/tree/develop">查看共创版</a> ·
+  <a href="https://github.com/Nicodemus-Lau/self_game/issues/10">认领任务</a> ·
   <a href="#贡献者名单">贡献者名单</a>
 </p>
 
@@ -32,7 +33,19 @@
 </tr>
 </table>
 
-## 🚀 三分钟开局
+## 用 AI 开发下一版
+
+从[72 项任务](./docs/ai-studio/TASKS.md)中选一个，在 [#10 登记认领](https://github.com/Nicodemus-Lau/self_game/issues/10)。学生用中文向 AI 描述改动，亲手试玩并交叉验收。共创请从 [develop](https://github.com/Nicodemus-Lau/self_game/tree/develop) 开分支，PR 交老师审核。
+
+| 我想做什么 | 从这里开始 |
+| --- | --- |
+| 选题和分组 | [发展路线](./docs/ai-studio/ROADMAP.md) · [离线选题与提示词](./docs/ai-studio/board.html) · [认领登记](https://github.com/Nicodemus-Lau/self_game/issues/10) |
+| 跟着做一次 | [学生操作单](./docs/ai-studio/STUDENT.md) · [倒计时找错实验](./docs/ai-studio/lab.html) · [分方向练习](./docs/ai-studio/WORKSHOPS.md) · [交付单](./docs/ai-studio/HANDOFF.md) |
+| 准备上课 | [课程总览](./docs/ai-studio/README.md) · [在线课件 PDF](./docs/ai-studio/AI-Game-Studio.pdf) · [可编辑 PPTX](./docs/ai-studio/AI-Game-Studio.pptx) · [教师讲稿与评分](./docs/ai-studio/TEACHER.md) |
+
+两个 HTML 工具请下载原始文件后双击打开。选题工具不自动登记，认领状态以 #10 和教师确认为准。
+
+## 🚀 三分钟开局（main 课堂基础版）
 
 1. 教师电脑解压项目，双击 `启动擂台.bat`。
 2. 教师和学生连接同一路由器；学生打开教师台显示的局域网地址。
@@ -46,9 +59,9 @@
 | --- | --- | --- |
 | `W` `A` `S` `D` / 方向键 | `J` | `K` |
 
-### 📚 课程资料
+### 📚 原版课程资料
 
-[授课课件 PDF](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
+[授课课件 PDF](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E7%BD%91%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
 
 ### 🧭 快速导航
 
@@ -94,6 +107,7 @@
 | 生命回复机制 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/regen.md) | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) |
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
+| 横屏、摇杆与大乱斗入口 | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-front-lobby.md) | [#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 
 ## 开一局
 
