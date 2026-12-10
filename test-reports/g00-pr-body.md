@@ -25,16 +25,16 @@
 
 - `config.py`、`player.py`、`rules/loot.py`、`rules/combat.py`、`room.py`
 - `game.js`、`render.js`、`feature_views.js`、`web.py`
-- `tools/make_weapons.py`、`assets/g00-weapon-sword.png`、`assets/g00-weapon-spear.png`、`assets/g00-weapon-hammer.png`
+- `tools/make_weapons.py`（早期草稿脚本，遗留保留）、`assets/g00-weapon-sword.png`、`assets/g00-weapon-spear.png`、`assets/g00-weapon-hammer.png`（教师素材包 v3，32×32 RGBA 透明 PNG）
 - `verify_g00_weapon.py`（新增 9 条用例）、`verify.py`（两处旧断言适配）
 
 ## 测试报告
 
 - 报告：[`test-reports/g00-weapon-tiers.md`](test-reports/g00-weapon-tiers.md)
-- 自检：`verify.py` 147 条全过；`verify_g00_weapon.py` 9 条全过。
+- 自检：`verify.py` 152 条全过；`verify_g00_weapon.py` 9 条全过。
 - 截图与素材预览见报告第五节。
 
 ## 备注
 
 - 本组为单人提交；未做两台独立学生电脑真机联调，仅本机服务端 + 浏览器快照核对。
-- 素材源图 96×96、场上绘制 44 单位，与规范建议的 32×32 / 22–32 有偏差，理由见报告「素材来源清单」。
+- 三档运行时贴图来自教师素材包 v3：源图 32×32 RGBA 透明 PNG，场上绘制 30 逻辑单位，符合规范建议的 32×32 / 22–32 单位区间。

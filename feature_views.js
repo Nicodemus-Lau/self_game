@@ -46,7 +46,7 @@ function drawCrates(ctx, items, glow) {
       }
       ctx.restore();
     } else if (type === 'weapon') {
-      // g00 武器分档：三档各自的像素贴图（assets/g00-weapon-*.png，tools/make_weapons.py 生成）
+      // g00 武器分档：三档各自的贴图（assets/g00-weapon-*.png，来自教师素材包 v3，32×32 RGBA 透明 PNG）
       const tier = kind || 'sword';
       const tint = weaponTint[tier] || weaponTint.sword;
       const pulse = .5 + .5 * Math.sin(t * 4);

@@ -39,10 +39,10 @@
 | `render.js` | 血条右上档位色 `×N` 角标；刚捡到/刚损坏的头顶飘字 |
 | `feature_views.js` | 地面武器：深色底座 + 档位色圆环 + 38 单位虚线拾取圈 + 分档贴图 |
 | `web.py` | 静态资源表登记 `g00-weapon-sword/spear/hammer.png` |
-| `tools/make_weapons.py` | 纯标准库（zlib+struct）生成三张武器 PNG 的脚本 |
-| `assets/g00-weapon-sword.png` | 短剑贴图（32×32，241 B） |
-| `assets/g00-weapon-spear.png` | 长枪贴图（32×32，281 B） |
-| `assets/g00-weapon-hammer.png` | 重锤贴图（32×32，256 B） |
+| `tools/make_weapons.py` | 早期本地草稿的 PNG 生成脚本（遗留保留；运行时贴图不由此脚本出图） |
+| `assets/g00-weapon-sword.png` | 短剑贴图（32×32 RGBA 透明，781 B，教师素材包 v3） |
+| `assets/g00-weapon-spear.png` | 长枪贴图（32×32 RGBA 透明，562 B，教师素材包 v3） |
+| `assets/g00-weapon-hammer.png` | 重锤贴图（32×32 RGBA 透明，924 B，教师素材包 v3） |
 | `verify_g00_weapon.py` | 本组新增 9 条自检用例 |
 | `verify.py` | 两处旧断言适配：武器加成由固定 20 改为 `>=20`；状态表长度 24 → 26 |
 
@@ -50,12 +50,12 @@
 
 | 文件 | 来源 | 授权/使用条件 |
 | --- | --- | --- |
-| `assets/g00-weapon-sword.png` | 本组自绘，`tools/make_weapons.py` 手写像素后编码为 PNG | 课堂共创使用，无第三方素材、无版权字体 |
-| `assets/g00-weapon-spear.png` | 同上 | 同上 |
-| `assets/g00-weapon-hammer.png` | 同上 | 同上 |
-| `assets/g00-preview-weapons.png` | 三张贴图横排预览，仅作文档素材，不进运行时静态表 | 同上 |
+| `assets/g00-weapon-sword.png` | 教师提供素材包 `self_game_weapon_asset_pack_v3`（短剑运行时贴图） | 课堂共创使用，无第三方版权素材、无版权字体 |
+| `assets/g00-weapon-spear.png` | 同上（长枪运行时贴图） | 同上 |
+| `assets/g00-weapon-hammer.png` | 同上（重锤运行时贴图） | 同上 |
+| `assets/g00-preview-weapons.png` | 素材包自带三档横排预览，仅作文档素材，不进运行时静态表 | 同上 |
 
-**与美术规格对齐情况。** 规范建议道具 PNG 用 32×32 源图、绘制 22–32 逻辑单位；本组源图为 32×32 透明 PNG，场上贴图绘制 30 逻辑单位，落在建议区间内。贴图由 `tools/make_weapons.py` 纯标准库生成（zlib + struct 编 PNG），含深色外描边、上缘高光/下缘暗部四层明暗，并加了缠绳纹路、铆钉、金箍与刃口反光等细节；三档靠轮廓与配色区分。
+**与美术规格对齐情况。** 规范建议道具 PNG 用 32×32 源图、绘制 22–32 逻辑单位；本组三张运行时源图均为 32×32 RGBA 透明 PNG（来自教师素材包 v3），场上贴图绘制 30 逻辑单位，落在建议区间内；文件名采用小写 ASCII 短横线，已在 `web.py` 静态资源表登记。
 
 ## 四、用例记录
 
@@ -67,7 +67,7 @@
 | T04 | 边界 | 已持枪玩家走过另一把地面武器 | 不覆盖、不换档，原武器保留 | 档位不变，第二把仍留在地上 | 通过 | `test_no_stacking` |
 | T05 | 边界 | 目标在空手射程 +20 处（空手够不到），分别空手 / 持长枪攻击 | 空手不中；长枪 +34 距离后命中 | 空手 `hp` 不变；长枪命中掉血 | 通过 | `test_spear_reach_extends_hit` |
 | T06 | 边界 | 持重锤角色直线移动 0.1 秒，与空手位移对比 | 重锤 −45 移速，位移明显更短 | 减速位移 < 空手位移，差值 = 45×0.1 | 通过 | `test_hammer_slows_movement` |
-| T07 | 回归 | 运行仓库自带全量回归 `verify.py` | 原有 147 条用例全部通过 | `Ran 147 tests … OK` | 通过 | `verify.py` |
+| T07 | 回归 | 运行仓库自带全量回归 `verify.py` | 原有 152 条用例全部通过 | `Ran 152 tests … OK` | 通过 | `verify.py` |
 | T08 | 回归 | 核对三档伤害是否不低于原版固定加成 | 任一档位 `damage ≥ 20`，不削弱两击击倒节奏 | 三档均 ≥ 20 | 通过 | `test_all_tiers_keep_baseline_damage` |
 | T09 | 快照 | 读取武器道具快照 | 前端拿得到 `kind`，拿不到服务端 `expires`，有 `life` 剩余比例 | `kind` 存在、`expires` 不存在、`life` 存在 | 通过 | `test_snapshot_fields` |
 | T10 | 结构 | 读取玩家状态表一行 | 长度 26，尾部两字段为剩余次数与档位序号，原 24 字段顺序不变 | 长度 26，`row[24]=uses`、`row[25]=1..3`、`row[10]=bonus` | 通过 | `test_roster_tail_fields` |
@@ -93,4 +93,4 @@
 
 - **未做真机双端联调。** 只在本机跑了服务端 + 浏览器快照核对；两台独立学生电脑连同一擂台的访问与同步，留待课堂真机复测。
 - **地面武器特写未单独截。** 附图为全场；贴图与拾取圈的近距离特写可在本机浏览器复测时补拍。
-- 未发现回归失败项；改动后全量 147 条 + 新增 9 条全部通过。
+- 未发现回归失败项；改动后全量 152 条 + 新增 9 条全部通过。
