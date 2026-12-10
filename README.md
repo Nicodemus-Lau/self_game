@@ -1,20 +1,64 @@
-# 局域网擂台
+<div align="center">
 
-**在教室里开一场 2D 团队赛，再一起做出下一版。**
+# ⚔️ 局域网擂台
 
-教师电脑运行 Python 服务。同一个局域网里的学生用浏览器进房、选组和选角色。项目面向已掌握 Python 基础的学生，适合做网络编程练习和小组共创。
+### 把一间教室，变成一场可共同开发的 2D 团队赛
 
-**最多 30 人 · 6 组 × 5 人 · 90 秒团队赛**
+<p>
+  <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载项目 ZIP</a> ·
+  <a href="./开课与共创指南.md">教师开课指南</a> ·
+  <a href="https://github.com/Nicodemus-Lau/self_game/tree/develop">查看共创版</a> ·
+  <a href="#贡献者名单">贡献者名单</a>
+</p>
 
-[下载项目 ZIP](https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip) · [查看开课与共创指南](./开课与共创指南.md) · [阅读箱子与武器源码](./rules/loot.py)
+<p>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/LAN-30%20players-00A98F?logo=serverfault&logoColor=white" alt="LAN 30 players">
+  <img src="https://img.shields.io/badge/Mode-6%20teams%20%C3%97%205%20players-6C5CE7" alt="6 teams by 5 players">
+  <img src="https://img.shields.io/badge/Review-PR%20required-F39C12?logo=github&logoColor=white" alt="PR required">
+</p>
 
-**课件与共创资料**
+</div>
 
-[在线查看授课课件（PDF）](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E7%BD%91%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [查看美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
+教师电脑运行 Python 服务，同一局域网里的学生用浏览器进房、选组和选角色。项目面向已掌握 Python 基础的学生，适合作为网络编程、多人状态同步和小组共创的课堂项目。
 
-[学生提交流程](#学生怎样提交) · [贡献者名单](#贡献者名单) · [测试文档列表](#测试文档列表)
+> **一句话玩法：** 连接同一路由器 → 浏览器进房 → 选组/选角 → 用 WASD 与 J/K 对战 → 小组计分。
+
+<table>
+<tr>
+<td width="33%" align="center"><strong>👥 30 人</strong><br>6 组 × 5 人</td>
+<td width="33%" align="center"><strong>🎮 2D 对战</strong><br>浏览器直接运行</td>
+<td width="33%" align="center"><strong>🧩 可共创</strong><br>规则、道具、技能都能扩展</td>
+</tr>
+</table>
+
+## 🚀 三分钟开局
+
+1. 教师电脑解压项目，双击 `启动擂台.bat`。
+2. 教师和学生连接同一路由器；学生打开教师台显示的局域网地址。
+3. 学生填写昵称、选组、选角色，教师切换到练习或对战模式。
+
+> 默认端口为 `8770`。教师台中的 `127.0.0.1` 只供教师电脑使用；学生必须使用教师台显示的实际局域网地址。
+
+### 操作
+
+| 移动 | 攻击 | 闪避 |
+| --- | --- | --- |
+| `W` `A` `S` `D` / 方向键 | `J` | `K` |
+
+### 📚 课程资料
+
+[授课课件 PDF](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
+
+### 🧭 快速导航
+
+[学生提交流程](#学生怎样提交) · [贡献者名单](#贡献者名单) · [测试文档列表](#测试文档列表) · [从游戏现象读源码](#从游戏现象读源码) · [共创一个机制](#共创一个机制)
 
 ![局域网擂台游戏内地图素材](./assets/arena.jpg)
+
+> **课程共创进度**　已合并 **4 个学生 PR** · 3 位学生贡献者 · 6 组 × 5 人课堂规模
+>
+> [查看贡献者名单 ↓](#贡献者名单)　·　[查看测试报告 ↓](#测试文档列表)　·　[浏览 develop 最新版本](https://github.com/Nicodemus-Lau/self_game/tree/develop)
 
 ## 学生怎样提交
 
@@ -28,16 +72,20 @@
 
 ## 贡献者名单
 
-以下收录已合入 [`develop`](https://github.com/Nicodemus-Lau/self_game/tree/develop) 的学生贡献。新版对战功能可以在开发分支查看，首页的项目 ZIP 仍对应 `main` 课堂基础版。
+这是项目的独立贡献登记区。名单只收录已经合入 [`develop`](https://github.com/Nicodemus-Lau/self_game/tree/develop) 的实际贡献；每位同学的姓名、完整班级、账号（如有）和分工均按 PR 记录登记。课堂展示用的稳定基础版仍在 `main`，共创最新代码请切换到 `develop`。
 
 | 姓名 | 班级 | GitHub | 负责内容 | 已合并 PR |
 | --- | --- | --- | --- | --- |
-| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 生命回复规则、前端提示和回归测试，手机端触屏摇杆与攻击、闪避按钮 | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
-| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 多对局调度、账号与大厅、3v3 决斗、角色技能、道具经济与自检 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
-| 姜怡聪 | 软件2502 | — | 共同开发完整对战版本，参与联调和测试验证 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
-| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目与审核 PR | — |
+| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 生命回复规则、前端提示与回归测试；手机端触屏摇杆、攻击/闪避按钮 | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 多对局调度、账号与大厅、3v3 决斗、角色技能、道具经济；手机横置/摇杆修复与 30 人大乱斗入口 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 姜怡聪 | 软件2502 | — | 共同开发完整对战版本，参与联调和测试验证 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目、整理课程材料与审核 PR | — |
+
+**合并记录：** [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) · [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) · [#5](https://github.com/Nicodemus-Lau/self_game/pull/5)
 
 ## 测试文档列表
+
+贡献者名单与测试报告分开维护：上方登记“谁做了什么”，本节登记“如何验证”。
 
 [查看已合并报告目录](https://github.com/Nicodemus-Lau/self_game/tree/develop/test-reports) · [查看测试流程](./test-reports/README.md) · [使用报告模板](./test-reports/TEMPLATE.md)
 
