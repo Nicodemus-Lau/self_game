@@ -5,7 +5,7 @@ from config import (WIDTH, HEIGHT, MAX_PLAYERS, TEAM_CAPACITY, TEAMS, ROLES, MOD
     MATCH_SECONDS, PLAYER_TIMEOUT, SKILL_ENERGY_MAX, SKILL_GAIN_PER_SEC, ROLE_STATS,
     TRAINING_DEFAULTS, DUEL_TOTAL, DUEL_SPAWNS, DUEL_REVIVES_PER_ROUND, DUEL_REVIVE_DELAY,
     DUEL_ROUNDS, DUEL_WIN_ROUNDS, DUEL_ROUND_BREAK, DUEL_TEAM_NAMES,
-    DUEL_ROOM_DEFAULTS, DUEL_BOT_LEVELS)
+    DUEL_ROOM_DEFAULTS, DUEL_BOT_LEVELS, WEAPONS, WEAPON_ORDER)
 from player import Player
 from rules.combat import strike
 from skills import emit, cast
@@ -441,6 +441,9 @@ class Arena:
             if dx:
                 p.facing = 1 if dx > 0 else -1
             speed = p.stats["speed"] * (p.speed_boost if now < p.boost_until else 1.0) * p.skill_speed
+            if p.weapon:
+                # 武器档位的移动惩罚是绝对增量，套在倍率之后、下限 120 之前。
+                speed = max(120, speed + WEAPONS[p.weapon]["speed"])
             if now < p.slow_until:
                 speed *= p.slow_factor
             shift_x = dx * speed * dt / magnitude
@@ -668,6 +671,8 @@ class Arena:
             if dx:
                 p.facing = 1 if dx > 0 else -1
             speed = p.stats["speed"] * (p.speed_boost if now < p.boost_until else 1.0) * p.skill_speed
+            if p.weapon:
+                speed = max(120, speed + WEAPONS[p.weapon]["speed"])
             if now < p.slow_until:
                 speed *= p.slow_factor
             shift_x = dx * speed * dt / magnitude
@@ -722,7 +727,10 @@ class Arena:
                    round(max(0, p.slow_until - now), 1),
                    # 攻击冷却就绪度 0..1：1 表示可以立刻出手。前端据此画冷却细条，
                    # 否则连按的人根本看不出自己在等冷却。
-                   round(max(0, min(1, 1 - (p.cooldown - now) / max(.01, p.stats["cooldown"]))), 2)
+                   round(max(0, min(1, 1 - (p.cooldown - now) / max(.01, p.stats["cooldown"]))), 2),
+                   # g00 武器分档：尾部追加「剩余次数」与「档位序号(1..3，0=空手)」，
+                   # 前面 24 个字段的顺序与含义完全不变，旧前端读不到新字段也不会崩。
+                   p.weapon_uses, WEAPON_ORDER.index(p.weapon) + 1 if p.weapon else 0
                    ] for p in self.players.values()]
         effects = [[kind, round(now-stamp,3), x, y, role, angle, scale, life, reach]
                    for kind, stamp, x, y, role, angle, scale, life, reach in self.effects]

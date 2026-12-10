@@ -75,6 +75,9 @@ def handler_class(hub, addresses):
         "/game.js": ("game.js", "text/javascript; charset=utf-8"),
         "/assets/arena.jpg": ("assets/arena.jpg", "image/jpeg"),
         **{f"/assets/fighter-{i}.png": (f"assets/fighter-{i}.png", "image/png") for i in range(6)},
+        # g00 武器三档贴图：只登记三张实际用到的图，预览图仅供文档，不进运行时。
+        **{f"/assets/g00-weapon-{tier}.png": (f"assets/g00-weapon-{tier}.png", "image/png")
+           for tier in ("sword", "spear", "hammer")},
         **{f"/assets/anim/{role}/{act}/{i:02d}.png": (f"assets/anim/{role}/{act}/{i:02d}.png", "image/png")
            for role in ("liang", "adi", "jaden", "luna", "huomian", "nalin")
            for act, n in (("attack", 12), ("move", 8)) for i in range(n)},
