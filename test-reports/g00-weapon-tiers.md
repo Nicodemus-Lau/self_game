@@ -3,7 +3,7 @@
 | 项目 | 填写 |
 | --- | --- |
 | 学生姓名、班级和 GitHub 账号 | 李言浩 · 软件技术2502班 · GitHub [lyh709](https://github.com/lyh709) |
-| 测试日期、功能提交号和分支 | 2026-12-10 · 提交号 `1430b30` · 分支 `feature/g00-weapon-tiers`（基于上游 `develop`） |
+| 测试日期、功能提交号和分支 | 2026-12-10 · 分支 `feature/g00-weapon-tiers`（基于上游 `develop`，提交号以分支最新 commit 为准） |
 | 系统、浏览器版本 | Windows · Microsoft Edge（Chromium），服务端用仓库自带 `runtime/python.exe`，不依赖本机 Python |
 | 测试模式与参与端数 | 本机单端浏览器 + 服务端 HTTP 快照核对；未做两台独立学生电脑真机联调 |
 | 改动内容与涉及文件 | 见本报告「改动文件清单」与 PR 描述 |
@@ -40,9 +40,9 @@
 | `feature_views.js` | 地面武器：深色底座 + 档位色圆环 + 38 单位虚线拾取圈 + 分档贴图 |
 | `web.py` | 静态资源表登记 `g00-weapon-sword/spear/hammer.png` |
 | `tools/make_weapons.py` | 纯标准库（zlib+struct）生成三张武器 PNG 的脚本 |
-| `assets/g00-weapon-sword.png` | 短剑贴图（96×96，393 B） |
-| `assets/g00-weapon-spear.png` | 长枪贴图（96×96，347 B） |
-| `assets/g00-weapon-hammer.png` | 重锤贴图（96×96，362 B） |
+| `assets/g00-weapon-sword.png` | 短剑贴图（32×32，241 B） |
+| `assets/g00-weapon-spear.png` | 长枪贴图（32×32，281 B） |
+| `assets/g00-weapon-hammer.png` | 重锤贴图（32×32，256 B） |
 | `verify_g00_weapon.py` | 本组新增 9 条自检用例 |
 | `verify.py` | 两处旧断言适配：武器加成由固定 20 改为 `>=20`；状态表长度 24 → 26 |
 
@@ -55,7 +55,7 @@
 | `assets/g00-weapon-hammer.png` | 同上 | 同上 |
 | `assets/g00-preview-weapons.png` | 三张贴图横排预览，仅作文档素材，不进运行时静态表 | 同上 |
 
-**与美术规格的偏差说明。** 规范建议道具 PNG 用 32×32 源图、绘制 22–32 逻辑单位；本组源图为 24 逻辑像素 ×4 放大成 96×96、场上绘制 44 单位。理由是保留像素硬边与描边清晰度。若老师要求，可按 32×32 / 22–32 重新出图。
+**与美术规格对齐情况。** 规范建议道具 PNG 用 32×32 源图、绘制 22–32 逻辑单位；本组源图为 32×32 透明 PNG，场上贴图绘制 30 逻辑单位，落在建议区间内。贴图由 `tools/make_weapons.py` 纯标准库生成（zlib + struct 编 PNG），含深色外描边、上缘高光/下缘暗部四层明暗，并加了缠绳纹路、铆钉、金箍与刃口反光等细节；三档靠轮廓与配色区分。
 
 ## 四、用例记录
 

@@ -53,12 +53,12 @@ function drawCrates(ctx, items, glow) {
       const blink = life !== undefined && life < .25 && Math.sin(t * 14) < 0 ? .35 : 1;
       ctx.save();
       ctx.globalAlpha = blink;
-      glow(x, y, 20 + pulse * 4, tint, .35 + pulse * .2);
+      glow(x, y, 15 + pulse * 3, tint, .35 + pulse * .2);
       // 深色底座 + 档位色圆环：把武器从火光地砖上"抠"出来
       ctx.fillStyle = '#0a111dc9';
-      ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI*2); ctx.fill();
       ctx.strokeStyle = tint; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI*2); ctx.stroke();
       // 拾取范围提示：半径与服务端 loot.py 的 38 一致，虚线就是"站进来才会捡"
       ctx.save();
       ctx.setLineDash([6, 6]); ctx.globalAlpha *= .32; ctx.lineWidth = 1.5;
@@ -66,9 +66,9 @@ function drawCrates(ctx, items, glow) {
       ctx.restore();
       const sprite = weaponSprites[tier];
       if (sprite && sprite.complete && sprite.naturalWidth) {
-        const side = 44;
+        const side = 30;
         ctx.imageSmoothingEnabled = false;   // 像素图放大不糊
-        ctx.drawImage(sprite, Math.round(x - side/2), Math.round(y - side/2 - 4), side, side);
+        ctx.drawImage(sprite, Math.round(x - side/2), Math.round(y - side/2 - 3), side, side);
         ctx.imageSmoothingEnabled = true;
       } else {
         ctx.translate(x, y);
