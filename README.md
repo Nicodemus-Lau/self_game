@@ -8,6 +8,7 @@
   <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载课堂基础版 ZIP</a> ·
   <a href="./开课与共创指南.md">教师开课指南</a> ·
   <a href="https://github.com/Nicodemus-Lau/self_game/tree/develop">查看共创版</a> ·
+  <a href="#四课时-ai-游戏开发实训">四课时教学资料</a> ·
   <a href="#游戏机制与认领">游戏机制清单</a> ·
   <a href="https://github.com/Nicodemus-Lau/self_game/issues/10">登记认领</a> ·
   <a href="#贡献者名单">贡献者名单</a>
@@ -33,6 +34,16 @@
 <td width="33%" align="center"><strong>🧩 可共创</strong><br>规则、道具、技能都能扩展</td>
 </tr>
 </table>
+
+## 四课时 AI 游戏开发实训
+
+2026 年 12 月 11 日课程，共 4 节，每节 45 分钟。用局域网擂台学习游戏业务拆解、用 AI 实现机制、双端验收和 Git 协作。
+
+- [投影课件 PPTX，32 页](./docs/classroom-2026-12-11/slides.pptx)
+- [学生工作单与 AI 提示词](./docs/classroom-2026-12-11/student-worksheet.md)
+- [完整教学包 ZIP，约 23 MB](./docs/classroom-2026-12-11/classroom-kit.zip)
+
+课件和 ZIP 可在文件页点击 **Download raw file** 下载。完整解压教学包后，双击「先打开.html」。包内含教师讲稿、游戏原版与示范版、离线 Git 练习和测试记录。
 
 ## 游戏机制与认领
 
