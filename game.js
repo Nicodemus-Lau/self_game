@@ -3,6 +3,9 @@ import {startRenderer} from './render.js';
 'use strict';
 
 const $ = id => document.getElementById(id);
+// g00 武器分档：服务端发的档位序号是 1..3，这里只做显示名映射。
+const weaponNames=['','短剑','长枪','重锤'];
+const weaponNamesByKey={sword:'短剑',spear:'长枪',hammer:'重锤'};
 const teacher = location.pathname === '/teacher';
 const playerPage = location.pathname === '/';
 const canvas = $('world');
@@ -204,8 +207,8 @@ function accept(next){
   }
   state=next; revision=next.rev; reached=performance.now();
   players=next.players.map(row=>{
-    const [id,name,role,x,y,hp,score,facing,shield,team,bonus,maxHp,combo,energy,stunned,skillActive,boosted,faceX,faceY,skillLeft,barrier,barrierLeft,slowLeft,cd]=row;
-    return {id,name,role,x,y,hp,score,facing,shield,team,bonus,maxHp,combo,energy,stunned,skillActive,boosted,faceX,faceY,skillLeft,barrier,barrierLeft,slowLeft,cd};
+    const [id,name,role,x,y,hp,score,facing,shield,team,bonus,maxHp,combo,energy,stunned,skillActive,boosted,faceX,faceY,skillLeft,barrier,barrierLeft,slowLeft,cd,weaponUses,weaponTier]=row;
+    return {id,name,role,x,y,hp,score,facing,shield,team,bonus,maxHp,combo,energy,stunned,skillActive,boosted,faceX,faceY,skillLeft,barrier,barrierLeft,slowLeft,cd,weaponUses,weaponTier};
   });
   if(player){
     const row=next.players.find(item=>item[0]===player.id);
@@ -227,7 +230,7 @@ function accept(next){
 
 function hud(){
   const own=players.find(p=>p.id===player?.id);
-  if(own)$('you').textContent=own.name+' · '+teams[own.team]+(own.bonus?' · 武器 +'+own.bonus:'')+(own.combo?' · '+own.combo+' 连击':'')+(own.boosted?' · 加速中':'')+(own.barrier?' · 护盾 '+own.barrier:'')+(own.slowLeft?' · 减速中':'');
+  if(own)$('you').textContent=own.name+' · '+teams[own.team]+(own.weaponTier?' · '+weaponNames[own.weaponTier]+' ×'+own.weaponUses:(own.bonus?' · 武器 +'+own.bonus:''))+(own.combo?' · '+own.combo+' 连击':'')+(own.boosted?' · 加速中':'')+(own.barrier?' · 护盾 '+own.barrier:'')+(own.slowLeft?' · 减速中':'');
   const fill=$('energy-fill'), label=$('skill-state');
   if(own){
     fill.style.width=Math.min(100,own.energy)+'%';
@@ -589,8 +592,9 @@ function eventText(e){
   if(e.kind==='join')return e.player+' 加入，玩家 #'+e.player_id+'，角色 '+e.role;
   if(e.kind==='leave')return e.player+' 离场 · '+e.reason;
   if(e.kind==='move')return e.player+' 发来方向 {dx:'+e.dx+', dy:'+e.dy+'} · 输入 #'+e.seq;
-  if(e.kind==='crate')return e.player+' 击碎箱子';
-  if(e.kind==='pickup')return e.player+' 拾取武器 · 攻击 +'+e.bonus+(e.energy?' · 能量 +'+e.energy:'');
+  if(e.kind==='crate')return e.player+' 击碎箱子'+(e.weapon?' · 掉出'+weaponNamesByKey[e.weapon]:'');
+  if(e.kind==='pickup')return e.player+' 拾取'+(e.weapon?weaponNamesByKey[e.weapon]:'武器')+' · 攻击 +'+e.bonus+(e.uses?' · '+e.uses+' 次':'')+(e.energy?' · 能量 +'+e.energy:'');
+  if(e.kind==='weapon_broken')return e.player+' 的武器用坏了 · 回到空手';
   if(e.kind==='supply')return e.player+' 拾取补给 · 回复 '+e.healed+(e.energy?' · 能量 +'+e.energy:'');
   if(e.kind==='boost')return e.player+' 踏入加速带 · 移速 ×'+e.boost+(e.energy?' · 能量 +'+e.energy:'');
   if(e.kind==='combo')return e.player+' 达成 '+e.hits+' 连击';
