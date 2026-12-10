@@ -224,3 +224,11 @@ body.force-land .rotate-tip span{padding:9px 16px;border:1px solid #4a6a8c;borde
 body.mobile-play #welcome{display:none}
 body.mobile-play .nameplate p::before{content:'·';margin-right:5px;color:#5b7594}
 body.mobile-play .keyboard{pointer-events:none}
+/* ── UI 优化：能量条样式（纯样式不改逻辑） ── */
+.skill-meter{gap:8px;font-size:13px;letter-spacing:.2px}
+.energy-track{width:136px;height:11px;border-radius:6px;background:#0a1220;border:1px solid #43597a;box-shadow:inset 0 1px 3px #000a;position:relative;overflow:hidden}
+.energy-track::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0000 0 25px,#00000066 25px 26px)}
+.energy-track i{height:100%;border-radius:5px;background:linear-gradient(180deg,#7fd7ff,#2b8fd6);box-shadow:0 0 8px #3aa7ff88;position:relative;z-index:1}
+.energy-track i.ready{background:linear-gradient(180deg,#ffe28a,#e39a1d);box-shadow:0 0 12px #ffc04dcc;animation:energyReady 1.1s ease-in-out infinite}
+@keyframes energyReady{0%,100%{filter:brightness(1)}50%{filter:brightness(1.4)}}
+@media(max-width:640px){.energy-track{width:96px;height:9px}.skill-meter{font-size:12px;gap:6px}}
