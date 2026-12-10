@@ -16,6 +16,10 @@
 
 ![局域网擂台游戏内地图素材](./assets/arena.jpg)
 
+> **课程共创进度**　已合并 **4 个学生 PR** · 3 位学生贡献者 · 6 组 × 5 人课堂规模
+>
+> [查看贡献者名单 ↓](#贡献者名单)　·　[查看测试报告 ↓](#测试文档列表)　·　[浏览 develop 最新版本](https://github.com/Nicodemus-Lau/self_game/tree/develop)
+
 ## 学生怎样提交
 
 1. 在原仓库点 **Fork**，把仓库复制到自己的 GitHub 账号。修改前同步上游 `develop`，在自己的 Fork 从 `develop` 建分支，例如 `feature/supply-pickup`。
@@ -28,16 +32,20 @@
 
 ## 贡献者名单
 
-以下收录已合入 [`develop`](https://github.com/Nicodemus-Lau/self_game/tree/develop) 的学生贡献。新版对战功能可以在开发分支查看，首页的项目 ZIP 仍对应 `main` 课堂基础版。
+这是项目的独立贡献登记区。名单只收录已经合入 [`develop`](https://github.com/Nicodemus-Lau/self_game/tree/develop) 的实际贡献；每位同学的姓名、完整班级、账号（如有）和分工均按 PR 记录登记。课堂展示用的稳定基础版仍在 `main`，共创最新代码请切换到 `develop`。
 
 | 姓名 | 班级 | GitHub | 负责内容 | 已合并 PR |
 | --- | --- | --- | --- | --- |
-| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 生命回复规则、前端提示和回归测试，手机端触屏摇杆与攻击、闪避按钮 | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
-| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 多对局调度、账号与大厅、3v3 决斗、角色技能、道具经济与自检 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
-| 姜怡聪 | 软件2502 | — | 共同开发完整对战版本，参与联调和测试验证 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
-| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目与审核 PR | — |
+| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 生命回复规则、前端提示与回归测试；手机端触屏摇杆、攻击/闪避按钮 | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 多对局调度、账号与大厅、3v3 决斗、角色技能、道具经济；手机横置/摇杆修复与 30 人大乱斗入口 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 姜怡聪 | 软件2502 | — | 共同开发完整对战版本，参与联调和测试验证 | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 仓库维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 维护项目、整理课程材料与审核 PR | — |
+
+**合并记录：** [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) · [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) · [#5](https://github.com/Nicodemus-Lau/self_game/pull/5)
 
 ## 测试文档列表
+
+贡献者名单与测试报告分开维护：上方登记“谁做了什么”，本节登记“如何验证”。
 
 [查看已合并报告目录](https://github.com/Nicodemus-Lau/self_game/tree/develop/test-reports) · [查看测试流程](./test-reports/README.md) · [使用报告模板](./test-reports/TEMPLATE.md)
 
