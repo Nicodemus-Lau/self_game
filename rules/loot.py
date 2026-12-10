@@ -6,15 +6,16 @@
 import math
 import random
 from config import (CRATE_INTERVAL, CRATE_LIMIT, CRATE_FIRST, CRATE_HP,
-                    CRATE_WEAPON_BONUS, CRATE_WEAPON_LIFE, ITEM_ENERGY,
-                    SKILL_ENERGY_MAX)
+                    CRATE_WEAPON_LIFE, ITEM_ENERGY, SKILL_ENERGY_MAX,
+                    WEAPONS, WEAPON_ORDER)
 from rules import aim
 
 class CrateRule:
     key = "crates"
     limit = CRATE_LIMIT
     interval = CRATE_INTERVAL
-    weapon_bonus = CRATE_WEAPON_BONUS
+    # 兼容旧字段：没有档位信息时按短剑算，外部读它不会拿到旧常量。
+    weapon_bonus = WEAPONS["sword"]["damage"]
 
     def __init__(self, rng=None):
         self.rng = rng or random.Random()
@@ -43,17 +44,21 @@ class CrateRule:
             if now >= item["expires"]:
                 continue
             near = [(math.hypot(p.x-item["x"],p.y-item["y"]),p.id,p)
-                    for p in arena.players.values() if p.hp and not p.bonus_damage]
+                    for p in arena.players.values() if p.hp and not p.weapon]
             if near and min(near)[0] <= 38:
                 p = min(near)[2]
-                p.bonus_damage = self.weapon_bonus
+                spec = WEAPONS.get(item.get("kind"), WEAPONS["sword"])
+                p.weapon = item.get("kind") or "sword"
+                p.weapon_uses = spec["uses"]
+                p.bonus_damage = spec["damage"]
                 gain = min(ITEM_ENERGY["weapon"], SKILL_ENERGY_MAX - p.energy)
                 p.energy = min(SKILL_ENERGY_MAX, p.energy + ITEM_ENERGY["weapon"])
                 # 最后一参带本次充能值：前端在拾取点飘一个「+N 能量」，
                 # 玩家才会把"捡东西"和"放大招"联系起来。
                 arena.effect("pickup", now, item["x"], item["y"], p.role,
                              0, 1, .68, gain)
-                arena.event("pickup",player=p.name,bonus=self.weapon_bonus,energy=gain)
+                arena.event("pickup",player=p.name,bonus=spec["damage"],energy=gain,
+                            weapon=p.weapon,uses=spec["uses"])
             else:
                 keep.append(item)
         self.items = keep
@@ -68,8 +73,9 @@ class CrateRule:
         item["hp"] -= 1
         if item["hp"] <= 0:
             arena.effect("crate", now, item["x"], item["y"], player.role)
-            item.update(type="weapon",expires=now+CRATE_WEAPON_LIFE)
-            arena.event("crate",player=player.name)
+            kind = self.rng.choice(list(WEAPON_ORDER))
+            item.update(type="weapon", kind=kind, expires=now+CRATE_WEAPON_LIFE)
+            arena.event("crate",player=player.name,weapon=kind)
         return True
 
     def snapshot(self, now=0):

@@ -159,6 +159,19 @@ ITEM_ENERGY = dict(weapon=32, supply=26, boost=22)
 CRATE_INTERVAL, CRATE_LIMIT, CRATE_FIRST = 2.2, 6, 1.0
 CRATE_HP = 2
 CRATE_WEAPON_BONUS, CRATE_WEAPON_LIFE = 20, 20
+
+# 武器分档（g00 三档武器 + 耐久）。箱子破开后随机掉一档：
+#   damage —— 加到角色伤害上的增量（与 CRATE_WEAPON_BONUS 同一口径，原版固定 20）
+#   reach  —— 加到攻击距离上的增量，逻辑单位
+#   speed  —— 移动速度的绝对增减，逻辑单位/秒（负数是拖慢）
+#   uses   —— 可用出手次数，出手即扣，用完立刻销毁
+# 三档伤害都不低于原版固定值，保证"两击击倒"的节奏不被削弱。
+WEAPONS = {
+    "sword":  dict(name="短剑", damage=20, reach=6, speed=0, uses=4),
+    "spear":  dict(name="长枪", damage=20, reach=34, speed=-15, uses=2),
+    "hammer": dict(name="重锤", damage=28, reach=-10, speed=-45, uses=2),
+}
+WEAPON_ORDER = ("sword", "spear", "hammer")
 SUPPLY_INTERVAL, SUPPLY_LIMIT, SUPPLY_FIRST = 6.0, 4, 2.0
 SUPPLY_HEAL, SUPPLY_RADIUS = 30, 38
 BOOST_INTERVAL, BOOST_LIMIT, BOOST_FIRST = 7.5, 3, 4.0

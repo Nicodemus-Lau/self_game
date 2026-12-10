@@ -30,7 +30,8 @@ class Checks(unittest.TestCase):
         self.assertEqual(y.hp,y.max_hp)
         self.assertEqual(rule.items[0]["type"],"weapon")
         from config import CRATE_WEAPON_BONUS
-        x.x=338; a.step(2.7,0); self.assertEqual(x.bonus_damage,CRATE_WEAPON_BONUS)
+        # g00：武器分三档，加成随档位变化，不再恒等于 20；只要不低于原版即可。
+        x.x=338; a.step(2.7,0); self.assertGreaterEqual(x.bonus_damage,CRATE_WEAPON_BONUS)
         z.x,z.y=400,300; z.hp=40
         for i,t in enumerate((3.2,3.8),3):
             a.submit(p,i,0,0,True,t); a.step(t,0)
@@ -1176,7 +1177,7 @@ class Checks(unittest.TestCase):
                     self.assertEqual(len({p["id"] for p in seated}),30)
                 state=json.loads(ask("/api/state"))
                 self.assertEqual(len(state["players"]),30)
-                self.assertEqual(len(state["players"][0]),24)
+                self.assertEqual(len(state["players"][0]),26)  # g00：尾部新增武器剩余次数与档位序号
             finally:
                 server.shutdown();t.join()
 

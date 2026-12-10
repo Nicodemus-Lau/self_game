@@ -1,5 +1,5 @@
 import math
-from config import SKILL_ENERGY_MAX, SKILL_GAIN_HIT
+from config import SKILL_ENERGY_MAX, SKILL_GAIN_HIT, WEAPONS
 from skills import emit
 from skills.common import apply_damage, knockback
 from rules import aim
@@ -7,7 +7,9 @@ from rules import aim
 def strike(arena, p, players, now):
     stats = p.stats
     aim_mods = emit(arena, "aim", p, {"range": stats["range"]}, now=now)
-    reach = aim_mods["range"]
+    # g00 武器分档：档位自带攻击距离增量，必须在筛选目标之前并入，否则长枪的"够得着"是假的。
+    spec = WEAPONS.get(p.weapon)
+    reach = aim_mods["range"] + (spec["reach"] if spec else 0)
     candidates = []
     blocked = None
     for other in players:
@@ -29,6 +31,13 @@ def strike(arena, p, players, now):
     mods["max_targets"] = aim_mods.get("max_targets", 1)
     mods["extra_target_ratio"] = aim_mods.get("extra_target_ratio", .7)
     p.cooldown = now + mods["cooldown"]
+    # 出手即扣耐久：命中与否都算，一次 tick 内把状态改完（不留给下一帧）。
+    if spec:
+        p.weapon_uses -= 1
+        if p.weapon_uses <= 0:
+            p.weapon, p.weapon_uses, p.bonus_damage = "", 0, 0
+            arena.effect("weapon_broken", now, p.x, p.y - 26, p.role)
+            arena.event("weapon_broken", player=p.name)
     angle = aim.angle(p)
     # scale 作为渲染标记：1=命中，2=落空；伤害判定仍只看上面的 nearest。
     # 末尾的 reach 让光效长度对齐真实判定距离——光效够不到人却掉血，玩家会以为是 bug。

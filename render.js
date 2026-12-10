@@ -1,9 +1,45 @@
 import {drawFeatures} from './feature_views.js';
 import {bodyAt, moveAt, drawAttack, drawFighter, drawImpact, drawSpin, drawSpinBody, drawEnergyPop, hasStrip, drawStrip, preloadStrips} from './attack_frames.js';
 // Canvas only: accepts server state, draws it, never changes game rules.
+// g00 武器分档：1..3 对应短剑/长枪/重锤，颜色只用于角标与飘字，不影响判定。
+const weaponTiers=[null,'#bfe6ff','#ffe08a','#ffb08a'];
+const weaponTierNames=['','短剑','长枪','重锤'];
 export function startRenderer({canvas, ctx, size, poses, ground, sprites, color, teacher, showNames, onError, frame}){
  let player,players,state,reached,predicted,clock=performance.now(),sourceError='';
  let hitstop={until:0,start:0,seen:''};   // 命中顿帧状态：冻结动画时间并震屏，不动伤害判定
+ const seenWeapons=new Map();     // 每人上一帧的档位，用来判断"刚捡到"或"刚用坏"
+ const weaponFloats=[];           // 头顶短时文字反馈
+
+ // g00：档位变化时飘一条字，避免"捡了但没感觉"。只读状态，不改判定。
+ function trackWeaponChange(now){
+   for(const p of players){
+     const before=seenWeapons.get(p.id)||0;
+     const nowTier=p.weaponTier||0;
+     if(nowTier!==before){
+       if(nowTier)weaponFloats.push({id:p.id,text:weaponTierNames[nowTier]+' ×'+p.weaponUses,tone:weaponTiers[nowTier],at:now});
+       else if(before)weaponFloats.push({id:p.id,text:'武器损坏',tone:'#ff9c9c',at:now});
+       seenWeapons.set(p.id,nowTier);
+     }
+   }
+ }
+
+ function drawWeaponFloats(now){
+   for(let i=weaponFloats.length-1;i>=0;i--){
+     const f=weaponFloats[i], t=(now-f.at)/1200;
+     if(t>=1){weaponFloats.splice(i,1);continue}
+     const seat=poses.get(f.id); if(!seat)continue;
+     ctx.save();
+     ctx.globalAlpha=1-t;
+     ctx.textAlign='center';ctx.textBaseline='bottom';
+     ctx.font='700 13px "Microsoft YaHei",sans-serif';
+     const wide=ctx.measureText(f.text).width+10;
+     const fy=seat.y-58-t*18;
+     ctx.fillStyle='#0a111de0';ctx.fillRect(seat.x-wide/2,fy-15,wide,16);
+     ctx.fillStyle=f.tone;
+     ctx.fillText(f.text,seat.x,fy);
+     ctx.restore();
+   }
+ }
  preloadStrips();
  function changeResolution(){
   const dpr=Math.min(devicePixelRatio||1,1.5);
@@ -258,6 +294,17 @@ function sprite(p, now, animNow){
   ctx.fillStyle=dummy?'#ff9c5c':duel?(p.team===1?'#ff6b6b':'#5b9dff'):color(p.team-1);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px "Microsoft YaHei",sans-serif';
   ctx.fillText(dummy?'靶':duel?(p.team===1?'红':'蓝'):String(p.team),x+28.5,y-h-7);
+  // g00 武器分档：血条右上方的档位色 ×N 角标。空手不画，避免满场都是牌子。
+  if(p.weaponTier>0){
+    const tint=weaponTiers[p.weaponTier]||weaponTiers[1];
+    ctx.save();
+    ctx.fillStyle='#0a111dea';ctx.fillRect(x+18,y-h-31,24,13);
+    ctx.strokeStyle=tint;ctx.lineWidth=1.5;ctx.strokeRect(x+19.25,y-h-29.75,21.5,10.5);
+    ctx.fillStyle=tint;ctx.font='700 10px "Microsoft YaHei",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('×'+p.weaponUses,x+30,y-h-24);
+    ctx.restore();
+  }
   if(dummy || self || teacher&&showNames()){
     ctx.textAlign='center';ctx.textBaseline='top';ctx.font='700 13px "Microsoft YaHei",sans-serif';
     const wide=ctx.measureText(p.name).width+8;
@@ -567,8 +614,10 @@ function animate(now){
     ctx.setLineDash([]);ctx.lineWidth=2;ctx.globalAlpha=.45*fade;circle(zx,zy,72,38);ctx.stroke();
     ctx.restore();
   }
+  trackWeaponChange(now);
   for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,animNow);
   if(state)for(const effect of state.fx)visual(effect,now);
+  drawWeaponFloats(now);
   requestAnimationFrame(animate);
 }
 
