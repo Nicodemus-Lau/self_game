@@ -514,6 +514,13 @@ function visual(event, now){
       ctx.beginPath();ctx.moveTo(-10,yy);ctx.lineTo(0,yy-7);ctx.lineTo(10,yy);ctx.stroke();
     }
     drawEnergyPop(ctx,t,event[8]);
+  }else if(kind==='block'){
+    // 出生护盾挡下攻击：青色圆环 + 内圈微光，和护盾本身同色系。
+    ctx.globalAlpha=(1-t)*.95;
+    ctx.strokeStyle='#88effe';ctx.lineWidth=3;ctx.shadowColor='#88effe';ctx.shadowBlur=14;
+    ctx.beginPath();ctx.ellipse(0,0,14+t*18,9+t*12,0,0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha=(1-t)*.3;ctx.fillStyle='#88effe';
+    ctx.beginPath();ctx.ellipse(0,0,10+t*14,7+t*9,0,0,Math.PI*2);ctx.fill();
   }else{
     ctx.strokeStyle='#fff5cf';ctx.lineWidth=4;ctx.beginPath();
     for(let i=0;i<6;i++){

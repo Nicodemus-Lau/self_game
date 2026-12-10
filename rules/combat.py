@@ -9,11 +9,16 @@ def strike(arena, p, players, now):
     aim_mods = emit(arena, "aim", p, {"range": stats["range"]}, now=now)
     reach = aim_mods["range"]
     candidates = []
+    blocked = None
     for other in players:
-        if other.team == p.team or not other.hp or now < other.shield_until:
+        if other.team == p.team or not other.hp:
             continue
         squared = (other.x - p.x) ** 2 + (other.y - p.y) ** 2
         if squared <= reach ** 2 and aim.in_cone(p, other.x, other.y, reach):
+            # 出生护盾挡住时不再静默跳过，交给下面给格挡反馈。
+            if now < other.shield_until:
+                blocked = other
+                continue
             candidates.append((squared, other))
     candidates.sort(key=lambda item: item[0])
     nearest = candidates[0][1] if candidates else None
@@ -40,7 +45,11 @@ def strike(arena, p, players, now):
     if nearest is None:
         emit(arena, "miss", p, {}, now=now, reach=reach)
         if not handled:
-            arena.event("miss", player=p.name, range=round(reach, 1))
+            if blocked is not None:
+                arena.effect("block", now, blocked.x, blocked.y-24, blocked.role)
+                arena.event("block", player=p.name, target=blocked.name)
+            else:
+                arena.event("miss", player=p.name, range=round(reach, 1))
         return
     # 蓄势被动提供的击退
     push = mods.get("knockback", 0)
