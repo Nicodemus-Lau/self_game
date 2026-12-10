@@ -1,18 +1,50 @@
-# 局域网擂台
+<div align="center">
 
-**在教室里开一场 2D 团队赛，再一起做出下一版。**
+# ⚔️ 局域网擂台
 
-教师电脑运行 Python 服务。同一个局域网里的学生用浏览器进房、选组和选角色。项目面向已掌握 Python 基础的学生，适合做网络编程练习和小组共创。
+### 把一间教室，变成一场可共同开发的 2D 团队赛
 
-**最多 30 人 · 6 组 × 5 人 · 90 秒团队赛**
+<p>
+  <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载项目 ZIP</a> ·
+  <a href="./开课与共创指南.md">教师开课指南</a> ·
+  <a href="https://github.com/Nicodemus-Lau/self_game/tree/develop">查看共创版</a> ·
+  <a href="#贡献者名单">贡献者名单</a>
+</p>
 
-[下载项目 ZIP](https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip) · [查看开课与共创指南](./开课与共创指南.md) · [阅读箱子与武器源码](./rules/loot.py)
+<p>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/LAN-30%20players-00A98F?logo=serverfault&logoColor=white" alt="LAN 30 players">
+  <img src="https://img.shields.io/badge/Mode-6%20teams%20%C3%97%205%20players-6C5CE7" alt="6 teams by 5 players">
+  <img src="https://img.shields.io/badge/Review-PR%20required-F39C12?logo=github&logoColor=white" alt="PR required">
+</p>
 
-**课件与共创资料**
+</div>
 
-[在线查看授课课件（PDF）](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E7%BD%91%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [查看美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
+教师电脑运行 Python 服务，同一局域网里的学生用浏览器进房、选组和选角色。项目面向已掌握 Python 基础的学生，适合作为网络编程、多人状态同步和小组共创的课堂项目。
 
-[学生提交流程](#学生怎样提交) · [贡献者名单](#贡献者名单) · [测试文档列表](#测试文档列表)
+> **一句话玩法：** 连接同一路由器 → 浏览器进房 → 选组/选角 → 用 WASD 与 J/K 对战 → 小组计分。
+
+<table>
+<tr>
+<td width="33%" align="center"><strong>👥 30 人</strong><br>6 组 × 5 人</td>
+<td width="33%" align="center"><strong>🎮 2D 对战</strong><br>浏览器直接运行</td>
+<td width="33%" align="center"><strong>🧩 可共创</strong><br>规则、道具、技能都能扩展</td>
+</tr>
+</table>
+
+## 🚀 三分钟开局
+
+1. 教师电脑解压项目，双击 `启动擂台.bat`。
+2. 教师和学生连接同一路由器；学生打开教师台显示的局域网地址。
+3. 学生填写昵称、选组、选角色，教师切换到练习或对战模式。
+
+> 默认端口为 `8770`。教师台中的 `127.0.0.1` 只供教师电脑使用；学生必须使用教师台显示的实际局域网地址。
+
+### 操作
+
+| 移动 | 攻击 | 闪避 |
+| --- | --- | --- |
+| `W` `A` `S` `D` / 方向键 | `J` | `K` |
 
 ![局域网擂台游戏内地图素材](./assets/arena.jpg)
 
