@@ -48,6 +48,16 @@ class Player:
     grabbed_until: float = 0   # 被抓住的结束时刻
     marked_until: float = 0    # 标记失效时刻
     marked_by: int = 0         # 标记来源小组
+    # 新增 10 人的原创技能状态；旧 6 人全部保持 0，不参与结算。
+    combo_target: int = 0      # 连击/黏手当前目标 id
+    combo_count: int = 0       # 连击层数
+    combo_until: float = 0     # 连击窗口截止
+    momentum: float = 0        # 助跑势能累计
+    riposte_until: float = 0   # 闪身反击窗口
+    slow_until: float = 0      # 被缠肘减速截止
+    slow_factor: float = 1.0   # 减速倍率，由命中者的被动写入
+    clone_until: float = 0     # 影分身躲避窗口
+    frenzy_until: float = 0    # 狂攻窗口
 
     def gain_energy(self, amount, now):
         """能量作为冷却加速器：获得即减冷却，但不早于下限；冷却已好时无意义。"""
@@ -85,5 +95,10 @@ class Player:
         self.grabbed_until = 0
         self.marked_until = 0
         self.marked_by = 0
+        self.combo_target = self.combo_count = 0
+        self.combo_until = self.momentum = 0
+        self.riposte_until = self.slow_until = 0
+        self.slow_factor = 1.0
+        self.clone_until = self.frenzy_until = 0
 
 

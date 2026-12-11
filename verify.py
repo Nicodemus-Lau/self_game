@@ -757,9 +757,9 @@ class Checks(unittest.TestCase):
         from rules.features import make_features
 
         schemes=set()
-        all_seqs=[]
-        # 每人独立场地：六人同场会互相硬直，挡掉 Q，测的就不是数据契约了。
-        for role in range(6):
+        kinds=set()
+        # 每人独立场地：多人同场会互相硬直，挡掉 Q，测的就不是数据契约了。
+        for role in range(len(ROLES)):
             a=Arena(make_features());a.set_mode("match",0)
             tok,_=a.join("角色%d"%role,role,0,1)
             p=a.players[tok]
@@ -769,7 +769,10 @@ class Checks(unittest.TestCase):
             a.step(0.5,0)
             skills=[e for e in a.effects if e[0]=="skill"]
             self.assertEqual(len(skills),1)
-            schemes.add(skills[0][6]["scheme"])
+            if role < 6:
+                schemes.add(skills[0][6]["scheme"])
+            else:
+                kinds.add(skills[0][6]["kind"])
 
             # 唯一 id：每个特效一个序号，快照里也在第 8 项。
             seqs=[e[7] for e in a.effects]
@@ -778,8 +781,11 @@ class Checks(unittest.TestCase):
             snap=json.loads(a._payload)
             self.assertTrue(all(len(e)==8 for e in snap["fx"]))
             self.assertEqual([e[7] for e in snap["fx"]],seqs)
+            self.assertIn("hero",snap)
 
         self.assertEqual(schemes,{"reflect","trail","charge","roll","throw","mark"})
+        self.assertEqual(kinds,{"freeze","blink","vortex","quake","clone",
+                                "frenzy","rally","trap","chain","steal"})
 
         # 反弹特效带方向角（招架者→攻击者）。
         a=Arena(make_features());a.set_mode("match",0)
@@ -791,6 +797,133 @@ class Checks(unittest.TestCase):
         ref=[e for e in a.effects if e[0]=="reflect"]
         self.assertEqual(len(ref),1)
         self.assertAlmostEqual(ref[0][5],0.0)  # 正右方，atan2(0,100)=0
+
+    def test_all_roles_have_sprite_and_valid_skill_contract(self):
+        """16 人都有素材；旧 6 人用原语，新 10 人各有独立被动与大招。"""
+        from pathlib import Path
+        from config import ROLES
+        root = Path(__file__).resolve().parent
+        self.assertEqual(len(ROLES), 16)
+        old_kinds = {"guard", "reach", "rapid", "burst"}
+        schemes = {"reflect", "trail", "charge", "roll", "throw", "mark"}
+        new_passives = {"riposte", "momentum", "pull", "lifesteal", "combo",
+                        "shockwave", "backstab", "slow", "desperation", "chain"}
+        new_ults = {"freeze", "blink", "vortex", "quake", "clone",
+                    "frenzy", "rally", "trap", "chain", "steal"}
+        for i, (name, style, hue, cfg) in enumerate(ROLES):
+            asset = root / "assets" / f"fighter-{i}.png"
+            self.assertTrue(asset.is_file(), f"缺少角色素材：{asset}")
+            self.assertTrue(asset.stat().st_size > 100)
+            for f in range(4):
+                frame = root / "assets" / f"attack-{i}-{f}.png"
+                self.assertTrue(frame.is_file(), f"缺少平 A 帧：{frame}")
+                self.assertTrue(frame.stat().st_size > 100)
+            weapon, skill = cfg["weapon"], cfg["skill"]
+            for key in ("name", "radius", "damage", "cooldown", "speed", "knockback"):
+                self.assertIn(key, weapon, f"{name} 武器缺 {key}")
+            ult = skill["ultimate"]
+            for key in ("name", "desc", "duration"):
+                self.assertIn(key, ult, f"{name} 大招缺 {key}")
+            self.assertGreater(ult["duration"], 0)
+            if i < 6:
+                self.assertIn(skill["kind"], old_kinds, f"{name} 技能原语未知")
+                self.assertIn(ult["scheme"], schemes, f"{name} 大招方案未知")
+                self.assertIn("value", ult)
+            else:
+                pa = skill["passive"]
+                self.assertIn(pa["kind"], new_passives, f"{name} 被动未知")
+                for key in ("name", "desc"):
+                    self.assertIn(key, pa)
+                self.assertIn(ult["kind"], new_ults, f"{name} 大招未知")
+        self.assertEqual({ROLES[i][3]["skill"]["passive"]["kind"] for i in range(6, 16)}, new_passives)
+        self.assertEqual({ROLES[i][3]["skill"]["ultimate"]["kind"] for i in range(6, 16)}, new_ults)
+        # 新 10 人的手持武器贴图：文件名、数量与武器名必须和 ROLES 对齐。
+        from config import WEAPON_ART
+        self.assertEqual(set(WEAPON_ART), set(range(6, 16)))
+        self.assertEqual([WEAPON_ART[i]["name"] for i in range(6, 16)],
+                         [ROLES[i][3]["weapon"]["name"] for i in range(6, 16)])
+        # 新 10 人的平 A 帧必须把真实武器烘焙进去，且与原始帧同为 96x64，
+        # 否则渲染时角色尺寸会在待机/攻击之间跳变。
+        from PIL import Image
+        for i in range(6, 16):
+            for f in range(4):
+                frame = root / "assets" / f"attack-{i}-{f}.png"
+                self.assertEqual(Image.open(frame).size, (96, 64),
+                                 f"平 A 帧尺寸不符：{frame}")
+        # 大招起手 4 帧：与平 A 同为 96×64（切帧不跳尺寸），且不能是空图——
+        # 空帧会让角色在放大招的 0.6s 里凭空消失。
+        for i in range(6, 16):
+            for f in range(4):
+                frame = root / "assets" / f"ult-{i}-{f}.png"
+                self.assertTrue(frame.is_file(), f"缺少大招帧：{frame}")
+                im = Image.open(frame).convert("RGBA")
+                self.assertEqual(im.size, (96, 64), f"大招帧尺寸不符：{frame}")
+                self.assertGreater(max(im.getchannel("A").getdata()), 200,
+                                   f"大招帧是空图：{frame}")
+        from config import BASE_FACING
+        self.assertEqual(len(BASE_FACING), len(ROLES))
+        for i, art in WEAPON_ART.items():
+            for key in ("name", "ax", "ay", "size", "rot"):
+                self.assertIn(key, art, f"{i} 号武器贴图缺 {key}")
+            weapon = root / "assets" / f"weapon-{i}.png"
+            self.assertTrue(weapon.is_file(), f"缺少武器素材：{weapon}")
+            self.assertTrue(weapon.stat().st_size > 100)
+
+    def test_new_ultimates_cast_and_emit_own_effect(self):
+        """新 10 人的 Q 大招各自产生专属特效，且结算过程不抛异常。"""
+        from config import ROLES
+        from rules.features import make_features
+        expect = {6: "freeze", 7: "blink", 8: "vortex", 9: "quake",
+                  10: "frenzy", 11: "trap", 12: "chain", 13: "clone",
+                  14: "steal", 15: "rally"}
+        for role, kind in expect.items():
+            a = Arena(make_features()); a.set_mode("match", 0)
+            tok, _ = a.join("主角", role, 0, 1)
+            other, _ = a.join("靶子", 0, 1, 2)
+            p, t = a.players[tok], a.players[other]
+            p.x, p.y, p.skill_ready_at = 400, 400, 0
+            p.shield_until = 0
+            t.x, t.y, t.shield_until = 470, 400, 0
+            a.submit(tok, 1, 1, 0, False, 0.5, skill=True)
+            a.step(0.5, 0)
+            self.assertTrue(any(e[0] == kind for e in a.effects),
+                            f"{ROLES[role][0]} 的大招没有产生 {kind} 特效")
+            self.assertFalse(p.ult_active and p.skill_until <= 0.5)
+
+    def test_new_passives_really_change_combat(self):
+        """触发式被动不是文案：吸血、减速、拉近、闪身反击都改变战斗结果。"""
+        from rules.features import make_features
+
+        def setup(role, distance=70):
+            a = Arena(make_features()); a.set_mode("match", 0)
+            tok, _ = a.join("主角", role, 0, 1)
+            other, _ = a.join("靶子", 0, 1, 2)
+            p, t = a.players[tok], a.players[other]
+            p.x, p.y, p.shield_until = 300, 400, 0
+            t.x, t.y, t.shield_until = 300 + distance, 400, 0
+            return a, tok, p, t
+
+        a, tok, p, t = setup(9)
+        p.hp = 50
+        a.submit(tok, 1, 1, 0, True, 0.5)
+        a.step(0.5, 0)
+        self.assertGreater(p.hp, 50, "以战养战应回血")
+
+        a, tok, p, t = setup(13)
+        a.submit(tok, 1, 1, 0, True, 0.5)
+        a.step(0.5, 0)
+        self.assertGreater(t.slow_until, 0.5, "缠肘锁速应挂减速")
+
+        a, tok, p, t = setup(8, 60)
+        before = t.x
+        a.submit(tok, 1, 1, 0, True, 0.5)
+        a.step(0.5, 0)
+        self.assertLess(t.x, before, "擒抱拉拽应把目标拉近而非击退")
+
+        a, tok, p, t = setup(6, 70)
+        a.submit(tok, 1, 1, 0, False, 0.5, dash=True)
+        a.step(0.5, 0)
+        self.assertGreater(p.riposte_until, 0.5, "闪避后应开启反击窗口")
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

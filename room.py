@@ -9,6 +9,7 @@ from player import Player
 from rules.combat import strike, effective, ultimate_dash
 from rules.shrink import inside as zone_inside
 import rules.ultimates as ult
+import rules.hero_abilities as hero_abilities
 
 def json_bytes(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -30,6 +31,7 @@ class Arena:
         self.ready_at = {}       # token -> 准备时刻
         self.starts_at = None    # 全员就绪后的倒计时起点
         self.effects = []
+        self.traps = []  # 新增 10 人：绊摔陷阱，回合重置时清空。
         self.fx_seq = 0  # 特效唯一序号：前端用它去重，避免 poll 重包时同一音效重复播放。
         self.log = deque(maxlen=60)
         self._payload = b""
@@ -159,6 +161,7 @@ class Arena:
         self.starts_at = None
         self.ready_at.clear()
         self.effects.clear()
+        self.traps.clear()
         if mode in {"combat", "match"}:
             self.team_scores = {p.team: 0 for p in self.players.values()}
         elif mode == "ready":
@@ -211,6 +214,7 @@ class Arena:
         dashed = set()
         if combat:
             ult.tick(self, now)  # 抓取跟随/释放：先于位移，避免新状态滞后一帧
+            hero_abilities.tick(self, now, min(.12, dt))
         for p in players:
             if not p.hp:
                 if now < p.revive_at:
@@ -233,8 +237,11 @@ class Arena:
                 p.skill_ready_at = now + ULT_COOLDOWN
                 p.skill_until = now + cfg["duration"]
                 self.effect("skill", now, p.x, p.y-20, p.role, 0,
-                            {"scheme": cfg.get("scheme")})
+                            {"scheme": cfg.get("scheme"), "kind": cfg.get("kind")})
                 self.event("ultimate", player=p.name, skill=cfg["name"], role=p.role)
+                # 新增 10 人的全新大招：不走旧 6 招的 scheme 分支。
+                if cfg.get("kind"):
+                    hero_abilities.cast(self, p, players, now, cfg)
                 scheme = cfg.get("scheme")
                 if cfg.get("dash_dist"):
                     # 位移型：突刺 + 路径命中，本 tick 跳过常规位移避免双重移动。
@@ -313,6 +320,7 @@ class Arena:
                 p.invuln_until = now + IFRAME_SEC
                 self.effect("dash", now, p.x, p.y-12, p.role, math.atan2(dash_y, dash_x))
                 self.event("dash", player=p.name, dx=dash_x, dy=dash_y)
+                hero_abilities.on_dash(p, now)
             if p.id not in dashed:
                 p.x = max(70, min(WIDTH - 70, p.x + shift_x))
                 p.y = max(54, min(HEIGHT - 44, p.y + shift_y))
@@ -361,6 +369,7 @@ class Arena:
             "teams": sorted([[team, TEAMS[team], score] for team, score in self.team_scores.items()], key=lambda x:(-x[2],x[0])),
             "features": {rule.key: rule.snapshot() for rule in self.features},
             "ult": ult.snapshot(self.players.values(), now),
+            "hero": hero_abilities.snapshot(self.players.values(), self.traps, now),
             "seconds": None if self.ends_at is None else max(0, math.ceil(self.ends_at-now)),
         })
 

@@ -1,5 +1,5 @@
 // 程序化音效：零素材、离线可响。所有音色由 WebAudio 振荡器 + 噪声缓冲合成。
-// 音色与时长为经验初值，需真人 playtest 后调整。
+// 设计依据见 E:\python\ultimate-feedback-design.md。数值均为 [PLACEHOLDER]，待真人 playtest。
 // 只负责"听"，不读游戏规则、不改状态。
 
 let ctx = null;
@@ -84,6 +84,20 @@ const ultimates={
   mark(){tone('square',1046,1046,.06,.16);tone('square',1568,1568,.06,.16,.09);},
 };
 
+// 新增 10 人的原创大招音色：每种决策类型一个可分辨的声音轮廓。
+const newUlts={
+  freeze(){tone('sine',1320,880,.5,.14);tone('triangle',1760,1320,.3,.08,.05);},
+  blink(){noise(1800,400,.12,.20,2);tone('triangle',880,1320,.1,.12,.05);},
+  vortex(){tone('sine',220,660,.45,.16);noise(600,1400,.35,.10,1.8);},
+  quake(){tone('sine',90,45,.35,.30);tone('square',140,70,.18,.16);},
+  clone(){tone('triangle',660,990,.12,.12);tone('triangle',990,660,.12,.10,.12);},
+  frenzy(){[330,440,554,659].forEach((f,i)=>tone('square',f,f*.95,.08,.16,i*.09));},
+  rally(){tone('sine',523,659,.18,.14);tone('sine',784,1046,.22,.12,.14);},
+  trap(){tone('triangle',420,300,.1,.12);},
+  chain(){[660,880,1046].forEach((f,i)=>tone('square',f,f*.9,.06,.14,i*.08));},
+  steal(){tone('sawtooth',520,180,.25,.12);tone('sine',220,660,.2,.10,.12);},
+};
+
 // 通用反馈，音量压得比大招低，不抢戏。
 const common={
   hit(){tone('sine',180,90,.08,.10);},  // 命中音压低，避免混战里盖过六招。
@@ -102,6 +116,11 @@ const resultSound={
   guard:()=>common.guard(),
   hit:()=>common.hit(),
   dash:()=>common.dash(),
+  trap_hit:()=>ultimates.land(),
+  clone_miss:()=>newUlts.clone(),
+  shockwave:()=>newUlts.quake(),
+  combo:()=>tone('triangle',740,980,.08,.12),
+  riposte:()=>tone('triangle',880,620,.18,.16),
 };
 
 export function playFx(fxList){
@@ -113,8 +132,9 @@ export function playFx(fxList){
       played.add(seq);
     }
     if(kind==='skill'){
-      const scheme=data?.scheme;
+      const scheme=data?.scheme, newKind=data?.kind;
       if(scheme && ultimates[scheme])ultimates[scheme]();
+      if(newKind && newUlts[newKind])newUlts[newKind]();
       continue;
     }
     if(resultSound[kind])resultSound[kind]();

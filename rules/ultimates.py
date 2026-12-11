@@ -47,7 +47,7 @@ def mark_target(arena, target, now, cfg):
     """娜琳·肘击标记：标记期间任何来源伤害 +50%。"""
     target.marked_until = now + cfg.get("mark_life", 3.0)
     target.marked_by = cfg.get("mark_team", 0)
-    arena.effect("mark", now, target.x, target.y-25, 5)
+    arena.effect("mark", now, target.x, target.y-25, target.role)
     arena.event("mark", player=target.name, seconds=cfg.get("mark_life", 3.0))
 
 

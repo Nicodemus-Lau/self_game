@@ -1,6 +1,6 @@
 import {drawFeatures} from './feature_views.js';
 // Canvas only: accepts server state, draws it, never changes game rules.
-export function startRenderer({canvas, ctx, size, poses, ground, sprites, color, teacher, showNames, onError, frame}){
+export function startRenderer({canvas, ctx, size, poses, ground, sprites, attackSprites, ultSprites, weaponSprites, weaponArt, baseFacing, color, teacher, showNames, onError, frame}){
  let player,players,state,reached,hitFlashAt=-1e9,hitstopMs=70,clock=performance.now(),sourceError='';
  function changeResolution(){
   const dpr=Math.min(devicePixelRatio||1,1.5);
@@ -30,10 +30,53 @@ function glow(x,y,r,hue,opacity=1){
   circle(x,y,r,r*.32);ctx.strokeStyle=hue;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
 }
 
+// 平 A 四帧：用服务端 attack 特效的龄作为时钟，纯表现层，不改任何规则。
+function attackFrame(p, now){
+  const effects=state?.fx||[];
+  let bestAge=99;
+  for(const e of effects){
+    if(e[0]!=='attack'||e[4]!==p.role)continue;
+    if(Math.hypot(e[2]-p.x,e[3]-p.y)>70)continue;
+    const age=(e[1]||0)+(now-reached)/1000;
+    if(age>=0&&age<bestAge)bestAge=age;
+  }
+  if(bestAge>=.30)return -1;
+  return Math.max(0,Math.min(3,Math.floor(bestAge/.075)));
+}
+
+// 大招四帧：用服务端 skill 特效的龄作时钟，比平 A 慢一倍（0.15s/帧），
+// 让"蓄力—举械—劈落—收势"看得清。只覆盖起手 0.6s，之后的持续效果仍由
+// state.ult / state.hero 的 Canvas 特效表现。
+function ultFrame(p, now){
+  const effects=state?.fx||[];
+  let bestAge=99;
+  for(const e of effects){
+    if(e[0]!=='skill'||e[4]!==p.role)continue;
+    if(!e[6]||!(e[6].kind||e[6].scheme))continue;
+    if(Math.hypot(e[2]-p.x,e[3]-p.y)>90)continue;
+    const age=(e[1]||0)+(now-reached)/1000;
+    if(age>=0&&age<bestAge)bestAge=age;
+  }
+  if(bestAge>=.60)return -1;
+  return Math.max(0,Math.min(3,Math.floor(bestAge/.15)));
+}
+
 function sprite(p, now){
   const v=poses.get(p.id), {x,y}=v;
   if(!p.hp)return;
-  const hue=color(p.role), img=sprites[p.role], self=p.id===player?.id;
+  const hue=color(p.role), frameIndex=attackFrame(p,now);
+  // 大招帧优先级最高：释放瞬间哪怕同时有平 A 特效，也播大招动作。
+  const ultIndex=ultFrame(p,now);
+  const usingUlt = ultIndex>=0 && !!ultSprites?.[p.role]?.[ultIndex];
+  // 新 10 人有专属武器：攻击时播放带真实武器的 4 帧；待机时用立绘 + 自绘武器。
+  const art=weaponArt?.[p.role];
+  // 立绘原图朝向不一：bf=+1 原图朝右，bf=-1 原图朝左。用 facing*bf 统一对齐操作方向。
+  const bf=baseFacing?.[p.role]||1;
+  // 攻击帧已经烘焙成“朝右基准”，因此攻击帧只按 facing 翻转；待机立绘按 facing*bf 翻转。
+  const usingAtkFrame = !usingUlt && frameIndex>=0 && !!attackSprites?.[p.role]?.[frameIndex];
+  const img=usingUlt ? ultSprites[p.role][ultIndex]
+          : usingAtkFrame ? attackSprites[p.role][frameIndex] : sprites[p.role];
+  const self=p.id===player?.id;
   // 离线者席位保留但角色半透明，让教师一眼看出谁只是暂时离开。
   ctx.save();ctx.globalAlpha=p.away?.45:1;
   circle(x,y+2,22,5);ctx.fillStyle=p.outside?'#5a121ab3':'#080d16b3';ctx.fill();
@@ -88,10 +131,28 @@ function sprite(p, now){
   }
   const h=self?48:44, w=img?.naturalWidth ? h*img.naturalWidth/img.naturalHeight:36;
   const walk=Math.abs(v.xv)>2||Math.abs(p.y-v.y)>2 ? Math.sin(now/60)*2:0;
-  ctx.save();ctx.translate(Math.round(x),Math.round(y+walk));ctx.scale(p.facing,1);
+  const lunge=usingUlt ? [0,2,4,1][ultIndex]
+          : art&&frameIndex>=0 ? [1,3,4,1][frameIndex] : 0;
+  // 攻击帧与大招帧都自带朝右基准，只按 facing 翻转；待机立绘按 facing*bf 翻转以对齐操作方向。
+  const flip=(usingAtkFrame||usingUlt) ? p.facing : p.facing*bf;
+  ctx.save();ctx.translate(Math.round(x)+lunge*p.facing,Math.round(y+walk));ctx.scale(flip,1);
   ctx.imageSmoothingEnabled=false;
   if(img?.naturalWidth)ctx.drawImage(img,-w/2,-h,w,h);
   else{ctx.fillStyle=hue;ctx.fillRect(-12,-33,24,26);}
+  // 攻击帧和大招帧都已经把武器画进图里，避免重复叠加；只有待机时才自绘武器。
+  if(art && !usingAtkFrame && !usingUlt){
+    const weapon=weaponSprites?.[p.role];
+    if(weapon?.naturalWidth){
+      const k=art.size/256;
+      const swing=frameIndex>=0 ? [-0.55,-0.15,0.2,0.5][frameIndex] : 0;
+      ctx.save();
+      ctx.translate(9*bf,-h*0.52);
+      ctx.rotate((art.rot||0)+swing);
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(weapon,-art.ax*k,-art.ay*k,256*k,256*k);
+      ctx.restore();
+    }
+  }
   ctx.restore();
   ctx.fillStyle='#0a111d';ctx.fillRect(x-17,y-h-10,34,6);
   ctx.fillStyle=hue;ctx.fillRect(x-16,y-h-9,32*p.hp/100,4);
@@ -194,6 +255,94 @@ function visual(event, now){
     else glow(x,y,16+t*34,'#ffcf77',1-t);
     return;
   }
+  // ---- 新增 10 人的原创大招/被动特效：形状各不相同，投影时一眼可分。----
+  if(kind==='freeze'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#bfeaff';ctx.lineWidth=3;
+    ctx.shadowColor='#8fd8ff';ctx.shadowBlur=14;
+    for(let i=0;i<6;i++){
+      const a=Math.PI*2*i/6, r=16+t*22;
+      ctx.beginPath();ctx.moveTo(x+Math.cos(a)*6,y+Math.sin(a)*3);
+      ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r*.6);ctx.stroke();
+    }
+    ctx.restore();return;
+  }
+  if(kind==='blink'&&data?.tx!==undefined){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#ff8fd0';ctx.lineWidth=3;
+    ctx.setLineDash([6,5]);ctx.shadowColor='#ff8fd0';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(data.tx,data.ty);ctx.stroke();
+    ctx.setLineDash([]);glow(data.tx,data.ty,14+t*26,'#ff8fd0',1-t);ctx.restore();return;
+  }
+  if(kind==='vortex'&&data?.tx!==undefined){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#ff6b5b';ctx.lineWidth=2.5;
+    ctx.shadowColor='#ff6b5b';ctx.shadowBlur=12;
+    const mx=x+(data.tx-x)*t, my=y+(data.ty-y)*t;
+    for(let i=0;i<3;i++){
+      circle(mx,my,10+i*9+(1-t)*12,(10+i*9)*.5);ctx.stroke();
+    }
+    ctx.restore();return;
+  }
+  if(kind==='quake'&&data?.r){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#ffae57';ctx.lineWidth=5;
+    ctx.shadowColor='#ffae57';ctx.shadowBlur=16;
+    circle(x,y,data.r*t,data.r*t*.32);ctx.stroke();ctx.restore();return;
+  }
+  if(kind==='clone'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.fillStyle='#c9b8ff';
+    for(const dx of [-22,22]){ctx.fillRect(x+dx-8,y-28,16,22);}
+    ctx.restore();return;
+  }
+  if(kind==='clone_miss'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.fillStyle='#c9b8ff';
+    ctx.font='700 12px "Microsoft YaHei",sans-serif';ctx.fillText('落空',x-12,y-34);ctx.restore();return;
+  }
+  if(kind==='frenzy'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#ff7a59';ctx.lineWidth=3;ctx.shadowColor='#ff7a59';ctx.shadowBlur=12;
+    for(let i=0;i<3;i++){
+      const a=Math.PI*2*i/3+t*4;
+      ctx.beginPath();ctx.arc(x,y,20+t*12,a,a+1.2);ctx.stroke();
+    }
+    ctx.restore();return;
+  }
+  if(kind==='rally'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#7dffb2';ctx.lineWidth=3;ctx.shadowColor='#7dffb2';ctx.shadowBlur=12;
+    circle(x,y,16+t*26,(16+t*26)*.5);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x-8,y-18);ctx.lineTo(x+8,y-18);
+    ctx.moveTo(x,y-26);ctx.lineTo(x,y-10);ctx.stroke();ctx.restore();return;
+  }
+  if(kind==='trap_hit'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#ffb454';ctx.lineWidth=4;
+    for(let i=0;i<6;i++){
+      const a=Math.PI*2*i/6, r=10+t*24;
+      ctx.beginPath();ctx.moveTo(x+Math.cos(a)*8,y+Math.sin(a)*4);
+      ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r*.5);ctx.stroke();
+    }
+    ctx.restore();return;
+  }
+  if(kind==='chain'&&data?.tx!==undefined){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#ffe9a9';ctx.lineWidth=2.5;
+    ctx.shadowColor='#ffd275';ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(x,y);
+    for(let i=1;i<=4;i++){
+      const p=i/5, jx=x+(data.tx-x)*p+Math.sin(i*7)*9;
+      const jy=y+(data.ty-y)*p+Math.cos(i*5)*7;ctx.lineTo(jx,jy);
+    }
+    ctx.lineTo(data.tx,data.ty);ctx.stroke();ctx.restore();return;
+  }
+  if(kind==='steal'&&data?.tx!==undefined){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#a3d36b';ctx.lineWidth=4;
+    ctx.setLineDash([3,5]);ctx.shadowColor='#a3d36b';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(data.tx,data.ty);ctx.stroke();ctx.restore();return;
+  }
+  if(kind==='riposte'||kind==='combo'){
+    glow(x,y,16+t*28,'#fff1ba',1-t);return;
+  }
+  if(kind==='shockwave'&&data?.r){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#d4a05b';ctx.lineWidth=4;
+    circle(x,y,data.r*t,data.r*t*.35);ctx.stroke();ctx.restore();return;
+  }
+  if(kind==='slow'){
+    ctx.save();ctx.globalAlpha=1-t;ctx.strokeStyle='#8fd8ff';ctx.lineWidth=2;
+    circle(x,y,18+t*14,(18+t*14)*.45);ctx.stroke();ctx.restore();return;
+  }
   if(kind==='guard'){
     glow(x,y,16+t*34,'#fff1ba',1-t);
     return;
@@ -283,6 +432,30 @@ function visual(event, now){
   ctx.restore();
 }
 
+// 新增 10 人的持续状态：陷阱、影分身、狂攻、减速。服务端只发轻量快照。
+function drawHeroState(now){
+ const hero=state?.hero;
+ if(!hero)return;
+ for(const [x,y] of hero.traps||[]){
+   ctx.save();ctx.globalAlpha=.45+.25*Math.sin(now/140);
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+   circle(x,y,21,7);ctx.stroke();ctx.setLineDash([]);
+   ctx.beginPath();ctx.moveTo(x-5,y-2);ctx.lineTo(x+5,y+2);
+   ctx.moveTo(x+5,y-2);ctx.lineTo(x-5,y+2);ctx.stroke();ctx.restore();
+ }
+ const mark=(list,colour)=>{
+   for(const [id] of list||[]){
+     const p=players?.find(q=>q.id===id), v=p&&poses.get(p.id);
+     if(!v)continue;
+     ctx.save();ctx.globalAlpha=.55;ctx.strokeStyle=colour;ctx.lineWidth=2;
+     circle(v.x,v.y+2,27,9);ctx.stroke();ctx.restore();
+   }
+ };
+ mark(hero.clones,'#c9b8ff');
+ mark(hero.frenzy,'#ff7a59');
+ mark(hero.slow,'#8fd8ff');
+}
+
 function animate(now){
   ({player,players,state,reached,hitFlashAt,hitstopMs}=frame());
   const elapsed=Math.max(1,Math.min(150,now-clock));clock=now;
@@ -302,6 +475,7 @@ function animate(now){
     if(ground.complete&&!sourceError){sourceError='场地图加载失败';onError(sourceError);}
   }
   drawFeatures(ctx,state?.features,glow);
+  drawHeroState(now);
   for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now);
   if(state)for(const effect of state.fx)visual(effect,now);
   if(hitPower>0){

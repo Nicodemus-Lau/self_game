@@ -1,6 +1,7 @@
 import math
 from config import (ATTACK_COOLDOWN, ATTACK_RADIUS, DAMAGE, REJOIN_DELAY, ROLES,
                     KNOCKBACK, HITSTUN_SEC, WIDTH, HEIGHT, ZONES)
+from rules import hero_abilities
 
 # 击退边界与 room.py 的移动钳制保持一致，避免把角色推出场地。
 def knockback(target, source, multiplier=1.0, toward=None):
@@ -44,7 +45,7 @@ def effective(p, now):
     push = weapon["knockback"]
     if now < p.skill_until:
         skill = active_skill(p)
-        kind = skill["kind"]
+        kind = skill.get("kind")
         if kind == "reach":
             radius += skill["value"]
         elif kind == "rapid":
@@ -54,17 +55,21 @@ def effective(p, now):
             damage += skill["value"]
             speed *= skill.get("speed", 1)
             push *= skill.get("knockback", 1)
+    add, ability_speed, ability_cd = hero_abilities.mods(p, now)
+    damage += add
+    speed *= ability_speed
+    cooldown *= ability_cd
     return radius, damage, cooldown, speed, push
 
 
 def guard_active(p, now):
     """梁小岚的金钟罩：与闪避无敌帧分开，避免两个来源互相残留。"""
-    return (now < p.skill_until and ROLES[p.role][3]["skill"]["kind"] == "guard")
+    return (now < p.skill_until and ROLES[p.role][3]["skill"].get("kind") == "guard")
 
 
 def reflect_active(p, now):
-    """金钟罩·反弹：大招标记期间被击中会把伤害弹回攻击者。"""
-    if p.role != 0 or not p.ult_active or now >= p.skill_until:
+    """招架反弹：任何 scheme=reflect 的英雄在大招期内都生效，不绑定角色编号。"""
+    if not p.ult_active or now >= p.skill_until:
         return False
     return ROLES[p.role][3]["skill"]["ultimate"].get("scheme") == "reflect"
 
@@ -101,6 +106,10 @@ def ultimate_dash(arena, p, players, now, cfg):
     for other in players:
         if other.team == p.team or not other.hp or now < other.shield_until:
             continue
+        if now < other.clone_until:
+            arena.effect("clone_miss", now, other.x, other.y - 20, other.role)
+            arena.event("clone_miss", player=other.name)
+            continue
         if now < other.invuln_until and not def_pierce:
             continue
         if guard_active(other, now) and not reflect_active(other, now) and not def_pierce:
@@ -128,7 +137,7 @@ def ultimate_dash(arena, p, players, now, cfg):
 
     _, damage, _, _, push = effective(p, now)
     dealt = damage + p.bonus_damage
-    if p.guard_armed and ROLES[p.role][3]["skill"]["kind"] == "guard":
+    if p.guard_armed and ROLES[p.role][3]["skill"].get("kind") == "guard":
         dealt += ROLES[p.role][3]["skill"]["value"]
         p.guard_armed = False
         arena.event("counter", player=p.name, targets=len(hits))
@@ -138,14 +147,20 @@ def ultimate_dash(arena, p, players, now, cfg):
 
 def apply_hit(arena, p, target, dealt, now, skill, push, distance):
     """对单个目标结算伤害、击退与硬直。返回是否击倒。"""
+    if target is not p and now < target.clone_until and not skill.get("pierce_def"):
+        arena.effect("clone_miss", now, target.x, target.y - 20, target.role)
+        arena.event("clone_miss", player=target.name)
+        return False
     # 招架反弹优先：被反伤者不结算对目标的伤害；破防原语仍可穿透。
     if reflect_active(target, now) and not skill.get("pierce_def"):
         from rules.ultimates import reflect_damage
         cfg = ROLES[target.role][3]["skill"]["ultimate"]
         return reflect_damage(arena, p, target, now, cfg)
+    dealt = hero_abilities.on_hit(arena, p, target, dealt, now, skill)
     # 标记增伤：任何来源打中带标记目标都 +50%。
     if now < target.marked_until:
         dealt = round(dealt * 1.5)
+    dealt = round(dealt)
     before_hp = target.hp
     target.hp = max(0, before_hp - dealt)
     p.damage_dealt += before_hp - target.hp
@@ -160,7 +175,10 @@ def apply_hit(arena, p, target, dealt, now, skill, push, distance):
         return True
     # 存活目标才吃击退与硬直：死亡瞬间推开没有意义，复活会重置位置。
     toward = nearest_charge_center(target.x, target.y) if skill.get("push_zone") else None
-    knockback(target, p, push, toward=toward)
+    if hero_abilities.passive(p).get("kind") == "pull" and not skill.get("no_procs"):
+        knockback(target, p, -abs(push) * hero_abilities.passive(p).get("pull", 1.0), toward=toward)
+    else:
+        knockback(target, p, push, toward=toward)
     stun = HITSTUN_SEC * (2 if skill.get("lock") else 1)
     target.stun_until = now + stun
     # 清掉锁存，避免硬直结束后补一记玩家没按过的攻击。
@@ -178,11 +196,17 @@ def strike(arena, p, players, now):
     p.cooldown = now + cooldown
 
     targets, guarded = [], []
-    def_pierce = now < p.skill_until and pierce_def
+    riposte = now < p.riposte_until
+    def_pierce = (now < p.skill_until and pierce_def) or riposte
     for other in players:
         if other.team == p.team or not other.hp or now < other.shield_until:
             continue
-        # 破防大招只破闪避与招架，不破出生护盾——否则复活瞬间被秒。
+        if now < other.clone_until:
+            arena.effect("clone_miss", now, other.x, other.y - 20, other.role)
+            arena.event("clone_miss", player=other.name)
+            guarded.append(other)
+            continue
+        # 破防大招与闪身反击只破闪避与招架，不破出生护盾——否则复活瞬间被秒。
         if now < other.invuln_until and not def_pierce:
             continue
         if guard_active(other, now) and not reflect_active(other, now) and not def_pierce:
@@ -204,6 +228,8 @@ def strike(arena, p, players, now):
 
     if not targets:
         # 并非所有机制都实现 on_attack（箱子有，地形和缩圈没有）——跳过缺失的，避免空挥崩溃。
+        if riposte:
+            p.riposte_until = 0
         if guarded or any(rule.on_attack(arena, p, now) for rule in arena.features
                           if hasattr(rule, "on_attack")):
             return
@@ -215,7 +241,7 @@ def strike(arena, p, players, now):
         targets = targets[:1]
 
     dealt = damage + p.bonus_damage
-    counter = bool(p.guard_armed and ROLES[p.role][3]["skill"]["kind"] == "guard")
+    counter = bool(p.guard_armed and ROLES[p.role][3]["skill"].get("kind") == "guard")
     if counter:
         dealt += ROLES[p.role][3]["skill"]["value"]
         p.guard_armed = False
@@ -223,3 +249,5 @@ def strike(arena, p, players, now):
 
     for target, squared in targets:
         apply_hit(arena, p, target, dealt, now, skill, push, squared)
+    if riposte:
+        p.riposte_until = 0

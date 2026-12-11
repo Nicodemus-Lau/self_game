@@ -18,11 +18,14 @@ const modes = {
 };
 const shortcuts = {ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
   ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'};
-const sprites = Array.from({length:6}, (_, i) => image('/assets/fighter-'+i+'.png'));
+const sprites = [];  // 角色数由 /api/info 下发，见下方初始化。
+const attackSprites = [];  // 每人 4 帧平 A 动画，同样按服务端角色数构建。
+const weaponSprites = [];  // 新 10 人的手持武器贴图，按 /api/info 下发的 weaponArt 构建。
+const ultSprites = [];  // 新 10 人的大招起手 4 帧（Q 键释放瞬间播放）。
 const ground = image('/assets/arena.jpg');
 const keys = new Set();
 const poses = new Map();
-let roles = [], teams = {}, players = [], state = null, reached = 0;
+let roles = [], teams = {}, players = [], state = null, reached = 0, weaponArt = {}, baseFacing = [];
 let player = null, revision = 0, generation = 0, attackQueued = false, dashQueued = false, skillQueued = false, seq = 0;
 let limit = 30, failures = 0, lastRank = '', logRevision = '';
 let hitstopMs = 70, hitFlashAt = -1e9, lastHitStamp = '';
@@ -254,8 +257,9 @@ function buildRoles(){
     graphic.alt='';graphic.src='/assets/fighter-'+i+'.png';
     n.textContent=name;
     s.textContent=style+(cfg?' · '+cfg.weapon.name:'');
-    // Q 只放大招，登录页必须显示大招而不是已废弃的小技能描述。
-    skill.textContent=cfg?('Q · '+cfg.skill.ultimate.name+' / '+cfg.skill.ultimate.desc):'';
+    // Q 只放大招；新增 10 人另有触发式被动，登录页也标出来。
+    const passive=cfg?.skill?.passive;
+    skill.textContent=cfg?((passive?'被动 · '+passive.name+'　':'')+'Q · '+cfg.skill.ultimate.name+' / '+cfg.skill.ultimate.desc):'';
     text.append(n,s,skill);
     label.append(radio,graphic,text);$('role-list').append(label);
   }
@@ -450,6 +454,14 @@ async function initTeacher(){
  try{
   const info=await request('/api/info');
   roles=info.roles;teams=info.teams;limit=info.limit;
+  // sprite 数组按服务端角色数重建，新增英雄不用再改前端常量。
+  sprites.length=0;roles.forEach((_,i)=>sprites.push(image('/assets/fighter-'+i+'.png')));
+  attackSprites.length=0;roles.forEach((_,i)=>attackSprites.push([0,1,2,3].map(f=>image('/assets/attack-'+i+'-'+f+'.png'))));
+  weaponArt=info.weaponArt||{};
+  baseFacing=info.baseFacing||[];
+  weaponSprites.length=0;roles.forEach((_,i)=>weaponSprites.push(weaponArt[i]?image('/assets/weapon-'+i+'.png'):null));
+  // 大招起手 4 帧：目前只有挂武器的新 10 人（带 weaponArt 的角色），其余留空走原逻辑。
+  ultSprites.length=0;roles.forEach((_,i)=>ultSprites.push(weaponArt[i]?[0,1,2,3].map(f=>image('/assets/ult-'+i+'-'+f+'.png')):null));
   hitstopMs=Number(info.hitstopMs)||70;buildRoles();
   for(const [id,name] of Object.entries(teams)){
     const option=document.createElement('option');option.value=id;option.textContent=name;$('team').append(option);
@@ -466,6 +478,6 @@ async function initTeacher(){
   window.addEventListener('keydown',firstGesture);
   window.addEventListener('pointerdown',firstGesture);
   if(location.pathname==='/screen')document.body.classList.add('clean');
- startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,frame:()=>({player,players,state,reached,hitFlashAt,hitstopMs})});
+ startRenderer({canvas,ctx,size,poses,ground,sprites,attackSprites,ultSprites,weaponSprites,weaponArt,baseFacing,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,frame:()=>({player,players,state,reached,hitFlashAt,hitstopMs})});
  poll();
 })();

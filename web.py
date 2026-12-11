@@ -4,7 +4,7 @@ import json, socket, time, unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 from config import (ROLES, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS, TEAMS, TEAM_CAPACITY,
-                    HITSTOP_VISUAL_MS)
+                    HITSTOP_VISUAL_MS, WEAPON_ART, BASE_FACING)
 from room import json_bytes
 ROOT = Path(__file__).resolve().parent
 
@@ -40,7 +40,15 @@ def handler_class(arena, addresses):
         "/style.css": ("style.css", "text/css; charset=utf-8"),
         "/game.js": ("game.js", "text/javascript; charset=utf-8"),
         "/assets/arena.jpg": ("assets/arena.jpg","image/jpeg"),
-        **{f"/assets/fighter-{i}.png": (f"assets/fighter-{i}.png","image/png") for i in range(6)}
+        **{f"/assets/fighter-{i}.png": (f"assets/fighter-{i}.png","image/png") for i in range(len(ROLES))},
+        **{f"/assets/attack-{i}-{f}.png": (f"assets/attack-{i}-{f}.png","image/png")
+           for i in range(len(ROLES)) for f in range(4)},
+        # 新 10 人的大招起手 4 帧（q 键释放时播放，帧内含武器与外轮廓光）。
+        **{f"/assets/ult-{i}-{f}.png": (f"assets/ult-{i}-{f}.png","image/png")
+           for i in WEAPON_ART for f in range(4)},
+        # 新 10 人的手持武器贴图，文件名直接用角色下标。
+        **{f"/assets/weapon-{i}.png": (f"assets/weapon-{i}.png","image/png")
+           for i in WEAPON_ART}
     }
     static = {url: ((ROOT / relative).read_bytes(), mime)
               for url, (relative, mime) in files.items()}
@@ -102,7 +110,8 @@ def handler_class(arena, addresses):
                     payload = list(arena.log)
                 self.reply(200, {"events": payload})
             elif path == "/api/info":
-                self.reply(200, {"roles": ROLES, "limit": MAX_PLAYERS, "round": MATCH_SECONDS, "teams": TEAMS, "teamCapacity": TEAM_CAPACITY, "hitstopMs": HITSTOP_VISUAL_MS})
+                self.reply(200, {"roles": ROLES, "limit": MAX_PLAYERS, "round": MATCH_SECONDS, "teams": TEAMS, "teamCapacity": TEAM_CAPACITY, "hitstopMs": HITSTOP_VISUAL_MS,
+                                 "weaponArt": WEAPON_ART, "baseFacing": BASE_FACING})
             elif path == "/api/room":
                 self.reply(200, {"urls":[f"http://{ip}:{self.server.server_port}/" for ip in addresses]})
             else:
