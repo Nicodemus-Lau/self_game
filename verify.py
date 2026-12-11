@@ -2979,5 +2979,45 @@ class LiveNetworkChecks(unittest.TestCase):
                 thread.join()
 
 
+
+    def test_teacher_links_use_assigned_addresses_and_refresh(self):
+        from unittest.mock import patch
+        from lan import LanAddresses
+
+        active = {"10.4.3.2", "172.22.1.6", "192.168.12.7", "100.81.3.4", "169.254.1.5"}
+        with (
+            patch("lan._interface_addresses", return_value=active),
+            patch("lan._routed_address", return_value="172.22.1.6"),
+            patch("lan._bindable", side_effect=lambda ip: ip in active or ip == "10.4.3.99"),
+            patch("lan.secrets.choice", side_effect=["10.4.3.2", "100.81.3.4"]) as pick,
+        ):
+            auto = LanAddresses()
+            self.assertEqual(list(auto)[0], "10.4.3.2")
+            self.assertEqual(set(auto), active)
+            self.assertEqual(list(auto)[-1], "169.254.1.5")
+            pick.assert_called_once()
+            self.assertEqual(set(pick.call_args.args[0]), active - {"169.254.1.5"})
+            custom = LanAddresses("10.4.3.99")
+            self.assertEqual(list(custom)[0], "10.4.3.99")
+            active.remove("10.4.3.2")
+            self.assertEqual(list(auto)[0], "100.81.3.4")
+            self.assertNotIn("10.4.3.2", list(auto))
+            self.assertEqual(pick.call_count, 2)
+            self.assertEqual(list(LanAddresses(loopback=True)), [])
+            with self.assertRaises(ValueError):
+                LanAddresses("10.4.3.100")
+
+    def test_host_header_matches_the_receiving_address(self):
+        from lan import valid_host_header
+
+        for address in ("10.4.3.2", "172.22.1.6", "192.168.12.7", "100.81.3.4", "169.254.1.5"):
+            with self.subTest(address=address):
+                self.assertTrue(valid_host_header(f"{address}:8772", address, 8772))
+                self.assertFalse(valid_host_header(f"{address}:8770", address, 8772))
+                self.assertFalse(valid_host_header("other.example:8772", address, 8772))
+        self.assertTrue(valid_host_header("localhost:8770", "127.0.0.1", 8770))
+        self.assertFalse(valid_host_header("localhost:8770", "10.4.3.2", 8770))
+
+
 if __name__=="__main__":
     unittest.main(verbosity=2)

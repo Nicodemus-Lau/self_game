@@ -11,6 +11,7 @@ from config import (ROLES, ROLE_STATS, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS,
                     SKILL_ENERGY_MAX, SKILL_GAIN_HIT, SKILL_GAIN_TAKEN, SKILL_GAIN_PER_SEC,
                     ITEM_ENERGY)
 from room import json_bytes
+from lan import valid_host_header
 from realtime import ArenaServer, stream_state
 from accounts import normalize
 from skills import info as skill_info
@@ -23,15 +24,6 @@ DUEL_INFO = {
     "roomDefaults": DUEL_ROOM_DEFAULTS,
     "botLevels": {key: value["label"] for key, value in DUEL_BOT_LEVELS.items()},
 }
-
-
-def detect_ipv4():
-    try:
-        candidates = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-    except socket.gaierror:
-        return []
-    return sorted({item[4][0] for item in candidates
-                   if not item[4][0].startswith(("127.", "169.254."))})
 
 
 def handler_class(hub, addresses):
@@ -78,7 +70,6 @@ def handler_class(hub, addresses):
     static = {url: ((ROOT / relative).read_bytes(), mime)
               for url, (relative, mime) in files.items()
               if (ROOT / relative).exists()}
-    local_names = {"127.0.0.1", "localhost", *detect_ipv4(), *addresses}
     teachers_only = {"/api/log", "/api/mode", "/api/room", "/api/clear",
                      "/api/training", "/api/logout", "/api/admin/accounts",
                      "/api/admin/account/history", "/api/admin/account",
@@ -97,13 +88,9 @@ def handler_class(hub, addresses):
             pass
 
         def available(self, path):
-            host = self.headers.get("Host", "").lower()
-            port = self.server.server_port
-            accepted = {f"{name}:{port}" for name in local_names}
-            if port == 80:
-                accepted |= local_names
-            if host not in accepted:
-                self.reply(400, {"error": "请使用电脑打印的房间地址。"})
+            destination, port = self.connection.getsockname()
+            if not valid_host_header(self.headers.get("Host", ""), destination, port):
+                self.reply(400, {"error": "请使用教师台显示的联机地址和端口。"})
                 return False
             return True
 

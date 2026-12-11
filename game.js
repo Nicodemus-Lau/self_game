@@ -1013,27 +1013,42 @@ async function initTeacher(){
      await request('/api/clear',{});$('http-log').textContent='';logRevision='';$('events').replaceChildren();
    }catch(e){$('http-log').textContent=e.message}
  };
- try{
-   const {urls}=await request('/api/room');
-   if(!urls.length){
-     $('invite-note').textContent='单机预演或尚未找到局域网地址。可先开两个玩家窗口。';
-   }else{
-     const select=$('lan-address');
-     urls.forEach((addr,i)=>{
-       const option=document.createElement('option');option.value=addr;option.textContent=addr;select.append(option);
-     });
-     const entry=$('join-address');
-     const tip=urls.length>1?'有多个地址时，选连接课堂路由器的网卡 IPv4。':'将此地址发给学生，在电脑浏览器输入。';
-     const update=()=>{entry.value=select.value;$('invite-note').textContent=tip};
-     select.hidden=urls.length===1;
-     select.onchange=update;update();
-     $('copy-address').onclick=async()=>{
-       try{await navigator.clipboard.writeText(entry.value);$('invite-note').textContent='已复制登录地址。'}
-       catch{entry.focus();entry.select();$('invite-note').textContent='地址已选中，按 Ctrl+C 复制。'}
-     };
-     $('invite').hidden=false;
-   }
- }catch(e){$('invite-note').textContent=e.message}
+ const select=$('lan-address'),entry=$('join-address'),note=$('invite-note');
+ const copy=$('copy-address'),refresh=$('refresh-address');
+ let chosen='';
+ const updateAddress=()=>{
+   entry.value=select.value;
+   copy.disabled=!entry.value;
+   note.textContent=entry.value
+     ?(select.options.length>1?'可以切换到学生网络能访问的网卡地址。':'将此地址发给学生。')
+     :'当前没有学生联机地址。正常开房并接入课堂网络后，可重新检测。';
+ };
+ select.onchange=()=>{chosen=select.value;updateAddress()};
+ async function refreshAddresses(){
+   refresh.disabled=true;
+   try{
+     const {urls}=await request('/api/room');
+     select.replaceChildren(...urls.map((url,i)=>{
+       const option=document.createElement('option');
+       option.value=url;option.textContent=i?url:'默认 '+url;
+       return option;
+     }));
+     if(urls.includes(chosen))select.value=chosen;
+     else chosen='';
+     select.hidden=urls.length<2;
+     updateAddress();
+   }catch(e){note.textContent=e.message}
+   finally{refresh.disabled=false}
+ }
+ refresh.onclick=refreshAddresses;
+ copy.onclick=async ()=>{
+   try{await navigator.clipboard.writeText(entry.value);note.textContent='已复制登录地址。'}
+   catch{entry.focus();entry.select();note.textContent='地址已选中，按 Ctrl+C 复制。'}
+ };
+ copy.disabled=true;
+ select.hidden=true;
+ $('invite').hidden=false;
+ await refreshAddresses();
  teacherLog();
  teacherMatches();
  $('teacher-logout').onclick=async()=>{
