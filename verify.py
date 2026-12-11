@@ -146,14 +146,19 @@ class Checks(unittest.TestCase):
         p.x, p.y, p.facing = 300, 300, 1
         foe.x, foe.y, foe.hp, foe.shield_until = 360, 300, 100, 0
 
-        # 铁剑「连斩」：同一目标连击叠加伤害。
+        # 铁剑「连斩」：同一目标连击叠加伤害（临时关掉暴击的随机性）。
         class Target:
             id = foe.id
         p.weapon, p.ammo = "sword", 0
         p.combo_target, p.combo_count = foe.id, 0
-        first = p.attack_damage(Target())
-        p.combo_count = 2
-        self.assertGreater(p.attack_damage(Target()), first)
+        original_random = random.random
+        try:
+            random.random = lambda: 0.99          # 不触发锋锐暴击
+            first = p.attack_damage(Target())
+            p.combo_count = 2
+            self.assertGreater(p.attack_damage(Target()), first)
+        finally:
+            random.random = original_random
         # 长枪「长驱」加攻击距离；匕首「迅捷」加攻速、移速。
         spear_range = None
         p.weapon = "spear"
@@ -167,12 +172,12 @@ class Checks(unittest.TestCase):
         self.assertLess(dagger_cd, p.attack_cooldown())
         p.weapon = ""
         self.assertGreater(dagger_speed, p.move_speed(0))
-        # 短棍「格挡」减伤，可被战斧「破甲」无视。
+        # 短棍「格挡」减伤，加上附加被动「稳守」，可被战斧「破甲」无视。
         p.weapon = "staff"
         p.upgrade_armor = 0
         p.role = 0
         p.shield_until = 0
-        self.assertEqual(p.take_damage(20), 15)
+        self.assertEqual(p.take_damage(20), 13)
         self.assertEqual(p.take_damage(20, pierce=True), 20)
         p.weapon = "axe"
         self.assertEqual(p.take_damage(20), 20)
@@ -212,6 +217,108 @@ class Checks(unittest.TestCase):
         a.step(1.0, 0)
         self.assertEqual(len(arms.shots), 2)
         self.assertTrue(any(e["kind"] == "shoot" and e.get("shots") == 2 for e in a.log))
+
+    def test_passives_and_buffs(self):
+        from config import PASSIVES
+        from rules.buffs import BUFFS
+        # 6 个角色各 3 条被动，12 把武器各 2 条被动，12 个技能各 1 条技能被动。
+        self.assertEqual(len(PASSIVES), 6)
+        self.assertTrue(all(len(row) == 3 for row in PASSIVES))
+        self.assertTrue(all(w.get("extra") for w in WEAPONS.values()))
+        self.assertTrue(all(info["passive"] for info in SKILL_INFO.values()))
+        self.assertTrue({"gale", "soften", "swordsong"} <= set(BUFFS))
+
+        # 角色被动：梁小岚命中叠「势头」，移速随层数上升。
+        a, _, _, _, tokens = make_arena(2)
+        p, q = (a.players[t] for t in tokens)
+        p.x, q.x, p.y, q.y = 300, 360, 300, 300
+        p.shield_until = q.shield_until = 0
+        p.role = 0
+        base = p.move_speed(1.0)
+        p.on_melee_hit(a, q, 1.0, 10)
+        p.on_melee_hit(a, q, 1.1, 10)
+        self.assertTrue(p.buff_on("momentum", 1.2))
+        self.assertGreater(p.move_speed(1.2), base)
+        # 放技能后「收势」挂上，普攻伤害更高。
+        p.buffs.clear()
+        p.skill = 0
+        a.step(2.0, 0)
+        self.assertTrue(p.buff_on("finisher", 2.1))
+        self.assertTrue(p.buff_on("gale", 2.1))
+        # 技能被动进快照：features.buffs 带剩余秒数，HUD 与光环读它。
+        a.publish(2.1)
+        payload = json.loads(a._payload)
+        rows = dict(payload["features"]["buffs"]).get(p.id)
+        self.assertTrue(rows)
+        self.assertIn("gale", [row[0] for row in rows])
+
+        # 杰登「抱架」：站定 1 秒获得护甲；移动后消失。
+        a2, _, _, _, tk2 = make_arena(1)
+        g = a2.players[tk2[0]]
+        g.role = 2
+        g.weapon = ""
+        g.shield_until = 0
+        g.still_since = 0
+        g.dx = g.dy = 0
+        for i in range(24):
+            g.tick_buffs(a2, 3.0 + i * .05, .05)
+        self.assertTrue(g.buff_on("guard", 4.0))
+        self.assertEqual(g.take_damage(20, 4.0), 9)      # 铁下巴 3 + 抱架 8
+        g.dx = 1
+        g.tick_buffs(a2, 4.2, .05)
+        self.assertFalse(g.buff_on("guard", 4.2))
+
+        # 火面「反震」：近战打他会被弹回 8% 伤害。
+        a3, _, _, _, tk3 = make_arena(2)
+        tank, striker = (a3.players[t] for t in tk3)
+        tank.role = 4
+        tank.weapon = ""
+        tank.x, striker.x, tank.y, striker.y = 300, 340, 300, 300
+        tank.shield_until = striker.shield_until = 0
+        tank.hp, striker.hp = 100, 100
+        apply_damage(a3, striker, tank, 40, 5.0, "melee", 40)
+        self.assertEqual(tank.hp, 60)
+        self.assertLess(striker.hp, 100)
+        self.assertTrue(any(e["kind"] == "thorns" for e in a3.log))
+
+        # 技能被动命中减速：露娜 Q 回旋踢给目标挂「破阵」。
+        a4, _, _, _, tk4 = make_arena(2)
+        luna, foe = (a4.players[t] for t in tk4)
+        luna.role = 3
+        luna.x, foe.x, luna.y, foe.y = 500, 560, 300, 300
+        luna.shield_until = foe.shield_until = 0
+        foe.hp = 100
+        luna.skill = 0
+        a4.step(6.0, 0)
+        self.assertGreater(foe.slow_ratio, 0)
+        self.assertTrue(luna.buff_on("breaker", 6.1))
+
+    def test_input_feel(self):
+        # 按住普攻：每个仿真步都提交 attack，服务端按冷却连续出手。
+        a, _, _, _, tokens = make_arena(2)
+        p, q = (a.players[t] for t in tokens)
+        p.x, p.y, q.x, q.y = 300, 300, 360, 300
+        p.shield_until = q.shield_until = 0
+        q.max_hp = q.hp = 1000
+        hits = 0
+        for i in range(30):
+            t = 1.0 + i * .05
+            a.submit(tokens[0], i + 1, 0, 0, True, t)
+            before = q.hp
+            a.step(t, .05)
+            if q.hp < before:
+                hits += 1
+        self.assertGreaterEqual(hits, 2)          # 1.5 秒 / 0.55 秒冷却 ≈ 2~3 次
+
+        # 连招缓冲：冷却只差 0.2 秒时按键，冷却好后不需要再按也能放出。
+        a2, _, _, _, tk2 = make_arena(1)
+        x = a2.players[tk2[0]]
+        x.skill_ready[0] = 5.2
+        x.skill = 0
+        a2.step(5.0, 0)
+        self.assertFalse(any(e["kind"] == "skill" for e in a2.log))
+        a2.step(5.25, .25)
+        self.assertTrue(any(e["kind"] == "skill" for e in a2.log))
 
     def test_skills(self):
         def skill_rule(arena):
@@ -584,10 +691,13 @@ class Checks(unittest.TestCase):
                 with build_opener(ProxyHandler({})).open(req, timeout=8) as response:
                     info = json.loads(response.read())
                 self.assertEqual(len(info["passives"]), 6)
+                self.assertEqual(len(info["passives"][4]), 3)
                 self.assertEqual(len(info["skills"]), 6)
-                self.assertEqual(info["passives"][4]["name"], "厚皮")
+                self.assertEqual(info["passives"][4][0]["name"], "厚皮")
                 self.assertEqual(info["skills"][0]["q"]["name"], "连环腿")
                 self.assertTrue({"name", "cd", "hint"} <= set(info["skills"][0]["e"]))
+                self.assertTrue(info["skills"][0]["q"]["buff"]["name"])
+                self.assertIn("gale", info["buffs"])
                 self.assertNotIn("ops", info["skills"][0]["q"])  # 不泄露实现细节
             finally:
                 server.shutdown()

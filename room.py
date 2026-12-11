@@ -156,16 +156,26 @@ class Arena:
                 distance = p.dash_distance()
                 shift_x += dash_x * distance / dash_magnitude
                 shift_y += dash_y * distance / dash_magnitude
-                p.dash_ready_at = now + p.dash_cooldown()
+                p.dash_ready_at = now + p.dash_cooldown(now)
                 # 闪避给一小段无敌窗口：锁定弹飞到时按 K 可躲开。
                 p.invuln_until = max(p.invuln_until, now + DODGE_IFRAME)
                 self.effect("dash", now, p.x, p.y-12, p.role, math.atan2(dash_y, dash_x))
                 self.event("dash", player=p.name, dx=dash_x, dy=dash_y,
                            dodge=round(DODGE_IFRAME, 2))
+                p.on_dash(self, now)
             p.x = max(70, min(WIDTH - 70, p.x + shift_x))
             p.y = max(54, min(HEIGHT - 44, p.y + shift_y))
+            p.tick_buffs(self, now, dt)
         for p in players:
             slot, p.skill = p.skill, None
+            # 连招缓冲：冷却刚好的那一步自动把记住的技能放出去。
+            if slot is None and p.skill_buffer:
+                buffered, expire = p.skill_buffer
+                if now <= expire and now >= p.skill_ready[buffered]:
+                    slot = buffered
+                    p.skill_buffer = None
+                elif now > expire:
+                    p.skill_buffer = None
             if slot is not None and p.hp and combat:
                 for rule in self.features:
                     hook = getattr(rule, "on_skill", None)
@@ -194,6 +204,9 @@ class Arena:
             if bind:
                 bind(list(self.players.values()))
         features = {rule.key: rule.snapshot() for rule in self.features}
+        # 被动状态：只发剩余秒数与层数，名称/颜色走 /api/info 的静态表。
+        features["buffs"] = [[p.id, p.buff_snapshot(now)]
+                             for p in self.players.values() if p.buffs]
         self._payload = json_bytes({
             "rev": self.revision, "mode": self.mode, "players": roster, "fx": effects,
             "finished": self.finished,

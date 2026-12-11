@@ -2,7 +2,7 @@ WIDTH, HEIGHT, MAX_PLAYERS = 1600, 806, 30
 MATCH_SECONDS = 180
 PLAYER_TIMEOUT = 8.0
 PLAYER_SPEED, ATTACK_RADIUS, DAMAGE = 285, 82, 34
-ATTACK_COOLDOWN, REJOIN_DELAY, SPAWN_SHIELD = .55, 2.2, 1.15
+ATTACK_COOLDOWN, REJOIN_DELAY, SPAWN_SHIELD = .48, 2.2, 1.15
 DASH_DISTANCE, DASH_COOLDOWN = 105, 1.2
 DODGE_IFRAME = .35        # 秒：按 K 闪避后的短暂无敌窗口，用来躲开锁定弹
 SPAWNS = [(175 + 245 * col + (row % 2) * 12, 112 + 145 * row)
@@ -17,15 +17,55 @@ ROLES = [
     ("火面", "墨西哥·摔角", "#c69cff"),
     ("娜琳", "泰国·泰拳", "#43dce8"),
 ]
-# 被动与角色一一对应，join 时套用；数值由玩家方法统一读取，不散落在战斗里。
+# 每个角色 3 条被动：一条数值常驻、一条连招/姿态、一条残血或受击触发。
+# 数值由 Player 的方法统一读取；触发时会发 buff 特效与「被动 · 名字」飘字。
 PASSIVES = [
-    {"key": "borrow", "name": "借力", "desc": "对同一目标连续命中 2 次后，下一次攻击 +30%", "hint": "连打同一人第三下最疼"},
-    {"key": "serpent", "name": "灵蛇步", "desc": "移速 +8%，闪避距离 +12%", "hint": "跑得快、闪得远"},
-    {"key": "chin", "name": "铁下巴", "desc": "受到伤害 -3，每次最低 5", "hint": "扛揍，单次伤害不低于 5"},
-    {"key": "rhythm", "name": "节奏", "desc": "移动中攻击伤害 +12%", "hint": "边走边打伤害更高"},
-    {"key": "thick", "name": "厚皮", "desc": "生命上限 115，出生时满血", "hint": "血更厚"},
-    {"key": "steel", "name": "钢筋铁骨", "desc": "生命低于 40% 时伤害 +20%", "hint": "残血时打得更狠"},
+    [{"key": "borrow", "name": "借力", "desc": "连续命中同一目标 2 次后，下一击 +30%",
+      "hint": "连打同一人第三下最疼"},
+     {"key": "momentum", "name": "势头", "desc": "每次命中叠 1 层势头，每层移速 +2%，最多 5 层，2.5 秒未命中清空",
+      "hint": "越打越快"},
+     {"key": "finisher", "name": "收势", "desc": "放完技能后 2 秒内普攻伤害 +15%",
+      "hint": "技能接普攻更疼"}],
+    [{"key": "serpent", "name": "灵蛇步", "desc": "移速 +8%，闪避距离 +12%",
+      "hint": "跑得快、闪得远"},
+     {"key": "riposte", "name": "回身", "desc": "闪避后 1.5 秒内下一击 +25% 并使目标减速 25%",
+      "hint": "闪完立刻还手"},
+     {"key": "snakeeye", "name": "蛇眼", "desc": "生命低于 50% 时闪避冷却 -20%",
+      "hint": "残血更能闪"}],
+    [{"key": "chin", "name": "铁下巴", "desc": "受到伤害 -3，每次最低 5",
+      "hint": "扛揍，单次伤害不低于 5"},
+     {"key": "guard", "name": "抱架", "desc": "站定 1 秒后获得 8 点护甲，移动即失效",
+      "hint": "站住更抗打"},
+     {"key": "rhythm3", "name": "三连", "desc": "连续 3 次普攻命中后，第 4 次击退目标",
+      "hint": "三拳之后有一记重推"}],
+    [{"key": "rhythm", "name": "节奏", "desc": "移动中攻击伤害 +12%",
+      "hint": "边走边打伤害更高"},
+     {"key": "afterglow", "name": "余韵", "desc": "技能命中后 2 秒移速 +12%",
+      "hint": "技能命中后更好走位"},
+     {"key": "dance", "name": "舞步", "desc": "闪避后 2 秒内下一次技能伤害 +15%",
+      "hint": "闪避接技能更狠"}],
+    [{"key": "thick", "name": "厚皮", "desc": "生命上限 115，出生时满血",
+      "hint": "血更厚"},
+     {"key": "thorns", "name": "反震", "desc": "受击时把 8% 伤害反弹给攻击者",
+      "hint": "贴脸打你会吃亏"},
+     {"key": "unyielding", "name": "不屈", "desc": "生命低于 30% 时受到伤害 -15%",
+      "hint": "残血更硬"}],
+    [{"key": "steel", "name": "钢筋铁骨", "desc": "生命低于 40% 时伤害 +20%",
+      "hint": "残血时打得更狠"},
+     {"key": "clinch", "name": "缠斗", "desc": "对同一目标第 3 次命中使其减速 20%，持续 1.5 秒",
+      "hint": "黏住对手"},
+     {"key": "hard", "name": "硬桥", "desc": "受到的技能伤害 -12%",
+      "hint": "更抗技能"}],
 ]
+# 被动显示名与颜色，前端图鉴与 HUD 徽章共用这一份。
+PASSIVE_COLORS = {
+    "borrow": "#62baff", "momentum": "#8fd0ff", "finisher": "#4fa8ff",
+    "serpent": "#ff8c79", "riposte": "#ffab98", "snakeeye": "#ff7060",
+    "chin": "#ffd275", "guard": "#ffe3a0", "rhythm3": "#ffbe4d",
+    "rhythm": "#6ee0ae", "afterglow": "#96f0c8", "dance": "#43c98d",
+    "thick": "#c69cff", "thorns": "#d8bcff", "unyielding": "#a97bff",
+    "steel": "#43dce8", "clinch": "#7ff0f8", "hard": "#22b9c4",
+}
 
 
 TEAMS = {i: f"第 {i} 组" for i in range(1,7)}

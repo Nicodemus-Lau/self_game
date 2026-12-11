@@ -1,7 +1,23 @@
-"""普攻与统一伤害结算。同组免伤、护盾、击破与武器被动只有这一处实现。"""
+"""普攻与统一伤害结算。同组免伤、护盾、击破、被动触发只有这一处实现。"""
 import math
+import random
 from config import DAMAGE, REJOIN_DELAY
 from rules.weapons import WEAPONS
+
+
+def _thorns(arena, attacker, target, dealt, now):
+    """火面「反震」：把 8% 伤害弹回攻击者，直接扣血，不再走一遍抗性。"""
+    if not target.has_passive("thorns") or not hasattr(attacker, "hp"):
+        return
+    back = max(1, int(round(dealt * .08)))
+    attacker.hp = max(0, attacker.hp - back)
+    arena.effect("thorns", now, attacker.x, attacker.y - 22, target.role)
+    arena.event("thorns", player=target.name, target=attacker.name, damage=back)
+    if attacker.hp == 0 and not attacker.revive_at:
+        attacker.revive_at = now + REJOIN_DELAY
+        arena.event("hit", player=target.name, target=attacker.name, hit_kind="thorns",
+                    distance=0, damage=back, hp=0,
+                    score=getattr(target, "score", 0), label="反震")
 
 
 def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0, label="",
@@ -16,12 +32,16 @@ def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0, la
         return 0
     if now < target.invuln_until or now < target.shield_until:
         return 0
-    dealt = target.take_damage(raw, now, pierce=armor_pierce)
+    dealt = target.take_damage(raw, now, pierce=armor_pierce, kind=kind)
     target.hp = max(0, target.hp - dealt)
-    if kind == "melee" and hasattr(attacker, "combo_target"):
-        attacker.combo_count = attacker.combo_count + 1 \
-            if attacker.combo_target == target.id else 1
-        attacker.combo_target = target.id
+    if kind == "melee" and hasattr(attacker, "on_melee_hit"):
+        attacker.on_melee_hit(arena, target, now, dealt)
+    if getattr(attacker, "crit_pending", False):
+        attacker.crit_pending = False
+        arena.effect("crit", now, target.x, target.y - 25, attacker.role)
+        arena.event("crit", player=attacker.name, target=target.name, damage=dealt)
+    target.on_damaged(arena, now, attacker, dealt, kind)
+    _thorns(arena, attacker, target, dealt, now)
     arena.effect("hit", now, target.x, target.y - 25, attacker.role)
     if label:
         arena.effect("skill_hit", now, target.x, target.y - 25, attacker.role,
@@ -69,9 +89,10 @@ def nearest_enemy(shooter, players, reach, now):
 def strike(arena, p, players, now):
     if now < p.stun_until:
         return
-    p.cooldown = now + p.attack_cooldown()
+    p.cooldown = now + p.attack_cooldown(now)
     spec = p.weapon_spec()
     passive = p.weapon_passive()
+    extra = p.weapon_extra()
     if spec and spec["kind"] == "ranged" and p.ammo > 0:
         if p.spends_ammo():
             p.ammo -= 1
@@ -83,15 +104,20 @@ def strike(arena, p, players, now):
             reach = p.attack_range()
             target, angle, dist = nearest_enemy(p, players, reach, now)
             count, spread = p.shot_count(), p.shot_spread()
+            moving = bool(p.dx or p.dy)
             for i in range(count):
                 offset = (i - (count - 1) / 2) * spread
                 rule.spawn(p, now, p.weapon, angle=angle + offset,
-                           target=target.id if target is not None else None)
+                           target=target.id if target is not None else None,
+                           moving=moving)
             arena.effect("bolt", now, p.x + p.facing * 18, p.y - 18, p.role, angle,
                          0, spec["name"] if count > 1 else 0)
             arena.event("shoot", player=p.name, weapon=spec["name"], ammo=p.ammo,
                         locked=target.name if target is not None else "",
                         shots=count, passive=passive.get("name", ""))
+            if extra.get("key") == "haste":
+                p.grant("shuriken_h", now, extra["dur"], stack=True, cap=extra["cap"])
+                p.buff_float(arena, now, "shuriken_h")
             return
     if spec and spec["kind"] == "ranged" and p.ammo <= 0:
         arena.event("empty", player=p.name, weapon=spec["name"])
@@ -128,3 +154,9 @@ def strike(arena, p, players, now):
         nearest.slow_until = max(nearest.slow_until, now + passive.get("dur", 1.0))
         arena.event("bonebreak", player=p.name, target=nearest.name,
                     slow=round(passive["slow"] * 100))
+    if dealt and extra.get("key") == "double" and nearest.hp \
+            and random.random() < extra["chance"]:
+        # 匕首「连刺」：追加一段 50% 伤害，同一帧结算，不额外触发连击计数。
+        apply_damage(arena, p, nearest, max(1, int(round(raw * extra["ratio"]))), now,
+                     "melee", math.sqrt(distance))
+        arena.event("double", player=p.name, target=nearest.name)

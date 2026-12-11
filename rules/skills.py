@@ -23,39 +23,69 @@ FX_COLORS = {
 }
 
 # 每项：name / cd（秒）/ ops（操作列表）/ hint / damage（面板展示的单次基础伤害）
-# / fx（独立动画类别）。重复施法用 repeat + interval。
+# / fx（独立动画类别）/ buff（技能被动：放完技能给自己挂的临时状态）。
+# 重复施法用 repeat + interval。
 SKILLS = [
     {"q": {"name": "连环腿", "cd": 7,  "ops": ["dash:120", "cone:60:140:30"],
-           "hint": "突进后扫腿，扇形命中", "fx": "chain_kick", "damage": 30},
+           "hint": "突进后扫腿，扇形命中", "fx": "chain_kick", "damage": 30,
+           "buff": {"key": "gale", "duration": 2.5, "name": "疾风",
+                    "hint": "移速 +18%，持续 2.5 秒"}},
      "e": {"name": "听劲",   "cd": 12, "ops": ["shield:0.8", "heal:8"],
-           "hint": "短暂无敌并回血", "fx": "listen", "damage": 0}},
+           "hint": "短暂无敌并回血", "fx": "listen", "damage": 0,
+           "buff": {"key": "soften", "duration": 3.0, "name": "化劲",
+                    "hint": "受到伤害 -25%，持续 3 秒"}}},
     {"q": {"name": "旋身斩", "cd": 9,  "ops": ["aoe:110:42", "knock:90"],
-           "hint": "周身横扫并击退", "fx": "spin_slash", "damage": 42},
+           "hint": "周身横扫并击退", "fx": "spin_slash", "damage": 42,
+           "buff": {"key": "swordsong", "duration": 3.0, "name": "剑势",
+                    "hint": "普攻伤害 +20%，持续 3 秒"}},
      "e": {"name": "假身",   "cd": 14, "ops": ["dash:200", "shield:0.5"],
-           "hint": "长距离闪身，短暂无敌", "fx": "decoy", "damage": 0}},
+           "hint": "长距离闪身，短暂无敌", "fx": "decoy", "damage": 0,
+           "buff": {"key": "mirage", "duration": 3.0, "name": "迷踪",
+                    "hint": "闪避冷却 -35%，持续 3 秒"}}},
     {"q": {"name": "组合拳", "cd": 8,  "ops": ["cone:70:80:20"], "repeat": 3, "interval": .12,
-           "hint": "0.12 秒间隔连打三拳", "fx": "triple_fist", "damage": 20},
+           "hint": "0.12 秒间隔连打三拳", "fx": "triple_fist", "damage": 20,
+           "buff": {"key": "flurry", "duration": 2.5, "name": "连击",
+                    "hint": "攻击间隔 -20%，持续 2.5 秒"}},
      "e": {"name": "摇闪",   "cd": 11, "ops": ["dash:90", "heal:10"],
-           "hint": "侧闪并回血", "fx": "sway", "damage": 0}},
+           "hint": "侧闪并回血", "fx": "sway", "damage": 0,
+           "buff": {"key": "regen", "duration": 3.0, "name": "回春",
+                    "hint": "每秒回复 3 点生命，持续 3 秒"}}},
     {"q": {"name": "回旋踢", "cd": 8,  "ops": ["cone:110:150:50", "knock:90"],
-           "hint": "大角度回旋踢并击退", "fx": "roundhouse", "damage": 50},
+           "hint": "大角度回旋踢并击退", "fx": "roundhouse", "damage": 50,
+           "buff": {"key": "breaker", "duration": 2.0, "name": "破阵",
+                    "hint": "命中使目标减速 35%，持续 2 秒", "slow": .35,
+                    "slow_dur": 2.0}},
      "e": {"name": "金鸡独立", "cd": 15, "ops": ["aoe:90:35", "shield:1.2"],
-           "hint": "周身踢击并获得较长无敌", "fx": "crane", "damage": 35}},
+           "hint": "周身踢击并获得较长无敌", "fx": "crane", "damage": 35,
+           "buff": {"key": "golden", "duration": 2.5, "name": "金身",
+                    "hint": "受到伤害 -20%，持续 2.5 秒"}}},
     {"q": {"name": "飞身扑击", "cd": 10, "ops": ["charge:240:38:1.0"],
-           "hint": "突进到终点并震晕命中者", "fx": "pounce", "damage": 38},
+           "hint": "突进到终点并震晕命中者", "fx": "pounce", "damage": 38,
+           "buff": {"key": "rush", "duration": 4.0, "name": "冲势",
+                    "hint": "下一击 +30%，命中后消耗"}},
      "e": {"name": "锁技",   "cd": 13, "ops": ["root:1.2", "aoe:50:14"],
            "repeat": 3, "interval": .4, "hint": "定身并按每秒 14 点持续压制",
-           "fx": "grapple", "damage": 14}},
+           "fx": "grapple", "damage": 14,
+           "buff": {"key": "suppress", "duration": 3.0, "name": "压制",
+                    "hint": "受到伤害 -6，持续 3 秒"}}},
     {"q": {"name": "肘击",   "cd": 6,  "ops": ["cone:45:55:54"],
-           "hint": "近距离高伤肘击", "fx": "elbow", "damage": 54},
+           "hint": "近距离高伤肘击", "fx": "elbow", "damage": 54,
+           "buff": {"key": "stagger", "duration": 1.5, "name": "硬直",
+                    "hint": "命中使目标减速 25%，持续 1.5 秒", "slow": .25,
+                    "slow_dur": 1.5}},
      "e": {"name": "扫腿",   "cd": 10, "ops": ["cone:70:110:26", "slow:0.45:2"],
-           "hint": "扇形命中后减速 45%", "fx": "low_sweep", "damage": 26}},
+           "hint": "扇形命中后减速 45%", "fx": "low_sweep", "damage": 26,
+           "buff": {"key": "lowcut", "duration": 2.0, "name": "低扫",
+                    "hint": "命中使目标减速 30%，持续 2 秒", "slow": .30,
+                    "slow_dur": 2.0}}},
 ]
 # 技能名 → 颜色，供前端给命中飘字上色；从上面的表派生，不重复定义。
 SKILL_COLORS = {slot["name"]: FX_COLORS[slot["fx"]]
                 for role in SKILLS for slot in role.values()}
-# 技能名 → 面板展示的伤害与动画类别，/api/info 用它渲染图鉴。
-SKILL_INFO = {slot["name"]: {"damage": slot["damage"], "fx": slot["fx"]}
+# 技能名 → 面板展示的伤害、动画类别与技能被动，/api/info 用它渲染图鉴。
+SKILL_INFO = {slot["name"]: {"damage": slot["damage"], "fx": slot["fx"],
+                             "passive": slot["buff"]["name"],
+                             "passive_hint": slot["buff"]["hint"]}
               for role in SKILLS for slot in role.values()}
 
 
@@ -90,6 +120,10 @@ class SkillsRule:
             return False
         remain = player.skill_ready[slot] - now
         if remain > 0:
+            # 连招缓冲：冷却只差 0.35 秒以内时记住这次按键，冷却好的一瞬间自动放出。
+            if remain <= .35:
+                player.skill_buffer = (slot, now + .35)
+                return False
             arena.event("skill_wait", player=player.name, slot=slot, remain=round(remain, 1))
             return False
         spec = SKILLS[player.role]["qe"[slot]]
@@ -103,20 +137,22 @@ class SkillsRule:
                     cd=round(self.cooldown(player, slot), 1), fx=spec["fx"])
         self.cast_seq += 1
         self.last_cast = [player.id, spec["name"], self.cast_seq]
-        self._run(arena, player, spec["ops"], now, self._bonus(player), None, spec["name"])
+        player.on_skill_cast(arena, now, spec)
+        self._run(arena, player, spec["ops"], now, self._bonus(player), None,
+                  spec["name"], spec)
         repeats = spec.get("repeat", 1)
         for step in range(1, repeats):
             self.pending.append({"at": now + step * spec.get("interval", .12),
                                  "pid": player.id, "ops": spec["ops"],
                                  "bonus": self._bonus(player), "role": player.role,
-                                 "label": spec["name"]})
+                                 "label": spec["name"], "spec": spec})
         return True
 
     def _bonus(self, player):
         # 秘技 +12% / 层与攻击强化共同加到技能表伤害上，武器不参与技能伤害。
         return player.attack_damage(kind="skill") - DAMAGE
 
-    def _run(self, arena, actor, ops, now, bonus, targets, label=""):
+    def _run(self, arena, actor, ops, now, bonus, targets, label="", spec=None):
         context = {"targets": targets or []}
         for op in ops:
             parts = op.split(":")
@@ -125,14 +161,14 @@ class SkillsRule:
                 self._dash(arena, actor, args[0])
             elif name == "aoe":
                 context["targets"] = self._hit(arena, actor, args[0], args[1], now, bonus,
-                                               "aoe", label=label)
+                                               "aoe", label=label, spec=spec)
             elif name == "cone":  # cone:角度:距离:伤害
                 context["targets"] = self._hit(arena, actor, args[1], args[2], now, bonus,
-                                               "cone", angle=args[0], label=label)
+                                               "cone", angle=args[0], label=label, spec=spec)
             elif name == "charge":
                 self._dash(arena, actor, args[0])
                 context["targets"] = self._hit(arena, actor, 50, args[1], now, bonus,
-                                               "charge", label=label)
+                                               "charge", label=label, spec=spec)
                 if args[2]:
                     for target in context["targets"]:
                         target.stun_until = max(target.stun_until, now + args[2])
@@ -160,7 +196,8 @@ class SkillsRule:
     def _dash(self, arena, actor, distance):
         actor.x = max(70, min(WIDTH - 70, actor.x + actor.facing * distance))
 
-    def _hit(self, arena, actor, radius, damage, now, bonus, kind, angle=360, label="", replace=False):
+    def _hit(self, arena, actor, radius, damage, now, bonus, kind, angle=360, label="",
+             replace=False, spec=None):
         targets = []
         for target in arena.players.values():
             if target.team == actor.team or not target.hp:
@@ -174,9 +211,12 @@ class SkillsRule:
                 if direction < 0 or math.degrees(math.atan2(abs(dy), max(.001, direction))) > angle / 2:
                     continue
             raw = max(4, int(round(damage + bonus)))
-            if apply_damage(arena, actor, target, raw, now, kind="skill",
-                            distance=dist, label=label):
+            dealt = apply_damage(arena, actor, target, raw, now, kind="skill",
+                                 distance=dist, label=label)
+            if dealt:
                 targets.append(target)
+                if spec:
+                    actor.on_skill_hit(arena, now, target, dealt, spec)
         return targets
 
     def _bolt(self, arena, actor, args, now, bonus):
@@ -217,7 +257,7 @@ class SkillsRule:
             if actor is None:
                 continue
             self._run(arena, actor, item["ops"], now, item["bonus"], None,
-                      item.get("label", ""))
+                      item.get("label", ""), item.get("spec"))
         self.pending = remaining
 
     def snapshot(self):

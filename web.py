@@ -1,10 +1,11 @@
 """HTTP 路由、参数校验与课堂访问规则。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import hashlib, json, socket, time, unicodedata
+import gzip, hashlib, json, socket, time, unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 from config import (ROLES, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS, TEAMS,
-                    TEAM_CAPACITY, PASSIVES)
+                    TEAM_CAPACITY, PASSIVES, PASSIVE_COLORS)
+from rules.buffs import BUFFS
 from rules.skills import SKILLS, SKILL_COLORS, FX_COLORS, SKILL_INFO
 from rules.weapons import WEAPONS, SKINS, PASSIVES as WEAPON_PASSIVES
 from rules.upgrades import COLORS, GLYPHS
@@ -96,6 +97,12 @@ def handler_class(arena, addresses):
         def reply(self, status, data, media="application/json; charset=utf-8",
                   cache="no-store", etag=None):
             payload = data if isinstance(data, bytes) else json_bytes(data)
+            # 课堂 WiFi 上 30 个客户端每 70ms 拉一份状态：gzip 把 2.7KB 压到 1KB 以内。
+            extra = []
+            if len(payload) > 900 and "gzip" in self.headers.get("Accept-Encoding", "").lower():
+                payload = gzip.compress(payload, 1)
+                extra.append(("Content-Encoding", "gzip"))
+                extra.append(("Vary", "Accept-Encoding"))
             try:
                 self.send_response(status)
                 self.send_header("Content-Type", media)
@@ -103,6 +110,8 @@ def handler_class(arena, addresses):
                 self.send_header("Cache-Control", cache)
                 if etag:
                     self.send_header("ETag", '"'+etag+'"')
+                for name, value in extra:
+                    self.send_header(name, value)
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 if status != 304:
@@ -130,14 +139,16 @@ def handler_class(arena, addresses):
                 self.reply(200, {"events": payload})
             elif path == "/api/info":
                 # 选角页要显示的被动与技能，字段由服务端裁剪，前端只负责展示。
-                passives = [{k: item[k] for k in ("name", "desc", "hint")} for item in PASSIVES]
-                fields = ("name", "cd", "hint", "fx", "damage")
+                passives = [[{k: item[k] for k in ("key", "name", "desc", "hint")}
+                             for item in row] for row in PASSIVES]
+                fields = ("name", "cd", "hint", "fx", "damage", "buff")
                 skills = [{"q": {k: entry["q"][k] for k in fields},
                            "e": {k: entry["e"][k] for k in fields}}
                           for entry in SKILLS]
                 self.reply(200, {"roles": ROLES, "limit": MAX_PLAYERS, "round": MATCH_SECONDS,
                                  "teams": TEAMS, "teamCapacity": TEAM_CAPACITY,
-                                 "passives": passives, "skills": skills,
+                                 "passives": passives, "passiveColors": PASSIVE_COLORS,
+                                 "skills": skills, "buffs": BUFFS,
                                  "skillColors": SKILL_COLORS, "weaponCount": len(WEAPONS),
                                  "static": static_tables})
             elif path == "/api/room":
@@ -186,7 +197,8 @@ def handler_class(arena, addresses):
                         if type(team) is not int or team not in TEAMS:
                             raise ValueError("请选择小组。")
                         token, player_id = arena.join(name, role, now, team)
-                        status, payload = 200, {"token": token, "id": player_id, "name": name}
+                        status, payload = 200, {"token": token, "id": player_id,
+                                                "name": name, "role": role}
                     elif path == "/api/mode":
                         mode = body.get("mode")
                         if not isinstance(mode,str) or mode not in MODE_LABELS:

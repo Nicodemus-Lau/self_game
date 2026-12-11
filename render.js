@@ -2,9 +2,10 @@ import {drawFeatures, weaponArt, shade} from './feature_views.js';
 // Canvas only: accepts server state, draws it, never changes game rules.
 export function startRenderer({canvas, ctx, size, poses, ground, sprites, color, teacher,
                                showNames, onError, frame, staticTables={}}){
- let player,players,state,reached,floats=[],clock=performance.now(),sourceError='';
+ let player,players,state,reached,floats=[],selfPos=null,ownSwingAt=0,shake=0,clock=performance.now(),sourceError='';
  // 低端机自动降一次分辨率：连续慢帧就把像素比压到 1，避免高 DPI 屏上 3 倍像素量。
- let quality=1.5, degraded=false, slow=0;
+ let quality=1.25, degraded=false, slow=0, lowFx=false, frameAvg=16;
+ const nameWidth=new Map();
  function changeResolution(){
   const dpr=Math.min(devicePixelRatio||1,quality);
   const box=canvas.getBoundingClientRect();
@@ -12,6 +13,10 @@ export function startRenderer({canvas, ctx, size, poses, ground, sprites, color,
   if(w!==canvas.width || h!==canvas.height){canvas.width=w;canvas.height=h}
 }
  function watchQuality(elapsed){
+  // 帧时间指数平滑；持续偏慢就降特效等级，再慢才降分辨率。
+  frameAvg=frameAvg*.9+elapsed*.1;
+  if(!lowFx&&frameAvg>23){lowFx=true}
+  else if(lowFx&&frameAvg<18){lowFx=false}
   if(degraded)return;
   if(elapsed>20){slow++;if(slow>=20){degraded=true;quality=1;changeResolution();}}
   else if(elapsed<=18)slow=Math.max(0,slow-1);
@@ -94,6 +99,7 @@ function sprite(p, now, stacks, colors, glyphs, floats, arms, winfo){
   const v=poses.get(p.id), {x,y}=v;
   if(!p.hp)return;
   const hue=color(p.role), img=sprites[p.role], self=p.id===player?.id;
+  const detail=self||(teacher&&showNames());
   const levels=stacks.get(p.id)||[];
   const total=levels.reduce((sum,[,count])=>sum+count,0);
   const top=levels.reduce((best,[key,count])=>count>(best?.[1]||0)?[key,count]:best,null)?.[0];
@@ -112,6 +118,18 @@ function sprite(p, now, stacks, colors, glyphs, floats, arms, winfo){
   if(p.shield){
     ctx.save();ctx.setLineDash([3,4]);circle(x,y+1,24,7);
     ctx.strokeStyle='#88effe';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+  }
+  // 被动光环：身上有 buff 时画一圈对应颜色的虚环，低特效档位下省略。
+  const rows=buffMap.get(p.id)||[];
+  if(rows.length&&!lowFx){
+    const info=buffColors[rows[0][0]]||{};
+    ctx.save();
+    ctx.setLineDash([4,5]);
+    ctx.strokeStyle=info.color||'#8cccf7';
+    ctx.globalAlpha=.55+.2*Math.sin(now/180);
+    ctx.lineWidth=2;
+    circle(x,y+1,27,27*.34);ctx.stroke();
+    ctx.restore();
   }
   const h=self?48:44, w=img?.naturalWidth ? h*img.naturalWidth/img.naturalHeight:36;
   const walk=Math.abs(v.xv)>2||Math.abs(p.y-v.y)>2 ? Math.sin(now/60)*2:0;
@@ -135,7 +153,9 @@ function sprite(p, now, stacks, colors, glyphs, floats, arms, winfo){
   ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='700 10px "Microsoft YaHei",sans-serif';
   ctx.fillStyle=ratio>.6?'#d9f4ff':ratio>=.3?'#ffd275':'#ff8c79';
   ctx.fillText(String(p.hp),x+21,base+5);
-  ctx.fillStyle='#e7f1ff';ctx.fillText('攻 '+p.dmg,x-17,base+19);
+  if(detail){
+    ctx.fillStyle='#e7f1ff';ctx.fillText('攻 '+p.dmg,x-17,base+19);
+  }
   let gear='—';
   if(weapon){
     const mag=winfo.mag?.[weapon]||0;
@@ -143,22 +163,25 @@ function sprite(p, now, stacks, colors, glyphs, floats, arms, winfo){
     gear=(winfo.names?.[weapon]||weapon)+(mag?' '+arm[1]+'/'+mag:'')
       +(passive?' · '+passive:'');
   }
-  ctx.fillStyle=weapon?'#ffd275':'#90a5c0';ctx.fillText(gear,x-17,base+30);
-  const shown=levels.slice(0,6), iconW=14, start=x+26;
-  shown.forEach(([key,count],i)=>{
-    const cx=start+i*iconW, cy=base+32, fill=colors[key]||hue;
-    ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);
-    ctx.fillStyle=fill;ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;
-    ctx.fillStyle='#0b1220';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='700 9px "Microsoft YaHei",sans-serif';ctx.fillText(glyphs?.[key]||'·',cx,cy+.5);
-    if(count>1){
-      ctx.fillStyle='#0b1220';ctx.beginPath();ctx.arc(cx+5,cy+5,4.5,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#fff';ctx.font='700 8px system-ui,sans-serif';ctx.fillText(String(count),cx+5,cy+5.5);
-    }
-  });
-  if(self || teacher&&showNames()){
+  ctx.fillStyle=weapon?'#ffd275':'#90a5c0';ctx.fillText(gear,x-17,detail?base+30:base+19);
+  if(detail){
+    const shown=levels.slice(0,6), iconW=14, start=x+26;
+    shown.forEach(([key,count],i)=>{
+      const cx=start+i*iconW, cy=base+32, fill=colors[key]||hue;
+      ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);
+      ctx.fillStyle=fill;ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#0b1220';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='700 9px "Microsoft YaHei",sans-serif';ctx.fillText(glyphs?.[key]||'·',cx,cy+.5);
+      if(count>1){
+        ctx.fillStyle='#0b1220';ctx.beginPath();ctx.arc(cx+5,cy+5,4.5,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#fff';ctx.font='700 8px system-ui,sans-serif';ctx.fillText(String(count),cx+5,cy+5.5);
+      }
+    });
+  }
+  if(detail){
     ctx.textAlign='center';ctx.textBaseline='top';ctx.font='700 13px "Microsoft YaHei",sans-serif';
-    const wide=ctx.measureText(p.name).width+8;
+    let wide=nameWidth.get(p.id);
+    if(wide===undefined){wide=ctx.measureText(p.name).width+8;nameWidth.set(p.id,wide)}
     ctx.fillStyle='#10192bea';ctx.fillRect(x-wide/2,y+8,wide,17);
     ctx.fillStyle='#edf6ff';ctx.fillText(p.name,x,y+9);
   }
@@ -343,7 +366,7 @@ function skillDamageFloat(x,y,label,damage,tint,t){
   ctx.restore();
 }
 
-function visual(event, now, fxColors, skillColors){
+function visual(event, now, fxColors, skillColors, crowd){
   const [kind,age,x,y,role,angle,label,damage]=event;
   // clamp 到 [0,1)：时钟抖动或虚拟时钟下插值可能为负，负半径会让 arc 抛错中断整帧。
   const t=Math.max(0,Math.min(.999,(age+(now-reached)/1000)/.68));
@@ -359,6 +382,63 @@ function visual(event, now, fxColors, skillColors){
     ctx.save();ctx.translate(x,y);
     ctx.save();ctx.rotate(angle);drawSkillFx(fx,t,tint,label);ctx.restore();
     drawSkillLabel(t,tint,label);
+    ctx.restore();
+    return;
+  }
+  // 被动触发：彩色扩散环 + 「被动 · 名字」，技能/武器/角色被动共用这套提示。
+  if(kind==='buff'){
+    ctx.save();
+    ctx.globalAlpha=1-t;ctx.strokeStyle='#ffd275';ctx.lineWidth=2.6;
+    circle(x,y,10+t*30,(10+t*30)*.4);ctx.stroke();
+    circle(x,y,16+t*42,(16+t*42)*.4);ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha=1-Math.max(0,(t-.6)/.4);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='700 11px "Microsoft YaHei",sans-serif';
+    ctx.lineWidth=3;ctx.strokeStyle='#0b1220';
+    const text='被动 · '+label;
+    ctx.strokeText(text,x,y-72-14*t);ctx.fillStyle='#ffe9b0';ctx.fillText(text,x,y-72-14*t);
+    ctx.restore();
+    return;
+  }
+  if(kind==='crit'){
+    ctx.save();
+    ctx.globalAlpha=1-t;
+    ctx.translate(x,y);ctx.rotate(t*.6);
+    ctx.strokeStyle='#fff0a8';ctx.lineWidth=3.5;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4, a0=10+t*18, a1=a0+14;
+      ctx.beginPath();ctx.moveTo(Math.cos(a)*a0,Math.sin(a)*a0);
+      ctx.lineTo(Math.cos(a)*a1,Math.sin(a)*a1);ctx.stroke();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha=1-t;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='700 14px "Microsoft YaHei",sans-serif';
+    ctx.lineWidth=3;ctx.strokeStyle='#0b1220';
+    ctx.strokeText('暴击',x,y-46-16*t);ctx.fillStyle='#fff0a8';ctx.fillText('暴击',x,y-46-16*t);
+    ctx.restore();
+    return;
+  }
+  if(kind==='thorns'){
+    ctx.save();
+    ctx.globalAlpha=1-t;ctx.strokeStyle='#d8bcff';ctx.lineWidth=2.5;
+    for(let i=0;i<3;i++){
+      const a=-Math.PI/2+(i-1)*.4;
+      const r0=8+t*16, r1=r0+12;
+      ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r0,y+Math.sin(a)*r0);
+      ctx.lineTo(x+Math.cos(a)*r1,y+Math.sin(a)*r1);ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  if(kind==='double'){
+    ctx.save();
+    ctx.globalAlpha=1-t;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='700 12px "Microsoft YaHei",sans-serif';
+    ctx.lineWidth=3;ctx.strokeStyle='#0b1220';
+    ctx.strokeText('连刺',x,y-30-12*t);ctx.fillStyle='#a8e0ff';ctx.fillText('连刺',x,y-30-12*t);
     ctx.restore();
     return;
   }
@@ -423,14 +503,14 @@ function visual(event, now, fxColors, skillColors){
     ctx.fillStyle='#a9f6ff';
     for(const [y,w,offset] of [[-12,49,11],[0,88,0],[12,62,9]])ctx.fillRect(offset+t*85,y,w,3);
   }else if(kind==='attack'){
-    // 普攻：细长挥击弧 + 前段渐隐，比大面积扇形更像武器划过的轨迹。
+    // 普攻：细长挥击弧 + 前段渐隐；30 人同场时自动减淡，避免满屏白圈。
     ctx.lineCap='round';
-    ctx.globalAlpha=(1-t)*.85;
+    ctx.globalAlpha=(1-t)*.85*(crowd?.38:1);
     ctx.strokeStyle='#ffe9a9';
     for(const [r,w,alpha] of [[42,7,.55],[34,4,.9],[26,2.5,1]]){
-      ctx.globalAlpha=(1-t)*alpha;
-      ctx.lineWidth=w;
-      ctx.beginPath();ctx.arc(0,0,r,-1.15,.95);ctx.stroke();
+      ctx.globalAlpha=(1-t)*alpha*(crowd?.38:1);
+      ctx.lineWidth=crowd?w*.75:w;
+      ctx.beginPath();ctx.arc(0,0,r*(crowd?.8:1),-1.15,.95);ctx.stroke();
     }
   }else if(kind==='skill'){
     ctx.strokeStyle=hue;ctx.lineWidth=3;
@@ -460,6 +540,7 @@ function visual(event, now, fxColors, skillColors){
 // 派生视图只在收到新状态包时重建一次；animate 每秒跑 60 次，而包约 14 次/秒。
 // 静态表来自 /api/info 一次下发，动态部分仍只读 state.features。
 let derived=null, derivedFor=null;
+let buffMap=new Map(), buffColors={};
 function derive(state, players){
   const f=state?.features||{}, st=staticTables||{};
   const upgrade=f.upgrades||{}, weapons=f.weapons||{}, skills=f.skills||{};
@@ -485,21 +566,37 @@ function derive(state, players){
   return {stacks,arms,winfo,sorted,swings,
     colors:upgrade.colors||stU.colors||{}, glyphs:upgrade.glyphs||stU.glyphs||{},
     fxColors:skills.fx_colors||stS.fx_colors||{},
-    skillColors:skills.skill_colors||stS.skill_colors||{}};
+    skillColors:skills.skill_colors||stS.skill_colors||{},
+    buffs:new Map((f.buffs||[]).map(([id,list])=>[id,list])),
+    buffColors:st.buffs||{}};
 }
 const EMPTY={stacks:new Map(),arms:new Map(),winfo:{names:{},mag:{},skins:{},passives:{}},
   sorted:[],swings:new Map(),colors:{},glyphs:{},fxColors:{},skillColors:{}};
 
 function animate(now){
-  ({player,players,state,reached,floats}=frame());
+  ({player,players,state,reached,floats,selfPos,ownSwingAt,shake}=frame());
   if(state!==derivedFor){
     derivedFor=state;derived=state?derive(state,players):null;
+    buffMap=derived?.buffs||new Map();buffColors=derived?.buffColors||{};
     for(const p of players){const v=poses.get(p.id);if(v)v.swing=(derived?.swings.get(p.id))||0;}
+  }
+  // 自己的位置用本地预测，按键立刻动；其他人仍按服务器位置平滑。
+  if(player&&selfPos){
+    const v=poses.get(player.id);
+    if(v){
+      v.xv=(selfPos.x-v.x)*.5;v.x=selfPos.x;v.y=selfPos.y;
+      // 普攻本地先挥起来，不等下一个状态包。
+      if(ownSwingAt&&now-ownSwingAt<260)v.swing=Math.max(v.swing||0,1-(now-ownSwingAt)/260);
+    }
   }
   const d=derived||EMPTY;
   const elapsed=Math.max(1,Math.min(150,now-clock));clock=now;
   watchQuality(elapsed);
   const view=camera(elapsed);
+  if(shake>0.05){
+    view.dx+=(Math.random()-.5)*shake*2;
+    view.dy+=(Math.random()-.5)*shake*2;
+  }
   ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle='#131a25';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.translate(view.dx,view.dy);ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
@@ -510,7 +607,17 @@ function animate(now){
   }
   drawFeatures(ctx,state?.features,glow,staticTables);
   for(const p of d.sorted)sprite(p,now,d.stacks,d.colors,d.glyphs,floats,d.arms,d.winfo);
-  if(state)for(const effect of state.fx)visual(effect,now,d.fxColors,d.skillColors);
+  // 30 人同场时，别人的被动飘字会糊成一片：只保留自己附近的，教师台/小场全画。
+  const verbose=players.length<=10||(teacher&&showNames());
+  const crowd=players.length>12;
+  if(state)for(const effect of state.fx){
+    if(!verbose&&effect[0]==='buff'){
+      if(!player)continue;                       // 观战页 30 人时不画满屏被动字
+      const near=players.find(p=>p.id===player.id);
+      if(near&&Math.hypot(effect[2]-near.x,effect[3]-near.y)>70)continue;
+    }
+    visual(effect,now,d.fxColors,d.skillColors,crowd);
+  }
   drawFloats(now,floats||[]);
   requestAnimationFrame(animate);
 }

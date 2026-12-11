@@ -75,3 +75,15 @@ body.clean .teacher-panel{display:none}body.clean .field{height:calc(100svh - 88
 .codex-skill{display:flex;gap:6px;font-size:12px;color:#cfe0f5;line-height:1.4}
 .codex-skill i{flex:0 0 8px;height:8px;margin-top:4px;border-radius:50%}
 @media(max-width:720px){.codex-role{grid-template-columns:1fr}.codex-role b{grid-column:1/-1}}
+
+/* 被动徽章：角色/武器/技能被动统一显示在技能条上方 */
+.buff-hud{position:absolute;z-index:5;left:10px;bottom:56px;display:flex;flex-wrap:wrap;gap:5px;max-width:62%}
+.buff-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:#0d1728e0;border:1px solid var(--buff-color,#46618a);color:#e9f6ff;font-size:11px;line-height:1.5}
+.buff-chip b{color:var(--buff-color,#8cccf7);font-weight:700}
+.buff-chip small{color:#a8bcd6;font-size:10px}
+.role-passive{display:block;color:#ffd275;font-size:11px;line-height:1.35}
+@media(max-width:640px){.buff-hud{left:6px;bottom:74px;max-width:calc(100% - 12px)}.buff-chip{font-size:10px;padding:1px 6px}}
+
+/* 图鉴里的角色被动一行 3 条，避免第三条掉行 */
+.codex-role.three{grid-template-columns:96px repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.codex-role.three{grid-template-columns:1fr 1fr}}
