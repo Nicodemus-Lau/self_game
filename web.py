@@ -35,6 +35,7 @@ def handler_class(hub, addresses):
         "/play": ("game.html", "text/html; charset=utf-8"),
         "/teacher": ("game.html", "text/html; charset=utf-8"),
         "/screen": ("screen.html", "text/html; charset=utf-8"),
+        "/screen/brawl": ("game.html", "text/html; charset=utf-8"),
         "/login": ("login.html", "text/html; charset=utf-8"),
         "/home.js": ("home.js", "text/javascript; charset=utf-8"),
         "/home.css": ("home.css", "text/css; charset=utf-8"),

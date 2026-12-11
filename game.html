@@ -11,7 +11,7 @@
 <body>
 <div id="stage">
 <header class="hud">
-  <div class="nameplate"><h1>局域网擂台</h1><p id="stage-name">等待连接</p></div>
+  <div class="nameplate"><h1 id="arena-title">局域网擂台</h1><p id="stage-name">等待连接</p></div>
   <div class="room-count"><span>同场在线</span><strong id="count">—</strong></div>
   <div id="round-timer" class="timer"><span id="timer-caption">本轮剩余</span><strong id="clock">—</strong></div>
   <div class="ranking"><span id="rank-caption">本轮积分前三</span><ol id="ranking"></ol></div>
@@ -19,6 +19,10 @@
 <main>
   <section id="field" class="field" aria-label="同场擂台">
     <canvas id="world" width="1600" height="806" aria-label="俯视擂台，角色、血条与近身对战"></canvas>
+    <div id="arena-countdown" class="arena-countdown" role="timer" hidden>
+      <span class="arena-countdown-label">乱斗剩余</span>
+      <div><strong id="arena-seconds"></strong> 秒</div>
+    </div>
     <div id="touch" class="touch" aria-label="触屏操作：左侧摇杆移动，右侧攻击、闪避与技能">
       <div id="touch-stick" class="touch-stick"><span id="touch-knob"></span></div>
       <div class="touch-buttons">
@@ -36,7 +40,7 @@
       <fieldset id="roles"><legend>选择角色</legend><div id="role-list" class="role-list"></div></fieldset>
       <div class="join-row"><label for="team" class="sr">选择小组</label><select id="team" required><option value="">选小组</option></select><label for="alias" class="sr">昵称</label><input id="alias" placeholder="昵称，最多 9 个字" maxlength="9" autocomplete="off" required><button class="accent" id="join">加入</button></div>
       <p id="join-error" class="notice" role="status"></p>
-      <p class="entry-links"><a href="/screen">只观战</a><span class="sep">·</span><a href="/home">决斗大厅 / 账号登录</a></p>
+      <p class="entry-links"><a href="/screen/brawl">观战大乱斗</a><span class="sep">·</span><a href="/home">决斗大厅 / 账号登录</a></p>
     </form>
     <div id="duel-pick" class="duel-pick" hidden>
       <h2 id="duel-pick-title">3v3 决斗 · 选择角色</h2>
@@ -69,7 +73,13 @@
   <section id="teacher-panel" class="teacher-panel" aria-labelledby="lesson-title" hidden>
     <div class="teacher-head">
       <h2 id="lesson-title">教师台</h2>
-      <div class="top-actions"><a href="/home" target="_blank" rel="noopener">决斗大厅</a><a href="/screen" target="_blank" rel="noopener">多局观战</a><button type="button" id="teacher-logout">退出登录</button></div>
+      <div class="top-actions">
+        <button type="button" id="edit-match-duration" class="accent" aria-controls="match-duration">自定义时长</button>
+        <a href="/home" target="_blank" rel="noopener">决斗大厅</a>
+        <a href="/screen/brawl" target="_blank" rel="noopener">乱斗投影</a>
+        <a href="/screen" target="_blank" rel="noopener">多局观战</a>
+        <button type="button" id="teacher-logout">退出登录</button>
+      </div>
     </div>
     <div class="teacher-grid">
       <div class="room-panel">
@@ -94,6 +104,9 @@
         <div class="admin-head">
           <h3>30 人大乱斗</h3>
           <div class="admin-tools">
+            <div id="brawl-control-timer" class="brawl-control-timer" role="timer">
+              <span>本局剩余</span><strong id="brawl-clock">—</strong>
+            </div>
             <label class="match-duration" for="match-duration">下一局时长（秒）
               <input id="match-duration" type="number" min="1" max="3600" step="1" required aria-describedby="brawl-help">
             </label>

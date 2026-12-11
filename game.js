@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 const weaponNames=['','短剑','长枪','重锤'];
 const weaponNamesByKey={sword:'短剑',spear:'长枪',hammer:'重锤'};
 const teacher = location.pathname === '/teacher';
+const brawlScreen = location.pathname === '/screen/brawl';
 const matchDuration = teacher ? $('match-duration') : null;
 let matchDurationEdited = false;
 // 根路径现在是决斗大厅（web.py 路由），课堂练习页在 /play；也认 /game，方便旧链接。
@@ -229,20 +230,29 @@ function hud(){
   const isDuel=state.mode==='duel';
   const isMatch=state.mode==='match';
   const seconds=state.seconds;
-  const finalSeconds=playerPage && !!own && !duelToken && isMatch && !state.finished && seconds>=1 && seconds<=10;
+  const timeText=seconds===null?'—':formatSeconds(seconds);
+  const lastTen=isMatch && !state.finished && seconds>=1 && seconds<=10;
+  const finalSeconds=lastTen && playerPage && !!own && !duelToken;
   $('count').textContent=players.filter(p=>p.team!==0).length+' / '+limit;
   $('stage-name').textContent=isDuel?'3v3 决斗':(modes[state.mode]?.[0]||'擂台');
-  $('clock').textContent=seconds===null?'—':formatSeconds(seconds);
+  $('clock').textContent=timeText;
   $('round-timer').classList.toggle('timer-final',finalSeconds);
   const matchCaption=state.finished?'本轮已结束':(finalSeconds?'最后 10 秒':'本轮剩余');
   $('timer-caption').textContent=isMatch?matchCaption:(isDuel?'回合制 · 先胜 4 回合':'课堂练习');
-  // 教师台的乱斗面板：人数与倒计时跟着状态走，开局/结束都看这里
-  const brawl=$('brawl-status');
-  if(brawl){
+  const showArenaCountdown=lastTen && (finalSeconds || teacher || brawlScreen);
+  $('arena-countdown').hidden=!showArenaCountdown;
+  if(showArenaCountdown){
+    const remaining=$('arena-seconds');
+    if(remaining.textContent!==String(seconds))remaining.textContent=seconds;
+  }
+  if(teacher){
+    $('brawl-clock').textContent=isMatch?timeText:'—';
+    $('brawl-control-timer').classList.toggle('ending',lastTen);
     const phase=isMatch
-      ?(state.finished?'本轮已结束 · 可再开一轮':'进行中 · 剩余 '+formatSeconds(seconds??0))
+      ?(state.finished?'本轮已结束 · 可再开一轮':'进行中')
       :(modes[state.mode]?.[0]||'未开始');
-    brawl.textContent='场上 '+players.length+' / '+limit+' 人 · '+phase;
+    const duration=isMatch?' · 本局限时 '+formatSeconds(state.match_seconds):'';
+    $('brawl-status').textContent='场上 '+players.length+' / '+limit+' 人'+duration+' · '+phase;
   }
   $('rank-caption').textContent=isDuel?'红蓝比分':isMatch?'小组积分前三':'小组练习积分';
   if(isDuel&&state.duel){
@@ -998,6 +1008,10 @@ async function initTeacher(){
  $('teacher-panel').hidden=false;
  initAdmin();
  initTrainingControls();
+ $('edit-match-duration').onclick=()=>{
+   matchDuration.scrollIntoView({block:'center'});
+   matchDuration.focus({preventScroll:true});
+ };
  matchDuration.oninput=()=>{matchDurationEdited=true};
  for(const button of document.querySelectorAll('[data-mode]')){
   button.onclick=async ()=>{
@@ -1083,6 +1097,11 @@ async function initTeacher(){
 }
 
 (async()=>{
+ if(brawlScreen){
+   document.title='乱斗投影 · 局域网擂台';
+   $('arena-title').textContent='乱斗投影';
+   document.body.classList.add('clean');
+ }
  try{
   const info=await request('/api/info');
   roles=info.roles;stats=info.stats||[];skills=info.skills||[];teams=info.teams;limit=info.limit;
@@ -1106,7 +1125,6 @@ async function initTeacher(){
    }catch{}
    initTeacher();
  }
-  if(location.pathname==='/screen')document.body.classList.add('clean');
  startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,
    frame:()=>{predictPosition(performance.now());return {player,players,state,reached,predicted}}});
  if(duelToken)pollDuel();
