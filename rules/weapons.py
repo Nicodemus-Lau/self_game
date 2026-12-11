@@ -48,6 +48,17 @@ class WeaponsRule:
             "splash": spec.get("splash_radius", 0), "ratio": spec.get("splash_ratio", 1),
         })
 
+    def bolt(self, shooter, now, damage, speed, range, weapon="dart"):
+        """技能 bolt 原语复用投射物推进与碰撞，伤害由技能表给出。"""
+        vx = -speed if shooter.facing < 0 else speed
+        self.shots.append({
+            "x": shooter.x + shooter.facing * 18, "y": shooter.y - 18,
+            "vx": vx, "vy": 0.0, "angle": math.pi if shooter.facing < 0 else 0.0,
+            "left": range, "speed": speed, "damage": damage,
+            "owner": shooter.id, "team": shooter.team, "role": shooter.role,
+            "name": shooter.name, "weapon": weapon, "splash": 0, "ratio": 1,
+        })
+
     def drop_player(self, player_id):
         self.shots = [shot for shot in self.shots if shot["owner"] != player_id]
 

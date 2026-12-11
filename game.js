@@ -24,6 +24,7 @@ const keys = new Set();
 const poses = new Map();
 let roles = [], teams = {}, players = [], state = null, reached = 0;
 let player = null, revision = 0, generation = 0, attackQueued = false, dashQueued = false, seq = 0;
+let skillQueued = null, prevCastSeq = 0, prevSkillName = '';
 let limit = 30, failures = 0, lastRank = '', logRevision = '';
 let currentOffer = null, choiceBusy = false, choiceSignature = '', choiceRemain = 0;
 let floats = [], prevStacks = new Map();
@@ -47,14 +48,14 @@ function persist(){
   }catch{}
 }
 function dropControls(){
-  keys.clear();attackQueued=false;dashQueued=false;
+  keys.clear();attackQueued=false;dashQueued=false;skillQueued=null;
 }
 function joinState(identity, resume=0){
   generation++;
   player=identity;
   seq=resume;
   dropControls();
-  floats=[];prevStacks=new Map();
+  floats=[];prevStacks=new Map();prevCastSeq=0;prevSkillName='';
   $('welcome').hidden=!playerPage||!!player;
   $('player-controls').hidden=!playerPage||!player;
   $('join-error').textContent='';
@@ -77,10 +78,10 @@ async function poll(){
     let packet;
     if(player){
       const [dx,dy]=formControls();
-      const attack=attackQueued,dash=dashQueued;
-      attackQueued=false;dashQueued=false;
+      const attack=attackQueued,dash=dashQueued,skill=skillQueued;
+      attackQueued=false;dashQueued=false;skillQueued=null;
       persistSequence(++seq);
-      packet=await request('/api/input',{token:player.token,seq,dx,dy,attack,dash});
+      packet=await request('/api/input',{token:player.token,seq,dx,dy,attack,dash,skill});
     }else{
       packet=await request('/api/state');
     }
@@ -145,6 +146,16 @@ function accept(next){
     }
   }
   prevStacks=nowStacks;
+  // 施法提示：自己与观战页显示技能名，同时让该角色光环闪一下。
+  const cast=next.features?.skills?.cast;
+  if(cast&&cast[2]>prevCastSeq){
+    prevCastSeq=cast[2];
+    const actor=players.find(p=>p.id===cast[0]);
+    if(actor&&(player?.id===cast[0]||location.pathname==='/screen')){
+      floats.push({kind:'buff',x:actor.x,y:actor.y,text:cast[1],
+        color:'#78e8f1',t:stamp,pid:cast[0]});
+    }
+  }
   floats=floats.filter(f=>stamp-f.t<1300);
   const keys=new Set();
   for(const p of players){
@@ -212,7 +223,40 @@ function hud(){
     }
     $('mode-help').textContent=modes[state.mode]?.[1]||'';
   }
+  renderSkills();
   renderUpgrade();
+}
+
+function skillLayer(){
+  let layer=$('field').querySelector('.skill-hud');
+  if(!layer){
+    layer=document.createElement('div');
+    layer.className='skill-hud';layer.hidden=true;
+    layer.setAttribute('role','group');layer.setAttribute('aria-label','技能冷却');
+    $('field').append(layer);
+  }
+  return layer;
+}
+
+function renderSkills(){
+  const layer=skillLayer();
+  if(!playerPage||!player||!state||!['combat','match'].includes(state.mode)||state.finished){
+    if(!layer.hidden){layer.hidden=true;layer.replaceChildren()}
+    return;
+  }
+  const cd=(state.features?.skills?.cd||[]).find(([id])=>id===player.id)?.[1]||[0,0];
+  const names=state.features?.skills?.names?.[player.role]||['Q 技能','E 技能'];
+  layer.replaceChildren();
+  for(const i of [0,1]){
+    const button=document.createElement('button');
+    button.type='button';button.className='skill-button';
+    button.classList.toggle('cooling',cd[i]>0);
+    button.textContent=(i?'E ':'Q ')+names[i]+(cd[i]>0?' '+cd[i].toFixed(1)+'s':'');
+    button.disabled=cd[i]>0;
+    button.onclick=()=>{skillQueued=i};
+    layer.append(button);
+  }
+  layer.hidden=false;
 }
 
 function upgradeLayer(){
@@ -340,6 +384,12 @@ function initPlayer(){
         else dashQueued=true;
       }
     }
+    if(e.code==='KeyQ'||e.code==='KeyE'){
+      e.preventDefault();
+      if(!e.repeat&&['combat','match'].includes(state?.mode)&&!state.finished){
+        skillQueued=e.code==='KeyQ'?0:1;
+      }
+    }
     // 强化卡不吞掉 WASD / J / K；数字键 1-3（含小键盘）只在选择出现时生效。
     if(currentOffer&&!choiceBusy&&upgradeKeys[e.code]!==undefined){
       e.preventDefault();
@@ -356,6 +406,12 @@ function eventText(e){
   if(e.kind==='crate')return e.player+' 击碎箱子';
   if(e.kind==='pickup')return e.player+' 拾取武器 · 攻击 +'+e.bonus;
   if(e.kind==='dash')return e.player+' 闪避位移 {dx:'+e.dx+', dy:'+e.dy+'}';
+  if(e.kind==='skill')return e.player+' 施放 '+e.name+' · 冷却 '+e.cd+' 秒';
+  if(e.kind==='skill_wait')return e.player+' 的 '+['Q','E'][e.slot]+' 技能还需 '+e.remain+' 秒';
+  if(e.kind==='skill_blocked')return e.player+' 昏迷，无法施法';
+  if(e.kind==='shoot')return e.player+' 发射 '+e.weapon+' · 剩余弹药 '+e.ammo;
+  if(e.kind==='empty')return e.player+' 的 '+e.weapon+' 没有弹药，改为空手攻击';
+  if(e.kind==='dummy')return '木桩被打碎，掉落 '+e.weapon;
   if(e.kind==='hit')return e.player+' 命中 '+e.target+' · 距离 '+e.distance+' · 对方生命值 '+e.hp+' · 当前 '+e.score+' 分';
   if(e.kind==='upgrade_offer')return e.player+' 击倒 '+e.target+' · 获得强化选择';
   if(e.kind==='upgrade')return e.player+' 选择 '+e.label+' '+e.stack+'/'+(e.maximum||4);

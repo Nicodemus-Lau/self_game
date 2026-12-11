@@ -9,6 +9,7 @@ from room import Arena
 from rules.combat import apply_damage
 from rules.features import make_features
 from rules.loot import CrateRule
+from rules.skills import SkillsRule
 from rules.upgrades import UpgradeRule
 from rules.weapons import WEAPONS, MELEE, RANGED, WeaponsRule, MIN_MELEE_DAMAGE
 from web import ArenaServer, handler_class
@@ -16,10 +17,11 @@ from web import ArenaServer, handler_class
 
 def make_arena(count=2, same_team=False, rng=42):
     """固定随机种子 + 手工时钟，三个机制都注册。"""
-    crates, arms, upgrades = (CrateRule(random.Random(rng)),
-                              WeaponsRule(random.Random(rng + 1)),
-                              UpgradeRule(random.Random(rng + 2)))
-    arena = Arena([crates, arms, upgrades])
+    crates, arms, skills, upgrades = (CrateRule(random.Random(rng)),
+                                      WeaponsRule(random.Random(rng + 1)),
+                                      SkillsRule(),
+                                      UpgradeRule(random.Random(rng + 2)))
+    arena = Arena([crates, arms, skills, upgrades])
     tokens = []
     for i in range(count):
         token, _ = arena.join("学员" + str(i), i % 6, 0, 1 if same_team else i + 1)
@@ -116,10 +118,66 @@ class Checks(unittest.TestCase):
         x.spawn(9.0)
         self.assertEqual((x.weapon, x.ammo, x.upgrade_damage), ("", 0, 6))
 
+    def test_skills(self):
+        def skill_rule(arena):
+            return next(r for r in arena.features if getattr(r, "key", None) == "skills")
+
+        # 冷却期间二次施法无效；快照里的 cd 是剩余秒数。
+        a, _, _, _, tokens = make_arena()
+        rules = skill_rule(a)
+        actor = a.players[tokens[0]]
+        a.submit(tokens[0], 1, 0, 0, False, 1.0)
+        actor.skill = 0
+        a.step(1.0, 0)
+        self.assertTrue(any(e["kind"] == "skill" for e in a.log))
+        first = len([e for e in a.log if e["kind"] == "skill"])
+        actor.skill = 0
+        a.step(1.1, 0)
+        self.assertEqual(len([e for e in a.log if e["kind"] == "skill"]), first)
+        self.assertTrue(any(e["kind"] == "skill_wait" for e in a.log))
+        a.publish(1.1)
+        cd = json.loads(a._payload)["features"]["skills"]["cd"]
+        self.assertGreater(dict(cd)[actor.id][0], 0)
+        self.assertEqual(json.loads(a._payload)["features"]["skills"]["names"]["0"][0], "连环腿")
+
+        # 突进不越界；昏迷期间不能移动或施法。
+        a, _, _, _, tokens = make_arena(2)
+        p = a.players[tokens[0]]
+        p.x, p.facing = 1540, 1
+        p.skill = 1  # 假身：dash:200
+        a.step(2.0, 0)
+        self.assertLessEqual(p.x, 1530)
+        prior = p.x
+        p.stun_until = 6.0
+        a.submit(tokens[0], 2, 1, 0, False, 2.1)
+        p.skill = 0
+        a.step(2.1, .1)
+        self.assertEqual(p.x, prior)
+        self.assertFalse(any(e["kind"] == "skill" for e in a.log if e.get("remain")))
+
+        # 技能命中同组不掉血；击退把目标推开约 90。
+        a, _, _, _, tokens = make_arena(2, same_team=True)
+        actor, mate = a.players[tokens[0]], a.players[tokens[1]]
+        actor.role = 1
+        actor.x, mate.x, actor.y, mate.y = 300, 360, 300, 300
+        actor.skill = 0
+        a.step(3.0, 0)
+        self.assertEqual(mate.hp, 100)
+        a, _, _, _, tokens = make_arena()
+        actor, foe = a.players[tokens[0]], a.players[tokens[1]]
+        actor.role = 1
+        actor.x, actor.y, actor.facing = 500, 300, 1
+        foe.x, foe.y, foe.hp, foe.shield_until = 560, 300, 100, 0
+        actor.skill = 0
+        a.step(4.0, 0)
+        self.assertAlmostEqual(foe.x - 560, 90, delta=2)
+
     def test_baseline(self):
         self.assertEqual(MATCH_SECONDS, 180)
-        self.assertEqual([r.key for r in make_features(True)], ["weapons", "upgrades"])
-        self.assertEqual([r.key for r in make_features()], ["crates", "weapons", "upgrades"])
+        self.assertEqual([r.key for r in make_features(True)],
+                         ["weapons", "skills", "upgrades"])
+        self.assertEqual([r.key for r in make_features()],
+                         ["crates", "weapons", "skills", "upgrades"])
 
         # 同组免伤：普攻不掉血，也不发强化。
         a, _, _, up, tokens = make_arena(2, same_team=True)

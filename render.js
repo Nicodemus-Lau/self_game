@@ -133,6 +133,16 @@ function visual(event, now){
     ctx.beginPath();ctx.moveTo(8,-32);ctx.quadraticCurveTo(76,-35,82,-3);
     ctx.quadraticCurveTo(71,25,10,31);ctx.quadraticCurveTo(71,7,62,-9);
     ctx.quadraticCurveTo(50,-26,8,-32);ctx.fill();
+  }else if(kind==='skill'){
+    ctx.strokeStyle=hue;ctx.lineWidth=3;ctx.shadowColor=hue;ctx.shadowBlur=12;
+    circle(0,0,12+t*46,(12+t*46)*.42);ctx.stroke();
+    circle(0,0,6+t*28,(6+t*28)*.42);ctx.stroke();
+  }else if(kind==='bolt'){
+    ctx.fillStyle='#fff5cf';ctx.shadowColor=hue;ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(t*20,0,5-3*t,0,Math.PI*2);ctx.fill();
+  }else if(kind==='shield'){
+    ctx.strokeStyle='#88effe';ctx.lineWidth=3;ctx.shadowColor='#88effe';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(0,0,26,-Math.PI*.75,Math.PI*.15);ctx.stroke();
   }else{
     ctx.strokeStyle='#fff5cf';ctx.lineWidth=4;ctx.beginPath();
     for(let i=0;i<6;i++){

@@ -36,6 +36,12 @@ body.clean .teacher-panel{display:none}body.clean .field{height:calc(100svh - 88
 @media(max-width:850px){.hud{grid-template-columns:1.2fr .64fr .6fr 1.2fr}.hud .ranking ol{grid-template-columns:minmax(0,1fr)}.ranking .rank:nth-child(n+2){display:none}.teacher-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.hud{height:68px;grid-template-columns:1.1fr .55fr .65fr;gap:9px;padding:6px 9px}.hud .ranking{display:none}.nameplate{padding-left:7px}.nameplate p,.hud span{font-size:12px}.room-count strong{font-size:19px}.timer strong{font-size:25px}.field{height:58svh}.welcome{top:10px}.entry{padding:12px}.role-list{gap:5px}.role{grid-template-columns:22px minmax(0,1fr);padding:4px}.role img{width:22px;height:34px}.role b{font-size:14px}.role span span{font-size:11px}body.playing .field{height:min(calc(100svh - 185px),50.375vw);min-height:150px}.player-controls{grid-template-columns:1fr auto}.keyboard{grid-row:2;grid-column:1/-1}body.clean .field{height:calc(100svh - 68px)}}
 
+/* 技能冷却条：只读服务端下发的剩余秒数，不自己倒计时。 */
+.skill-hud{position:absolute;z-index:5;left:10px;bottom:10px;display:flex;gap:8px}
+.skill-button{min-width:112px;font-size:13px;background:#13233bf2;border:1px solid var(--cyan);border-radius:8px;color:var(--ink)}
+.skill-button.cooling{opacity:.5;border-color:#52657f;filter:saturate(.4)}
+@media(max-width:640px){.skill-hud{left:6px;bottom:6px;flex-direction:column;gap:4px}.skill-button{min-width:88px;font-size:12px;padding:4px 8px}}
+
 /* 局内三选一强化：贴着擂台底部摆放，不铺整屏遮罩，移动和攻击仍看得见。 */
 .upgrade-offer{position:absolute;z-index:5;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:stretch;gap:9px;max-width:calc(100% - 18px);padding:7px 9px 8px;background:#0d1728cc;border:1px solid #46618a;border-radius:12px;box-shadow:0 8px 22px #05081099;backdrop-filter:blur(3px)}
 .upgrade-title{position:absolute;top:-9px;left:13px;padding:0 6px;background:#0d1728;font-size:12px;line-height:18px;color:var(--cyan);border-radius:4px}

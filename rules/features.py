@@ -14,8 +14,10 @@
 """
 from rules.loot import CrateRule
 from rules.weapons import WeaponsRule
+from rules.skills import SkillsRule
 from rules.upgrades import UpgradeRule
 
 def make_features(no_crates=False):
     # --no-crates 只关闭木桩；武器、技能与强化照常运行。
-    return [WeaponsRule(), UpgradeRule()] if no_crates else [CrateRule(), WeaponsRule(), UpgradeRule()]
+    return ([WeaponsRule(), SkillsRule(), UpgradeRule()] if no_crates
+            else [CrateRule(), WeaponsRule(), SkillsRule(), UpgradeRule()])
