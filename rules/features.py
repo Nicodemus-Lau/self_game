@@ -7,11 +7,15 @@
 - on_kill(arena, killer, victim, now)：击倒结算时调用。服务端用 getattr 保护，
   未实现该钩子的规则（例如 CrateRule）不受影响。
 - on_round_end(arena, now)：回合结束（180 秒）、finished 置位的瞬间调用，同样用 getattr 保护。
+- on_skill(arena, player, slot, now)：Q/E 施法请求，服务端校验冷却后执行，未实现的规则不受影响。
+- drop_player(player_id)：玩家离场时清理该玩家的待处理状态。
+- tick(arena, now, dt=0)：仿真步进；投射物按 dt 推进。
 - snapshot()：发布到 state.features[key] 的只读画面数据。
 """
 from rules.loot import CrateRule
+from rules.weapons import WeaponsRule
 from rules.upgrades import UpgradeRule
 
 def make_features(no_crates=False):
-    # --no-crates 只关闭箱子示例；关闭强化请从这两个列表里移除 UpgradeRule。
-    return [UpgradeRule()] if no_crates else [CrateRule(), UpgradeRule()]
+    # --no-crates 只关闭木桩；武器、技能与强化照常运行。
+    return [WeaponsRule(), UpgradeRule()] if no_crates else [CrateRule(), WeaponsRule(), UpgradeRule()]

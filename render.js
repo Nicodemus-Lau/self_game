@@ -32,7 +32,7 @@ function glow(x,y,r,hue,opacity=1){
 
 const glyphs={damage:'拳',reach:'长',haste:'快',speed:'疾',dash:'闪',armor:'铁'};
 
-function sprite(p, now, stacks, colors, floats){
+function sprite(p, now, stacks, colors, floats, arms, winfo){
   const v=poses.get(p.id), {x,y}=v;
   if(!p.hp)return;
   const hue=color(p.role), img=sprites[p.role], self=p.id===player?.id;
@@ -58,19 +58,26 @@ function sprite(p, now, stacks, colors, floats){
   if(img?.naturalWidth)ctx.drawImage(img,-w/2,-h,w,h);
   else{ctx.fillStyle=hue;ctx.fillRect(-12,-33,24,26);}
   ctx.restore();
-  // 头顶三行：血条+数字 / 攻击力 / 强化图标，字号 10px、行距 11。
-  const base=y-h-40;
+  // 头顶三行：血条+数字 / 攻击力 / 武器弹药与强化图标，字号 10px、行距 11。
+  const base=y-h-40, ceiling=Math.max(1,p.maxHp||100), ratio=Math.max(0,Math.min(1,p.hp/ceiling));
   ctx.fillStyle='#0a111d';ctx.fillRect(x-17,base+2,34,6);
-  ctx.fillStyle=hue;ctx.fillRect(x-16,base+3,32*Math.max(0,Math.min(100,p.hp))/100,4);
+  ctx.fillStyle=hue;ctx.fillRect(x-16,base+3,32*ratio,4);
   ctx.fillStyle='#10192b';ctx.fillRect(x-37,base,17,16);
   ctx.fillStyle=color(p.team-1);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px "Microsoft YaHei",sans-serif';
   ctx.fillText(String(p.team),x-28.5,base+8);
   ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='700 10px "Microsoft YaHei",sans-serif';
-  ctx.fillStyle=p.hp>60?'#d9f4ff':p.hp>=30?'#ffd275':'#ff8c79';
+  ctx.fillStyle=ratio>.6?'#d9f4ff':ratio>=.3?'#ffd275':'#ff8c79';
   ctx.fillText(String(p.hp),x+21,base+5);
   ctx.fillStyle='#e7f1ff';ctx.fillText('攻 '+p.dmg,x-17,base+19);
-  const shown=levels.slice(0,6), iconW=14, start=x-(shown.length-1)*iconW/2;
+  const arm=arms.get(p.id)||['',0], weapon=arm[0];
+  let gear='—';
+  if(weapon){
+    const mag=winfo.mag?.[weapon]||0;
+    gear=mag?(winfo.names?.[weapon]||weapon)+' '+arm[1]+'/'+mag:(winfo.names?.[weapon]||weapon);
+  }
+  ctx.fillStyle=weapon?'#ffd275':'#90a5c0';ctx.fillText(gear,x-17,base+30);
+  const shown=levels.slice(0,6), iconW=14, start=x+26;
   shown.forEach(([key,count],i)=>{
     const cx=start+i*iconW, cy=base+32, fill=colors[key]||hue;
     ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);
@@ -142,6 +149,9 @@ function animate(now){
   const upgrade=state?.features?.upgrades;
   const stacks=new Map((upgrade?.stacks||[]).map(([id,list])=>[id,list]));
   const colors=upgrade?.colors||{};
+  const weapons=state?.features?.weapons;
+  const arms=new Map((weapons?.self||[]).map(([id,weapon,ammo])=>[id,[weapon,ammo]]));
+  const winfo={names:weapons?.names||{},mag:weapons?.mag||{}};
   const elapsed=Math.max(1,Math.min(150,now-clock));clock=now;
   const view=camera(elapsed);
   ctx.setTransform(1,0,0,1,0,0);
@@ -153,7 +163,7 @@ function animate(now){
     if(ground.complete&&!sourceError){sourceError='场地图加载失败';onError(sourceError);}
   }
   drawFeatures(ctx,state?.features,glow);
-  for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,stacks,colors,floats);
+  for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,stacks,colors,floats,arms,winfo);
   if(state)for(const effect of state.fx)visual(effect,now);
   drawFloats(now,floats||[]);
   requestAnimationFrame(animate);

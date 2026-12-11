@@ -66,12 +66,16 @@ class Arena:
 
     def leave(self, token, now, reason):
         p = self.players.pop(token)
+        for rule in self.features:
+            hook = getattr(rule, "drop_player", None)
+            if hook:
+                hook(p.id)
         if p.hp:
             self.effect("leave", now, p.x, p.y, p.role)
         self.event("leave", player=p.name, player_id=p.id, reason=reason)
         self.publish(now)
 
-    def submit(self, token, seq, dx, dy, attack, now, dash=False):
+    def submit(self, token, seq, dx, dy, attack, now, dash=False, skill=None):
         p = self.players[token]
         p.seen = now
         if seq <= p.seq:
@@ -81,6 +85,8 @@ class Arena:
         p.dx, p.dy = dx, dy
         p.attack = p.attack or attack
         p.dash = p.dash or dash
+        if skill is not None:
+            p.skill = skill
         if was_moving and (dx or dy) and self.mode != "join" and not self.finished:
             self.event("move", player=p.name, dx=dx, dy=dy, seq=seq)
 
@@ -96,8 +102,7 @@ class Arena:
             rule.reset(now)
         for p in self.players.values():
             p.dx, p.dy, p.attack, p.dash = 0, 0, False, False
-            p.upgrade_damage = p.upgrade_reach = p.upgrade_armor = 0
-            p.upgrade_speed = p.upgrade_haste = p.upgrade_dash = 0
+            p.clear_modes()
             if mode in {"combat", "match"}:
                 p.score = 0
                 p.spawn(now)
@@ -132,32 +137,43 @@ class Arena:
                 p.spawn(now)
                 self.effect("spawn", now, p.x, p.y, p.role)
             dx, dy = (p.dx, p.dy) if now - p.seen < .65 else (0, 0)
+            if now < p.stun_until:
+                dx = dy = 0                      # 昏迷/定身：不能移动
             magnitude = max(1.0, math.hypot(dx, dy))
             if dx or dy:
                 p.last_direction = (dx, dy)
             if dx:
                 p.facing = 1 if dx > 0 else -1
-            speed = max(40, PLAYER_SPEED * (1 + p.upgrade_speed))
+            speed = p.move_speed(now)
             shift_x = dx * speed * dt / magnitude
             shift_y = dy * speed * dt / magnitude
             dashing, p.dash = p.dash, False
-            if combat and dashing and now >= p.dash_ready_at:
+            if combat and dashing and now >= p.dash_ready_at and now >= p.stun_until:
                 dash_x, dash_y = p.last_direction
                 dash_magnitude = math.hypot(dash_x, dash_y)
-                shift_x += dash_x * DASH_DISTANCE / dash_magnitude
-                shift_y += dash_y * DASH_DISTANCE / dash_magnitude
-                p.dash_ready_at = now + max(0.1, DASH_COOLDOWN * (1 - p.upgrade_dash))
+                distance = p.dash_distance()
+                shift_x += dash_x * distance / dash_magnitude
+                shift_y += dash_y * distance / dash_magnitude
+                p.dash_ready_at = now + p.dash_cooldown()
                 self.effect("dash", now, p.x, p.y-12, p.role, math.atan2(dash_y, dash_x))
                 self.event("dash", player=p.name, dx=dash_x, dy=dash_y)
             p.x = max(70, min(WIDTH - 70, p.x + shift_x))
             p.y = max(54, min(HEIGHT - 44, p.y + shift_y))
         for p in players:
+            slot, p.skill = p.skill, None
+            if slot is not None and p.hp and combat:
+                for rule in self.features:
+                    hook = getattr(rule, "on_skill", None)
+                    if hook:
+                        hook(self, p, slot, now)
+                        break
+        for p in players:
             pressed, p.attack = p.attack, False
-            if pressed and p.hp and combat and now >= p.cooldown:
+            if pressed and p.hp and combat and now >= p.cooldown and now >= p.stun_until:
                 strike(self, p, players, now)
         if combat:
             for rule in self.features:
-                rule.tick(self, now)
+                rule.tick(self, now, dt)
         self.publish(now)
 
     def publish(self, now):
@@ -165,15 +181,22 @@ class Arena:
         # 状态表只发渲染当前画面需要的字段。
         roster = [[p.id, p.name, p.role, round(p.x), round(p.y), p.hp, p.score,
                    p.facing, int(now < p.shield_until), p.team, p.bonus_damage,
-                   p.damage_display()] for p in self.players.values()]
+                   p.attack_damage(), p.max_hp] for p in self.players.values()]
         effects = [[kind, round(now-stamp,3), x, y, role, angle]
                    for kind, stamp, x, y, role, angle in self.effects]
+        for rule in self.features:
+            bind = getattr(rule, "bind", None)
+            if bind:
+                bind(list(self.players.values()))
+        features = {rule.key: rule.snapshot() for rule in self.features}
+        if "crates" in features:
+            features["dummies"] = features["crates"]   # 数据契约别名，同一份快照
         self._payload = json_bytes({
             "rev": self.revision, "mode": self.mode, "players": roster, "fx": effects,
             "finished": self.finished,
             "results": self.results,
             "teams": sorted([[team, TEAMS[team], score] for team, score in self.team_scores.items()], key=lambda x:(-x[2],x[0])),
-            "features": {rule.key: rule.snapshot() for rule in self.features},
+            "features": features,
             "seconds": None if self.ends_at is None else max(0, math.ceil(self.ends_at-now)),
         })
 

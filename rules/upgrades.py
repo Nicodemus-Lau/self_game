@@ -58,7 +58,7 @@ class UpgradeRule:
         self.now = now
         self.offers.clear()
 
-    def tick(self, arena, now):
+    def tick(self, arena, now, dt=0):
         self.now = now
         if arena.finished:
             self.offers.clear()

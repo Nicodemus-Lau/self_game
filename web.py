@@ -178,11 +178,13 @@ def handler_class(arena, addresses):
                         else:
                             seq, dx, dy, attack = (body.get(k) for k in ("seq","dx","dy","attack"))
                             dash = body.get("dash", False)
+                            skill = body.get("skill", None)
                             if (type(seq) is not int or not 1 <= seq < 2**53
                                 or any(type(v) is not int or abs(v)>1 for v in (dx,dy))
-                                or type(attack) is not bool or type(dash) is not bool):
-                                raise ValueError("输入编号或方向无效。")
-                            arena.submit(token,seq,dx,dy,attack,now,dash=dash)
+                                or type(attack) is not bool or type(dash) is not bool
+                                or (skill is not None and (type(skill) is not int or skill not in (0,1)))):
+                                raise ValueError("输入编号、方向或技能无效。")
+                            arena.submit(token,seq,dx,dy,attack,now,dash=dash,skill=skill)
                             status,payload=200,arena._payload
                 self.reply(status,payload)
             except (json.JSONDecodeError, UnicodeError):

@@ -121,8 +121,8 @@ function accept(next){
   const before=new Map(players.map(p=>[p.id,p]));
   state=next; revision=next.rev; reached=performance.now();
   players=next.players.map(row=>{
-    const [id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg]=row;
-    return {id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg};
+    const [id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg,maxHp]=row;
+    return {id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg,maxHp};
   });
   const stamp=performance.now();
   // 同一次轮询内的多次命中合并成一个飘字；血量上升是重生，不推。
