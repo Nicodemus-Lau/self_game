@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from config import (ROLES, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS, TEAMS,
                     TEAM_CAPACITY, PASSIVES, PASSIVE_COLORS)
 from rules.buffs import BUFFS
-from rules.skills import SKILLS, SKILL_COLORS, FX_COLORS, SKILL_INFO
+from rules.skills import SKILLS, SKILL_COLORS, FX_COLORS, SKILL_INFO, ULTIMATES, ULT_INFO, ULT_COLORS
 from rules.weapons import WEAPONS, SKINS, PASSIVES as WEAPON_PASSIVES
 from rules.upgrades import COLORS, GLYPHS
 from room import json_bytes
@@ -55,8 +55,12 @@ def handler_class(arena, addresses):
                     "passives": WEAPON_PASSIVES},
         "skills": {"names": {i: [s["q"]["name"], s["e"]["name"]]
                              for i, s in enumerate(SKILLS)},
-                   "fx_colors": FX_COLORS, "skill_colors": SKILL_COLORS,
+                   "fx_colors": {**FX_COLORS, **ULT_COLORS},
+                   "skill_colors": {**SKILL_COLORS,
+                                    **{s["name"]: ULT_COLORS[s["fx"]] for s in ULTIMATES}},
                    "info": SKILL_INFO},
+        "ults": [{"name": s["name"], "damage": s["damage"], "fx": s["fx"],
+                  "hint": s["hint"], "color": ULT_COLORS[s["fx"]]} for s in ULTIMATES],
         "upgrades": {"colors": COLORS, "glyphs": GLYPHS},
     }
     # 图片允许浏览器缓存并用 304 复用；新电脑加入/页面刷新不再重复传 228KB 图片。
@@ -203,7 +207,11 @@ def handler_class(arena, addresses):
                         mode = body.get("mode")
                         if not isinstance(mode,str) or mode not in MODE_LABELS:
                             raise ValueError("未知的教学阶段。")
-                        arena.set_mode(mode, now)
+                        seconds = body.get("seconds")
+                        if seconds is not None and (type(seconds) is not int
+                                                    or not 30 <= seconds <= 900):
+                            raise ValueError("对战时长为 30–900 秒。")
+                        arena.set_mode(mode, now, seconds)
                         status, payload = 200, arena._payload
                     elif path == "/api/clear":
                         arena.log.clear()
@@ -230,12 +238,15 @@ def handler_class(arena, addresses):
                             seq, dx, dy, attack = (body.get(k) for k in ("seq","dx","dy","attack"))
                             dash = body.get("dash", False)
                             skill = body.get("skill", None)
+                            ult = body.get("ult", False)
                             if (type(seq) is not int or not 1 <= seq < 2**53
                                 or any(type(v) is not int or abs(v)>1 for v in (dx,dy))
                                 or type(attack) is not bool or type(dash) is not bool
+                                or type(ult) is not bool
                                 or (skill is not None and (type(skill) is not int or skill not in (0,1)))):
                                 raise ValueError("输入编号、方向或技能无效。")
-                            arena.submit(token,seq,dx,dy,attack,now,dash=dash,skill=skill)
+                            arena.submit(token,seq,dx,dy,attack,now,dash=dash,skill=skill,
+                                         ult=ult)
                             status,payload=200,arena._payload
                 self.reply(status,payload)
             except (json.JSONDecodeError, UnicodeError):

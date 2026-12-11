@@ -84,7 +84,7 @@ function formControls(){
  return [x,y];
 }
 
-const EMPTY_ACTION={attack:false,dash:false,skill:null};
+const EMPTY_ACTION={attack:false,dash:false,skill:null,ult:false};
 let smoothRtt=0;
 // 手感相关：按住 J 连续普攻；本地预测自己的位置，按键立即有反应。
 let attackHeld=false, pendingSkill=null, pred=null, predSpeed=285, lastSelf=null;
@@ -138,7 +138,8 @@ async function poll(){
       }
       persistSequence(++seq);
       packet=await request('/api/input',{token:player.token,seq,dx,dy,
-        attack:sent.attack||false,dash:sent.dash||false,skill:sent.skill??null});
+        attack:sent.attack||false,dash:sent.dash||false,skill:sent.skill??null,
+        ult:sent.ult||false});
     }else{
       packet=await request('/api/state');
     }
@@ -289,6 +290,138 @@ function renderBuffs(){
   }
 }
 
+// 底部装备栏：武器建模 + 两条武器被动、三条角色被动、Q/E/R 技能与技能被动、能量条。
+// 只用一次建 DOM，之后每次轮询只改文字与样式，避免重建导致点击丢失。
+let loadout=null, loadoutSig='';
+const CONSTANT_PASSIVES=new Set(['borrow','serpent','chin','rhythm','thick','steel','snakeeye']);
+function ensureLoadout(){
+  if(loadout)return loadout;
+  loadout=document.createElement('div');
+  loadout.className='loadout';loadout.hidden=true;
+  loadout.innerHTML=`
+    <div class="lo-weapon">
+      <canvas class="lo-art" width="96" height="96"></canvas>
+      <div class="lo-winfo"><b class="lo-wname">空手</b>
+        <small class="lo-wstats">伤害 34</small>
+        <em class="lo-wpass">无武器被动</em></div>
+    </div>
+    <div class="lo-passlist"></div>
+    <div class="lo-skills">
+      <button type="button" class="lo-skill" data-slot="0"><i>Q</i><b>技能</b><small>被动</small><u></u></button>
+      <button type="button" class="lo-skill" data-slot="1"><i>E</i><b>技能</b><small>被动</small><u></u></button>
+      <button type="button" class="lo-skill lo-ult" data-slot="ult"><i>R</i><b>终极</b><small>能量 0%</small><u></u></button>
+    </div>`;
+  $('field').append(loadout);
+  loadout.querySelector('[data-slot="0"]').onclick=e=>{castSkill(0);e.currentTarget.blur()};
+  loadout.querySelector('[data-slot="1"]').onclick=e=>{castSkill(1);e.currentTarget.blur()};
+  loadout.querySelector('[data-slot="ult"]').onclick=e=>{castUlt();e.currentTarget.blur()};
+  return loadout;
+}
+function buildLoadout(own, weaponKey, ammo){
+  const panel=ensureLoadout();
+  const skins=staticTables.weapons?.skins||{}, passives=staticTables.weapons?.passives||{};
+  const skin=skins[weaponKey], pass=passives[weaponKey];
+  const canvas=panel.querySelector('.lo-art');
+  const c=canvas.getContext('2d');
+  c.clearRect(0,0,48,48);c.save();c.scale(2,2);c.translate(24,24);c.rotate(-.62);
+  if(skin)weaponArt(c,skin.art,skin.tint,17);
+  else{
+    c.strokeStyle='#5b6b82';c.lineWidth=2;c.beginPath();
+    c.arc(0,-6,6,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(0,0);c.lineTo(0,12);c.stroke();
+  }
+  c.restore();
+  panel.querySelector('.lo-wname').textContent=skin?skin.name+(skin.ammo?' '+ammo+'/'+skin.ammo:''):'空手';
+  panel.querySelector('.lo-wstats').textContent=skin
+    ?(skin.kind==='ranged'?'远程':'近战')+(skin.ammo?' · 余弹 '+ammo:' · 无弹药消耗')
+    :'空手伤害 34';
+  panel.querySelector('.lo-wpass').textContent=pass
+    ?pass.name+(pass.extra_name?' + '+pass.extra_name:'')
+    :'无武器被动';
+  // 角色三条被动
+  const list=panel.querySelector('.lo-passlist');
+  const rows=passivesOf(own.role);
+  list.replaceChildren();
+  for(const item of rows){
+    const chip=document.createElement('span');chip.className='lo-pass';chip.dataset.key=item.key;
+    const icon=document.createElement('i');icon.textContent=item.name.slice(0,1);
+    const body=document.createElement('span');
+    const name=document.createElement('b');name.textContent=item.name;
+    const state=document.createElement('small');state.textContent=item.hint;
+    body.append(name,state);chip.append(icon,body);list.append(chip);
+  }
+  // Q/E/R 名称与技能被动
+  const names=staticTables.skills?.names?.[own.role]||['Q','E'];
+  const info=staticTables.skills?.info||{};
+  for(const slot of [0,1]){
+    const button=panel.querySelector(`[data-slot="${slot}"]`);
+    button.querySelector('b').textContent=names[slot];
+    const skill=info[names[slot]];
+    button.querySelector('small').textContent='被动 '+(skill?.passive||'—');
+    button.style.setProperty('--lo-color',(staticTables.skills?.fx_colors||{})[skill?.fx]||'#8cccf7');
+  }
+  const ult=(staticTables.ults||[])[own.role];
+  const ultBtn=panel.querySelector('[data-slot="ult"]');
+  if(ult){
+    ultBtn.querySelector('b').textContent=ult.name;
+    ultBtn.style.setProperty('--lo-color',ult.color||'#ffd275');
+    ultBtn.title='终极技能 · '+ult.name+'：'+ult.hint;
+  }
+  loadoutSig=[weaponKey,own.role,ammo>0?1:0].join('|');
+}
+function passivesOf(role){
+  const rows=passives[role];
+  if(!Array.isArray(rows))return [];
+  return rows;
+}
+function renderLoadout(){
+  const own=players.find(p=>p.id===player?.id);
+  const active=playerPage&&player&&own&&state&&!state.finished
+    &&['combat','match'].includes(state.mode)&&own.hp>0;
+  if(!active){if(loadout)loadout.hidden=true;return}
+  const arm=(state.features?.weapons?.self||[]).find(([id])=>id===own.id);
+  const weaponKey=arm?.[1]||'', ammo=arm?.[2]||0;
+  const sig=[weaponKey,own.role,ammo>0?1:0].join('|');
+  if(sig!==loadoutSig)buildLoadout(own,weaponKey,ammo);
+  const panel=ensureLoadout();
+  panel.hidden=false;
+  const cd=(state.features?.skills?.cd||[]).find(([id])=>id===own.id)?.[1]||[0,0];
+  const energy=(state.features?.skills?.energy||[]).find(([id])=>id===own.id)?.[1]||0;
+  for(const slot of [0,1]){
+    const button=panel.querySelector(`[data-slot="${slot}"]`);
+    const ready=cd[slot]<=0;
+    button.classList.toggle('cooling',!ready);
+    button.disabled=!ready;
+    button.querySelector('u').style.height=ready?'0%':Math.min(100,cd[slot]/12*100)+'%';
+    if(!ready)button.querySelector('small').textContent=cd[slot].toFixed(1)+'s';
+    else{
+      const skill=(staticTables.skills?.info||{})[(staticTables.skills?.names?.[own.role]||[])[slot]];
+      button.querySelector('small').textContent='被动 '+(skill?.passive||'—');
+    }
+  }
+  const ultBtn=panel.querySelector('[data-slot="ult"]');
+  const readyUlt=energy>=100;
+  ultBtn.classList.toggle('ready',readyUlt);
+  ultBtn.disabled=!readyUlt;
+  ultBtn.querySelector('small').textContent='能量 '+Math.round(energy)+'%';
+  const fill=ultBtn.style.getPropertyValue('--lo-color')||'#ffd275';
+  ultBtn.style.background=`linear-gradient(to top, ${fill}44 ${Math.min(100,energy)}%, #152238 ${Math.min(100,energy)}%)`;
+  // 角色被动：触发中的亮起并显示剩余秒数，常驻被动保持半亮。
+  const buffRows=((state.features?.buffs||[]).find(([id])=>id===own.id)?.[1])||[];
+  const byKey=new Map(buffRows.map(row=>[row[0],row]));
+  for(const chip of panel.querySelectorAll('.lo-pass')){
+    const key=chip.dataset.key;
+    const row=byKey.get(key);
+    const constant=CONSTANT_PASSIVES.has(key);
+    chip.classList.toggle('on',!!row);
+    chip.classList.toggle('always',constant&&!row);
+    if(row)chip.querySelector('small').textContent=row[1].toFixed(1)+'s'+(row[2]>1?' ×'+row[2]:'');
+    else{
+      const def=passivesOf(own.role).find(item=>item.key===key);
+      chip.querySelector('small').textContent=def?def.hint:'';
+    }
+  }
+}
+
 function hud(){
   const own=players.find(p=>p.id===player?.id);
   if(own){
@@ -353,8 +486,7 @@ function hud(){
     }
     $('mode-help').textContent=modes[state.mode]?.[1]||'';
   }
-  renderSkills();
-  renderBuffs();
+  renderLoadout();
   renderUpgrade();
 }
 
@@ -376,6 +508,14 @@ function castSkill(slot){
   if(cd[slot]>.35)return;
   if(cd[slot]>0){pendingSkill={slot,expire:performance.now()+500};return}
   queueInput({skill:slot});
+}
+// 终极技能：能量满 100 才能放，按 R 或点底部 R 键。
+function castUlt(){
+  if(!player||!state||state.finished||!['combat','match'].includes(state.mode))return;
+  const own=players.find(p=>p.id===player.id);
+  const energy=(state.features?.skills?.energy||[]).find(([id])=>id===player.id)?.[1]||0;
+  if(energy<100||!own?.hp)return;
+  queueInput({ult:true});
 }
 
 function renderSkills(){
@@ -661,6 +801,10 @@ function initPlayer(){
       e.preventDefault();
       if(!e.repeat)castSkill(e.code==='KeyQ'?0:1);
     }
+    if(e.code==='KeyR'){
+      e.preventDefault();
+      if(!e.repeat)castUlt();
+    }
     // 强化卡不吞掉 WASD / J / K；数字键 1-3（含小键盘）只在选择出现时生效。
     if(currentOffer&&!choiceBusy&&upgradeKeys[e.code]!==undefined){
       e.preventDefault();
@@ -693,10 +837,16 @@ function eventText(e){
     +(e.passive?' · 被动 '+e.passive:'');
   if(e.kind==='empty')return e.player+' 的 '+e.weapon+' 没有弹药，改为空手攻击';
   if(e.kind==='hit')return e.player+' 命中 '+e.target+' · 距离 '+e.distance+' · 对方生命值 '+e.hp+' · 当前 '+e.score+' 分';
+  if(e.kind==='ult')return e.player+' 释放终极技 '+e.name;
+  if(e.kind==='ult_wait')return e.player+' 能量不足（'+e.energy+'/100）';
+  if(e.kind==='passive')return e.player+' 触发被动 · '+e.name;
+  if(e.kind==='crit')return e.player+' 暴击 '+e.target+'，造成 '+e.damage+' 伤害';
+  if(e.kind==='thorns')return e.player+' 反震 '+e.target+'，反弹 '+e.damage+' 伤害';
+  if(e.kind==='double')return e.player+' 的连刺追加命中 '+e.target;
   if(e.kind==='upgrade_offer')return e.player+' 击倒 '+e.target+' · 获得强化选择';
   if(e.kind==='upgrade')return e.player+' 选择 '+e.label+' '+e.stack+'/'+(e.maximum||4);
   if(e.kind==='miss')return e.player+' 攻击未命中 · 范围内没有可命中的角色';
-  if(e.kind==='mode')return '教师切换到 '+e.label;
+  if(e.kind==='mode')return '教师切换到 '+e.label+(e.seconds?' · '+e.seconds+' 秒':'');
   return '本轮结束，服务端已保留本轮结果';
 }
 async function teacherLog(){
@@ -719,11 +869,21 @@ async function teacherLog(){
 }
 async function initTeacher(){
  $('teacher-panel').hidden=false;
+ for(const button of document.querySelectorAll('[data-duration]')){
+  button.onclick=()=>{$('match-seconds').value=button.dataset.duration;button.blur()};
+ }
  for(const button of document.querySelectorAll('[data-mode]')){
   button.onclick=async ()=>{
    const all=document.querySelectorAll('[data-mode]');
    all.forEach(b=>{b.disabled=true});
-   try{accept(await request('/api/mode',{mode:button.dataset.mode}));}
+   try{
+     const body={mode:button.dataset.mode};
+     if(body.mode==='match'){
+       const seconds=Math.max(30,Math.min(900,Number($('match-seconds').value)||180));
+       body.seconds=seconds;
+     }
+     accept(await request('/api/mode',body));
+   }
    catch(e){$('http-log').textContent=e.message;}
    finally{all.forEach(b=>{b.disabled=false});}
   };

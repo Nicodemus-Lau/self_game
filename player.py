@@ -70,6 +70,8 @@ class Player:
     cast_at: float = 0.0
     dash_at: float = 0.0
     crit_pending: bool = False
+    energy: float = 0.0                                # 0–100：打人/挨打积累，满能量放终极技
+    ult: bool = False                                 # 本帧排队的终极技请求
 
     # ── buff 通用接口：角色、武器、技能被动共用 ──
     def buff(self, key, now):
@@ -107,9 +109,8 @@ class Player:
 
     def buff_float(self, arena, now, key, text=None):
         # 被动触发：角色身上闪一圈 + 头顶「被动 · 名字」，教师台也留一条事件。
-        info = {"name": BUFF_NAMES.get(key, key)}
-        arena.effect("buff", now, self.x, self.y - 22, self.role, 0,
-                     text or info["name"])
+        # effect 的 label 发 key，前端据此画每个被动专属的特效与颜色。
+        arena.effect("buff", now, self.x, self.y - 22, self.role, 0, key)
         arena.event("passive", player=self.name, name=BUFF_NAMES.get(key, key))
 
     # ── 唯一公式来源：战斗、房间、技能与投射物都调用下面几个方法 ──
@@ -409,6 +410,7 @@ class Player:
         self.chain_target = self.chain_count = 0
         self.regen_left = 0
         self.still_since = 0
+        self.energy = 0.0
 
     def spawn(self, now):
         self.x, self.y = SPAWNS[self.slot]
@@ -431,3 +433,5 @@ class Player:
         self.still_since = 0
         self.armor_break = self.armor_break_until = 0
         self.crit_pending = False
+        self.energy = 0.0
+        self.ult = False

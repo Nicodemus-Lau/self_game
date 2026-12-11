@@ -59,8 +59,14 @@
           <button type="button" data-mode="join">进退房间</button>
           <button type="button" data-mode="move">同步移动</button>
           <button type="button" data-mode="combat">命中练习</button>
-          <button type="button" data-mode="match" class="accent">开始 3 分钟对战</button>
+          <button type="button" data-mode="match" class="accent">开始对战</button>
         </div>
+        <p class="duration-row"><label for="match-seconds">对战时長</label>
+          <input id="match-seconds" type="number" min="30" max="900" step="30" value="180"> 秒
+          <button type="button" data-duration="60">1 分钟</button>
+          <button type="button" data-duration="180">3 分钟</button>
+          <button type="button" data-duration="300">5 分钟</button>
+        </p>
         <p id="mode-help" class="quiet"></p>
         <h3>真实请求与事件</h3>
         <div class="mode-row">

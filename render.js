@@ -327,6 +327,74 @@ function drawSkillFx(fx,t,tint,label){
     for(let i=0;i<5;i++){
       ctx.beginPath();ctx.arc(-grow*.4+i*12,-4+t*6,4+6*t,0,Math.PI*2);ctx.fill();
     }
+  }else if(fx==='ult_dragon'){
+    // 龙形百裂：三道龙形冲击 + 连续爪痕
+    ctx.lineWidth=5;
+    for(let i=0;i<3;i++){
+      ctx.globalAlpha=(1-t)*(1-i*.22);
+      const off=t*(40+i*30);
+      ctx.beginPath();
+      ctx.moveTo(-60+off,-18+i*14);
+      ctx.bezierCurveTo(-20+off,-40+i*14,20+off,8+i*14,70+off,-8+i*14);ctx.stroke();
+    }
+    ctx.globalAlpha=(1-t)*.8;ctx.lineWidth=3;
+    for(let i=0;i<4;i++){
+      ctx.beginPath();ctx.moveTo(20+i*10,-22);ctx.lineTo(34+i*10,22);ctx.stroke();
+    }
+  }else if(fx==='ult_serpent'){
+    // 幻步千杀：四道错位残影交叉斩
+    for(let i=0;i<4;i++){
+      ctx.globalAlpha=(1-t)*(1-i*.18);
+      ctx.save();ctx.rotate(-.6+i*.4);ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(0,0,20+i*8+t*30,-.9,.9);ctx.stroke();ctx.restore();
+    }
+  }else if(fx==='ult_storm'){
+    // 铁拳风暴：多圈拳风冲击波
+    for(let i=0;i<4;i++){
+      ctx.globalAlpha=(1-t)*(1-i*.2);ctx.lineWidth=6-i;
+      circle(0,0,12+i*14+t*22,(12+i*14+t*22)*.45);ctx.stroke();
+    }
+    ctx.globalAlpha=(1-t)*.8;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      ctx.beginPath();ctx.arc(Math.cos(a)*34,Math.sin(a)*18,6,0,Math.PI*2);ctx.fill();
+    }
+  }else if(fx==='ult_moon'){
+    // 月轮回旋：大月牙 + 外圈轨道
+    ctx.globalAlpha=(1-t);ctx.lineWidth=10;
+    ctx.beginPath();ctx.arc(0,0,44+t*20,-1.9,.5);ctx.stroke();
+    ctx.globalAlpha=(1-t)*.6;ctx.lineWidth=3;
+    circle(0,0,64+t*18,(64+t*18)*.5);ctx.stroke();
+    ctx.globalAlpha=(1-t)*.9;
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5+t*2;
+      ctx.beginPath();ctx.arc(Math.cos(a)*58,Math.sin(a)*26,2.5,0,Math.PI*2);ctx.fill();
+    }
+  }else if(fx==='ult_quake'){
+    // 地震坐击：地面裂纹 + 碎石飞溅
+    ctx.lineWidth=4;
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7;
+      ctx.beginPath();ctx.moveTo(0,0);
+      ctx.lineTo(Math.cos(a)*(30+t*50),Math.sin(a)*(14+t*22));ctx.stroke();
+    }
+    ctx.globalAlpha=(1-t)*.8;
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7+.4;
+      ctx.fillRect(Math.cos(a)*(34+t*52)-3,Math.sin(a)*(16+t*24)-3,6,6);
+    }
+  }else if(fx==='ult_eight'){
+    // 八臂泰拳：八道放射拳影 + 旋转气浪
+    ctx.save();ctx.rotate(t*3);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      ctx.globalAlpha=(1-t)*.9;ctx.lineWidth=5;
+      ctx.beginPath();ctx.moveTo(Math.cos(a)*16,Math.sin(a)*10);
+      ctx.lineTo(Math.cos(a)*(46+t*20),Math.sin(a)*(26+t*12));ctx.stroke();
+    }
+    ctx.restore();
+    ctx.globalAlpha=(1-t)*.5;ctx.lineWidth=3;
+    circle(0,0,30+t*40,(30+t*40)*.5);ctx.stroke();
   }else{
     // 兜底：通用冲击环
     ctx.lineWidth=4;circle(0,0,grow*.7,grow*.7*.4);ctx.stroke();
@@ -346,7 +414,235 @@ function drawSkillLabel(t,tint,label){
   ctx.restore();
 }
 
-// 技能命中飘字：独立动画（弹入 → 上浮 → 淡出），带技能名、颜色和伤害数字。
+// 12 把武器各自的普攻轨迹：剑是交叉斩、锤是冲击波、枪是直线突刺、弓是箭线……
+function drawAttackFx(weapon,t){
+  const skin=(staticTables.weapons?.skins||{})[weapon]||{};
+  const tint=skin.tint||'#ffe9a9';
+  const fade=crowdAlpha*(1-t);
+  ctx.strokeStyle=tint;ctx.fillStyle=tint;ctx.lineCap='round';ctx.lineJoin='round';
+  const grow=1+(1-t)*.5;
+  if(weapon==='sword'){
+    ctx.globalAlpha=fade;
+    for(const [r,w,o] of [[44,6,0],[36,3,.35]]){
+      ctx.lineWidth=w;ctx.beginPath();ctx.arc(0,0,r*grow,-1.05+o,.95+o);ctx.stroke();
+    }
+    ctx.fillStyle='#ffffff';ctx.globalAlpha=fade*.9;
+    ctx.beginPath();ctx.arc(46*grow,0,2.5,0,Math.PI*2);ctx.fill();
+  }else if(weapon==='dagger'){
+    ctx.globalAlpha=fade;ctx.lineWidth=3.5;
+    ctx.beginPath();ctx.arc(6,0,26,-.85,.35);ctx.stroke();
+    ctx.beginPath();ctx.arc(14,0,30,-.5,.7);ctx.stroke();
+  }else if(weapon==='staff'){
+    ctx.globalAlpha=fade;ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,0,48*grow,-1.35,1.2);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,48*grow,-1.35,1.2);ctx.stroke();
+    ctx.fillStyle=tint;ctx.beginPath();ctx.arc(46*grow,0,3.5,0,Math.PI*2);ctx.fill();
+  }else if(weapon==='spear'){
+    ctx.globalAlpha=fade;ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(70*grow,0);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(76*grow,0);ctx.lineTo(62*grow,-7);ctx.lineTo(62*grow,7);
+    ctx.closePath();ctx.fill();
+    ctx.globalAlpha=fade*.5;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(30,-9);ctx.lineTo(58,-9);ctx.stroke();
+  }else if(weapon==='hammer'){
+    ctx.globalAlpha=fade*.55;ctx.lineWidth=7;
+    ctx.beginPath();ctx.ellipse(0,0,26+26*(1-t),18+18*(1-t),0,0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha=fade;ctx.lineWidth=3;
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      ctx.beginPath();ctx.moveTo(Math.cos(a)*20,Math.sin(a)*12);
+      ctx.lineTo(Math.cos(a)*(40+20*(1-t)),Math.sin(a)*(24+12*(1-t)));ctx.stroke();
+    }
+  }else if(weapon==='axe'){
+    ctx.globalAlpha=fade;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,52*grow,-1.1,.9);ctx.closePath();
+    ctx.globalAlpha=fade*.35;ctx.fill();
+    ctx.globalAlpha=fade;ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,0,52*grow,-1.1,.9);ctx.stroke();
+  }else if(weapon==='javelin'){
+    ctx.globalAlpha=fade;ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(84*grow,0);ctx.stroke();
+    ctx.globalAlpha=fade*.6;ctx.lineWidth=2;
+    for(let i=0;i<4;i++){
+      ctx.beginPath();ctx.moveTo(10+i*14,-4);ctx.lineTo(2+i*14,-10);ctx.stroke();
+    }
+  }else if(weapon==='bow'){
+    ctx.globalAlpha=fade;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(66*grow,0);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-12,0);ctx.stroke();
+    ctx.globalAlpha=fade*.7;
+    for(const dy of [-4,0,4]){ctx.beginPath();ctx.moveTo(66*grow,0);ctx.lineTo(58*grow,dy);ctx.stroke()}
+  }else if(weapon==='crossbow'){
+    ctx.globalAlpha=fade;ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(74*grow,0);ctx.stroke();
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(58,0);ctx.lineTo(70,-8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(58,0);ctx.lineTo(70,8);ctx.stroke();
+  }else if(weapon==='sling'){
+    ctx.globalAlpha=fade*.8;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(34,34*(1-t)-10,68*grow,0);ctx.stroke();
+    ctx.globalAlpha=fade*.5;
+    for(let i=0;i<4;i++){
+      ctx.beginPath();ctx.arc(20+i*12,8+6*(1-t),3+3*t,0,Math.PI*2);ctx.fill();
+    }
+  }else if(weapon==='dart'){
+    ctx.globalAlpha=fade;
+    for(let i=0;i<3;i++){
+      const px=16+i*16;
+      ctx.beginPath();ctx.moveTo(px+8,0);ctx.lineTo(px,-6);ctx.lineTo(px-8,0);
+      ctx.lineTo(px,6);ctx.closePath();ctx.fill();
+    }
+  }else if(weapon==='shuriken'){
+    ctx.globalAlpha=fade;ctx.translate(30,0);ctx.rotate(t*7);
+    ctx.beginPath();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4, r=i%2?7:18;
+      const px=Math.cos(a)*r, py=Math.sin(a)*r;
+      if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+    }
+    ctx.closePath();ctx.fill();
+  }else{
+    ctx.globalAlpha=fade;ctx.lineWidth=6;
+    ctx.beginPath();ctx.arc(0,0,42,-1.15,.95);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+
+// 每条被动一套专属触发特效：轨道、尖刺、锁链、裂纹、金色光柱……
+const BUFF_SHAPES={momentum:'orbit',finisher:'burst',riposte:'flash',guard:'shield',
+  rhythm3:'quake',afterglow:'wave',dance:'petals',thorns:'spikes',unyielding:'shield',
+  clinch:'chain',steadfast:'shield',stillair:'wave',lightfoot:'speed',shuriken_h:'speed',
+  sunder:'crack',gale:'speed',soften:'ring',swordsong:'blade',mirage:'echo',flurry:'fists',
+  regen:'plus',breaker:'crack',golden:'pillar',rush:'chevron',suppress:'chain',
+  stagger:'stars',lowcut:'sweep',snakeeye:'speed'};
+function drawBuffFx(key,t,tint){
+  const shape=BUFF_SHAPES[key]||'ring';
+  ctx.strokeStyle=tint;ctx.fillStyle=tint;ctx.lineCap='round';
+  const grow=1-t;
+  if(shape==='orbit'){
+    ctx.lineWidth=2;
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3+t*4, r=20+10*t;
+      ctx.globalAlpha=(1-t)*.9;
+      ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r*.5-14*t,3,0,Math.PI*2);ctx.fill();
+    }
+  }else if(shape==='burst'){
+    ctx.lineWidth=3;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4, r0=8+t*16,r1=r0+10+10*t;
+      ctx.beginPath();ctx.moveTo(Math.cos(a)*r0,Math.sin(a)*r0);
+      ctx.lineTo(Math.cos(a)*r1,Math.sin(a)*r1);ctx.stroke();
+    }
+  }else if(shape==='flash'){
+    ctx.lineWidth=3;
+    for(let i=0;i<3;i++){
+      ctx.globalAlpha=(1-t)*(1-i*.3);
+      ctx.beginPath();ctx.arc(-10-i*10,0,14+i*5,-1,1);ctx.stroke();
+    }
+  }else if(shape==='shield'){
+    ctx.lineWidth=2.5;
+    ctx.beginPath();
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3-Math.PI/2, r=22+6*t;
+      const px=Math.cos(a)*r, py=Math.sin(a)*r*.75;
+      if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+    }
+    ctx.closePath();ctx.stroke();
+  }else if(shape==='quake'){
+    ctx.lineWidth=3;
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+Math.PI/4;
+      ctx.beginPath();ctx.moveTo(0,0);
+      ctx.lineTo(Math.cos(a)*(24+i*6)*(1+t),Math.sin(a)*(10+i*3)*(1+t));ctx.stroke();
+    }
+  }else if(shape==='wave'){
+    ctx.lineWidth=2.5;
+    for(const off of [0,8,16]){
+      ctx.globalAlpha=(1-t)*.8;
+      ctx.beginPath();ctx.arc(0,off*.3,16+off+t*26,(Math.PI*.85),(Math.PI*2.15));ctx.stroke();
+    }
+  }else if(shape==='petals'){
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5+t*2, r=14+t*22;
+      ctx.globalAlpha=(1-t)*.9;
+      ctx.beginPath();ctx.ellipse(Math.cos(a)*r,Math.sin(a)*r*.5,4,2,a,0,Math.PI*2);ctx.fill();
+    }
+  }else if(shape==='spikes'){
+    ctx.lineWidth=3;
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7, r0=10+t*6,r1=r0+12+12*t;
+      ctx.beginPath();ctx.moveTo(Math.cos(a)*r0,Math.sin(a)*r0*.6);
+      ctx.lineTo(Math.cos(a)*r1,Math.sin(a)*r1*.6);ctx.stroke();
+    }
+  }else if(shape==='chain'){
+    ctx.lineWidth=2.5;
+    for(let i=0;i<5;i++){
+      const px=-24+i*12, py=8+Math.sin(i+t*3)*4;
+      ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.stroke();
+    }
+  }else if(shape==='crack'){
+    ctx.lineWidth=2.5;
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      ctx.beginPath();ctx.moveTo(0,4);
+      ctx.lineTo(Math.cos(a)*14,4+Math.sin(a)*6);
+      ctx.lineTo(Math.cos(a)*26,4+Math.sin(a)*12);ctx.stroke();
+    }
+  }else if(shape==='speed'){
+    ctx.lineWidth=3;
+    for(const dy of [-10,0,10]){
+      ctx.beginPath();ctx.moveTo(-30-20*t,dy);ctx.lineTo(10-20*t,dy);ctx.stroke();
+    }
+  }else if(shape==='blade'){
+    ctx.lineWidth=3.5;
+    for(const o of [-8,8]){
+      ctx.beginPath();ctx.moveTo(-16,o);ctx.lineTo(20,-o);ctx.stroke();
+    }
+  }else if(shape==='echo'){
+    ctx.lineWidth=2;
+    for(let i=0;i<3;i++){
+      ctx.globalAlpha=(1-t)*(1-i*.25);
+      ctx.beginPath();ctx.arc(-i*10-t*16,0,10+i*3,(14+i*3)*.62,0,Math.PI*2);ctx.stroke();
+    }
+  }else if(shape==='fists'){
+    for(let i=0;i<3;i++){
+      ctx.globalAlpha=(1-t)*(1-i*.2);
+      ctx.beginPath();ctx.arc(10+i*10,-4,5+i*2,0,Math.PI*2);ctx.fill();
+    }
+  }else if(shape==='plus'){
+    ctx.lineWidth=3;
+    for(let i=0;i<3;i++){
+      const y=-8-i*8-14*t;
+      ctx.beginPath();ctx.moveTo(-5,y);ctx.lineTo(5,y);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,y-5);ctx.lineTo(0,y+5);ctx.stroke();
+    }
+  }else if(shape==='pillar'){
+    const grad=ctx.createLinearGradient(0,-80,0,10);
+    grad.addColorStop(0,'#ffd27500');grad.addColorStop(1,'#ffd275aa');
+    ctx.fillStyle=grad;ctx.globalAlpha=1-t;
+    ctx.fillRect(-10,-80,20,90);
+  }else if(shape==='chevron'){
+    ctx.lineWidth=3;
+    for(let i=0;i<3;i++){
+      const x=6+i*10+10*t;
+      ctx.beginPath();ctx.moveTo(x-8,-8);ctx.lineTo(x,0);ctx.lineTo(x-8,8);ctx.stroke();
+    }
+  }else if(shape==='stars'){
+    for(let i=0;i<3;i++){
+      const a=t*6+i*2;
+      ctx.globalAlpha=(1-t)*.9;
+      ctx.beginPath();ctx.arc(Math.cos(a)*18,Math.sin(a)*10-14,3,0,Math.PI*2);ctx.fill();
+    }
+  }else if(shape==='sweep'){
+    ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,6,30+18*t,-Math.PI*.85,Math.PI*.15);ctx.stroke();
+  }else{
+    ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,14+22*t,(14+22*t)*.5,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  void grow;
+}
 function skillDamageFloat(x,y,label,damage,tint,t){
   const pop=t<.18?t/.18*1.35:(t<.3?1.35-(t-.18)/.12*.35:1);
   const rise=26*t;
@@ -385,20 +681,20 @@ function visual(event, now, fxColors, skillColors, crowd){
     ctx.restore();
     return;
   }
-  // 被动触发：彩色扩散环 + 「被动 · 名字」，技能/武器/角色被动共用这套提示。
+  // 被动触发：每个被动自己的形状与颜色 + 「被动 · 名字」，技能/武器/角色共用这套提示。
   if(kind==='buff'){
-    ctx.save();
-    ctx.globalAlpha=1-t;ctx.strokeStyle='#ffd275';ctx.lineWidth=2.6;
-    circle(x,y,10+t*30,(10+t*30)*.4);ctx.stroke();
-    circle(x,y,16+t*42,(16+t*42)*.4);ctx.stroke();
+    const info=(staticTables.buffs||{})[label]||{};
+    const tint=info.color||'#ffd275';
+    ctx.save();ctx.translate(x,y);ctx.globalAlpha=1-t;
+    drawBuffFx(label,t,tint);
     ctx.restore();
     ctx.save();
     ctx.globalAlpha=1-Math.max(0,(t-.6)/.4);
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='700 11px "Microsoft YaHei",sans-serif';
     ctx.lineWidth=3;ctx.strokeStyle='#0b1220';
-    const text='被动 · '+label;
-    ctx.strokeText(text,x,y-72-14*t);ctx.fillStyle='#ffe9b0';ctx.fillText(text,x,y-72-14*t);
+    const text='被动 · '+(info.name||label);
+    ctx.strokeText(text,x,y-72-14*t);ctx.fillStyle=tint;ctx.fillText(text,x,y-72-14*t);
     ctx.restore();
     return;
   }
@@ -503,14 +799,17 @@ function visual(event, now, fxColors, skillColors, crowd){
     ctx.fillStyle='#a9f6ff';
     for(const [y,w,offset] of [[-12,49,11],[0,88,0],[12,62,9]])ctx.fillRect(offset+t*85,y,w,3);
   }else if(kind==='attack'){
-    // 普攻：细长挥击弧 + 前段渐隐；30 人同场时自动减淡，避免满屏白圈。
-    ctx.lineCap='round';
-    ctx.globalAlpha=(1-t)*.85*(crowd?.38:1);
-    ctx.strokeStyle='#ffe9a9';
-    for(const [r,w,alpha] of [[42,7,.55],[34,4,.9],[26,2.5,1]]){
-      ctx.globalAlpha=(1-t)*alpha*(crowd?.38:1);
-      ctx.lineWidth=crowd?w*.75:w;
-      ctx.beginPath();ctx.arc(0,0,r*(crowd?.8:1),-1.15,.95);ctx.stroke();
+    // 12 把武器各自的普攻轨迹；没有武器信息时退回通用挥击弧。
+    if(label)drawAttackFx(label,t);
+    else{
+      ctx.lineCap='round';
+      ctx.strokeStyle='#ffe9a9';
+      for(const [r,w,alpha] of [[42,7,.55],[34,4,.9],[26,2.5,1]]){
+        ctx.globalAlpha=(1-t)*alpha*crowdAlpha;
+        ctx.lineWidth=crowd?w*.75:w;
+        ctx.beginPath();ctx.arc(0,0,r*(crowd?.8:1),-1.15,.95);ctx.stroke();
+      }
+      ctx.globalAlpha=1;
     }
   }else if(kind==='skill'){
     ctx.strokeStyle=hue;ctx.lineWidth=3;
@@ -540,7 +839,7 @@ function visual(event, now, fxColors, skillColors, crowd){
 // 派生视图只在收到新状态包时重建一次；animate 每秒跑 60 次，而包约 14 次/秒。
 // 静态表来自 /api/info 一次下发，动态部分仍只读 state.features。
 let derived=null, derivedFor=null;
-let buffMap=new Map(), buffColors={};
+let buffMap=new Map(), buffColors={}, crowdAlpha=1;
 function derive(state, players){
   const f=state?.features||{}, st=staticTables||{};
   const upgrade=f.upgrades||{}, weapons=f.weapons||{}, skills=f.skills||{};
@@ -610,6 +909,7 @@ function animate(now){
   // 30 人同场时，别人的被动飘字会糊成一片：只保留自己附近的，教师台/小场全画。
   const verbose=players.length<=10||(teacher&&showNames());
   const crowd=players.length>12;
+  crowdAlpha=crowd?.42:1;
   if(state)for(const effect of state.fx){
     if(!verbose&&effect[0]==='buff'){
       if(!player)continue;                       // 观战页 30 人时不画满屏被动字

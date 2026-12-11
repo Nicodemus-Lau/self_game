@@ -88,6 +88,38 @@ SKILL_INFO = {slot["name"]: {"damage": slot["damage"], "fx": slot["fx"],
                              "passive_hint": slot["buff"]["hint"]}
               for role in SKILLS for slot in role.values()}
 
+# 终极技能：能量满 100 才能放，每人一套独立动画与打击节奏。
+ULT_COLORS = {
+    "ult_dragon":  "#62baff",
+    "ult_serpent": "#ff8c79",
+    "ult_storm":   "#ffd275",
+    "ult_moon":    "#6ee0ae",
+    "ult_quake":   "#c69cff",
+    "ult_eight":   "#43dce8",
+}
+ULTIMATES = [
+    {"name": "龙形百裂", "fx": "ult_dragon", "damage": 18,
+     "ops": ["dash:150", "cone:70:150:18", "knock:60"],
+     "repeat": 5, "interval": .08, "hint": "五段突进连踢，把对手一路推走"},
+    {"name": "幻步千杀", "fx": "ult_serpent", "damage": 20,
+     "ops": ["shield:0.9", "dash:110", "aoe:90:20", "slow:0.30:1"],
+     "repeat": 4, "interval": .10, "hint": "四次穿身连斩，全程带无敌"},
+    {"name": "铁拳风暴", "fx": "ult_storm", "damage": 24,
+     "ops": ["aoe:120:24", "knock:35"],
+     "repeat": 5, "interval": .09, "hint": "原地五连重拳，周身全部击退"},
+    {"name": "月轮回旋", "fx": "ult_moon", "damage": 30,
+     "ops": ["aoe:170:30", "slow:0.45:2"],
+     "repeat": 3, "interval": .15, "hint": "大范围旋踢三连，命中减速 45%"},
+    {"name": "地震坐击", "fx": "ult_quake", "damage": 55,
+     "ops": ["charge:90:55:1.4", "knock:120"],
+     "hint": "跃起砸地，重击并震晕 1.4 秒"},
+    {"name": "八臂泰拳", "fx": "ult_eight", "damage": 22,
+     "ops": ["cone:90:170:22", "knock:25"],
+     "repeat": 6, "interval": .07, "hint": "六段肘膝连击，正面全部命中"},
+]
+ULT_INFO = {spec["name"]: {"damage": spec["damage"], "fx": spec["fx"],
+                           "hint": spec["hint"]} for spec in ULTIMATES}
+
 
 class SkillsRule:
     key = "skills"
@@ -143,6 +175,36 @@ class SkillsRule:
         repeats = spec.get("repeat", 1)
         for step in range(1, repeats):
             self.pending.append({"at": now + step * spec.get("interval", .12),
+                                 "pid": player.id, "ops": spec["ops"],
+                                 "bonus": self._bonus(player), "role": player.role,
+                                 "label": spec["name"], "spec": spec})
+        return True
+
+    def on_ult(self, arena, player, now):
+        """终极技能：能量满 100 才能放，放完清空能量。"""
+        self.now = now
+        if arena.finished or arena.mode not in {"combat", "match"}:
+            return False
+        if now < player.stun_until:
+            arena.event("skill_blocked", player=player.name, reason="昏迷")
+            return False
+        if player.energy < 100:
+            arena.event("ult_wait", player=player.name, energy=round(player.energy))
+            return False
+        spec = ULTIMATES[player.role]
+        player.energy = 0.0
+        player.skill_name = spec["name"]
+        direction = math.pi if player.facing < 0 else 0.0
+        arena.effect("skill_" + spec["fx"], now, player.x, player.y - 20,
+                     player.role, direction, spec["name"], 0)
+        arena.event("ult", player=player.name, name=spec["name"])
+        self.cast_seq += 1
+        self.last_cast = [player.id, spec["name"], self.cast_seq]
+        player.on_skill_cast(arena, now, spec)
+        self._run(arena, player, spec["ops"], now, self._bonus(player), None,
+                  spec["name"], spec)
+        for step in range(1, spec.get("repeat", 1)):
+            self.pending.append({"at": now + step * spec.get("interval", .1),
                                  "pid": player.id, "ops": spec["ops"],
                                  "bonus": self._bonus(player), "role": player.role,
                                  "label": spec["name"], "spec": spec})
@@ -266,6 +328,7 @@ class SkillsRule:
             "cd": [[p.id, [round(max(0.0, p.skill_ready[0] - self.now), 1),
                             round(max(0.0, p.skill_ready[1] - self.now), 1)]]
                    for p in self._players],
+            "energy": [[p.id, round(min(100.0, p.energy))] for p in self._players],
             "cast": self.last_cast,
         }
 

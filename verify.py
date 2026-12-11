@@ -9,7 +9,8 @@ from room import Arena
 from rules.combat import apply_damage
 from rules.features import make_features
 from rules.loot import LootRule
-from rules.skills import SkillsRule, SKILLS, FX_COLORS, SKILL_COLORS, SKILL_INFO
+from rules.skills import (SkillsRule, SKILLS, FX_COLORS, SKILL_COLORS, SKILL_INFO,
+                          ULTIMATES, ULT_INFO, ULT_COLORS)
 from rules.upgrades import UpgradeRule
 from rules.weapons import WEAPONS, MELEE, RANGED, SKINS, PASSIVES, WeaponsRule, MIN_MELEE_DAMAGE
 from rules.combat import nearest_enemy
@@ -319,6 +320,51 @@ class Checks(unittest.TestCase):
         self.assertFalse(any(e["kind"] == "skill" for e in a2.log))
         a2.step(5.25, .25)
         self.assertTrue(any(e["kind"] == "skill" for e in a2.log))
+
+    def test_ultimate_and_timer(self):
+        # 打人攒能量；不满 100 放不出，满了放完清零并广播 ult 动画。
+        a, _, _, _, tokens = make_arena(2)
+        p, q = (a.players[t] for t in tokens)
+        p.x, q.x, p.y, q.y = 300, 360, 300, 300
+        p.shield_until = q.shield_until = 0
+        q.max_hp = q.hp = 2000
+        for i in range(6):
+            t = 1.0 + i * .6
+            a.submit(tokens[0], i + 1, 0, 0, True, t)
+            a.step(t, .6)
+        self.assertGreater(p.energy, 0)
+        p.energy = 40
+        a.submit(tokens[0], 90, 0, 0, False, 5.0, ult=True)
+        a.step(5.0, 0)
+        self.assertTrue(any(e["kind"] == "ult_wait" for e in a.log))
+        p.energy = 100
+        a.submit(tokens[0], 91, 0, 0, False, 6.0, ult=True)
+        a.step(6.0, .1)
+        self.assertTrue(any(e["kind"] == "ult" for e in a.log))
+        self.assertEqual(p.energy, 0)
+        fx = json.loads(a._payload)["fx"]
+        self.assertTrue(any(e[0] == "skill_" + ULTIMATES[p.role]["fx"] for e in fx))
+
+        # 教师自定义时长：30–900 秒夹取，非对战阶段没有倒计时。
+        a2 = Arena(make_features())
+        a2.set_mode("match", 100.0, 60)
+        self.assertEqual(a2.ends_at, 160.0)
+        a2.set_mode("match", 100.0, 5000)
+        self.assertEqual(a2.ends_at, 1000.0)
+        a2.set_mode("combat", 100.0)
+        self.assertIsNone(a2.ends_at)
+
+        # 普攻特效带武器 key，被动特效带 buff key，前端才能各画各的。
+        a3, _, _, _, tk3 = make_arena(2)
+        x, y = (a3.players[t] for t in tk3)
+        x.weapon = "sword"
+        x.x, y.x, x.y, y.y = 300, 360, 300, 300
+        x.shield_until = y.shield_until = 0
+        a3.submit(tk3[0], 1, 0, 0, True, 2.0)
+        a3.step(2.0, 0)
+        fx3 = json.loads(a3._payload)["fx"]
+        self.assertTrue(any(e[0] == "attack" and e[6] == "sword" for e in fx3))
+        self.assertTrue(any(e[0] == "buff" and e[6] == "momentum" for e in fx3))
 
     def test_skills(self):
         def skill_rule(arena):

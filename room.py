@@ -77,7 +77,7 @@ class Arena:
         self.event("leave", player=p.name, player_id=p.id, reason=reason)
         self.publish(now)
 
-    def submit(self, token, seq, dx, dy, attack, now, dash=False, skill=None):
+    def submit(self, token, seq, dx, dy, attack, now, dash=False, skill=None, ult=False):
         p = self.players[token]
         p.seen = now
         if seq <= p.seq:
@@ -89,14 +89,21 @@ class Arena:
         p.dash = p.dash or dash
         if skill is not None:
             p.skill = skill
+        if ult:
+            p.ult = True
         if was_moving and (dx or dy) and self.mode != "join" and not self.finished:
             self.event("move", player=p.name, dx=dx, dy=dy, seq=seq)
 
-    def set_mode(self, mode, now):
+    def set_mode(self, mode, now, seconds=None):
         self.mode = mode
         self.finished = False
         self.results = []
-        self.ends_at = now + MATCH_SECONDS if mode == "match" else None
+        # 教师可以自定义本轮时长（30–900 秒），默认 180 秒。
+        if mode == "match":
+            length = MATCH_SECONDS if seconds is None else max(30, min(900, int(seconds)))
+            self.ends_at = now + length
+        else:
+            self.ends_at = None
         self.effects.clear()
         if mode in {"combat", "match"}:
             self.team_scores = {p.team: 0 for p in self.players.values()}
@@ -109,7 +116,8 @@ class Arena:
                 p.score = 0
                 p.spawn(now)
                 self.effect("spawn", now, p.x, p.y, p.role)
-        self.event("mode", label=MODE_LABELS[mode])
+        self.event("mode", label=MODE_LABELS[mode],
+                   seconds=None if self.ends_at is None else round(self.ends_at-now))
         self.publish(now)
 
     def step(self, now, dt):
@@ -186,6 +194,14 @@ class Arena:
             pressed, p.attack = p.attack, False
             if pressed and p.hp and combat and now >= p.cooldown and now >= p.stun_until:
                 strike(self, p, players, now)
+        for p in players:
+            ultimate, p.ult = p.ult, False
+            if ultimate and p.hp and combat:
+                for rule in self.features:
+                    hook = getattr(rule, "on_ult", None)
+                    if hook:
+                        hook(self, p, now)
+                        break
         if combat:
             for rule in self.features:
                 rule.tick(self, now, dt)

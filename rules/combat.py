@@ -34,6 +34,11 @@ def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0, la
         return 0
     dealt = target.take_damage(raw, now, pierce=armor_pierce, kind=kind)
     target.hp = max(0, target.hp - dealt)
+    # 终极技能能量：打人 0.55 / 点伤害，挨打 0.35 / 点，击倒额外 +12。
+    if hasattr(attacker, "energy"):
+        attacker.energy = min(100.0, attacker.energy + dealt * .55)
+    if hasattr(target, "energy"):
+        target.energy = min(100.0, target.energy + dealt * .35)
     if kind == "melee" and hasattr(attacker, "on_melee_hit"):
         attacker.on_melee_hit(arena, target, now, dealt)
     if getattr(attacker, "crit_pending", False):
@@ -48,6 +53,8 @@ def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0, la
                      0, label, dealt)
     if target.hp == 0:
         target.revive_at = now + REJOIN_DELAY
+        if hasattr(attacker, "energy"):
+            attacker.energy = min(100.0, attacker.energy + 12)
         if hasattr(attacker, "score"):
             attacker.score += 1
             arena.team_scores[attacker.team] = arena.team_scores.get(attacker.team, 0) + 1
@@ -111,7 +118,7 @@ def strike(arena, p, players, now):
                            target=target.id if target is not None else None,
                            moving=moving)
             arena.effect("bolt", now, p.x + p.facing * 18, p.y - 18, p.role, angle,
-                         0, spec["name"] if count > 1 else 0)
+                         0, p.weapon)
             arena.event("shoot", player=p.name, weapon=spec["name"], ammo=p.ammo,
                         locked=target.name if target is not None else "",
                         shots=count, passive=passive.get("name", ""))
@@ -134,7 +141,7 @@ def strike(arena, p, players, now):
             nearest, distance = other, squared
     angle = (math.atan2(nearest.y - p.y, nearest.x - p.x) if nearest is not None
              else (0 if p.facing > 0 else math.pi))
-    arena.effect("attack", now, p.x, p.y - 17, p.role, angle)
+    arena.effect("attack", now, p.x, p.y - 17, p.role, angle, p.weapon or "")
     if nearest is None:
         handled = False
         for rule in arena.features:
