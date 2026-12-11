@@ -15,7 +15,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/LAN-30%20players-00A98F?logo=serverfault&logoColor=white" alt="LAN 30 players">
+  <img src="https://img.shields.io/badge/30%20players-6%20teams%20x%205%20%C2%B7%203%20min-00A98F?logo=serverfault&logoColor=white" alt="最多 30 人 · 6 组 × 5 人 · 3 分钟团队赛">
   <img src="https://img.shields.io/badge/Mode-6%20teams%20%C3%97%205%20players-6C5CE7" alt="6 teams by 5 players">
   <img src="https://img.shields.io/badge/Review-PR%20required-F39C12?logo=github&logoColor=white" alt="PR required">
 </p>
@@ -28,7 +28,7 @@
 
 <table>
 <tr>
-<td width="33%" align="center"><strong>👥 30 人</strong><br>6 组 × 5 人</td>
+<td width="33%" align="center"><strong>👥 最多 30 人</strong><br>6 组 × 5 人 · 3 分钟团队赛</td>
 <td width="33%" align="center"><strong>🎮 2D 对战</strong><br>浏览器直接运行</td>
 <td width="33%" align="center"><strong>🧩 可共创</strong><br>规则、道具、技能都能扩展</td>
 </tr>
@@ -175,7 +175,7 @@
 
 1. **教师开房。** 在 Windows x64 电脑上完整解压项目 ZIP，双击 `启动擂台.bat`。仓库内含 Python 运行环境。保留开房窗口，浏览器会打开本机教师台。
 2. **学生进房。** 教师和学生电脑接到同一台路由器。把教师台显示的实际学生地址发给大家，在浏览器里打开，填写昵称并选组、选角色。默认端口为 `8770`，被占用时程序会自动换端口。
-3. **开始比赛。** 先用「同步移动」和「命中练习」试操作，再点「开始 90 秒对战」。投影可打开教师台里的观战页。
+3. **开始比赛。** 先用「同步移动」和「命中练习」试操作，再点「开始 3 分钟对战」。投影可打开教师台里的观战页。
 
 | 动作 | 按键 |
 | --- | --- |
@@ -183,7 +183,7 @@
 | 攻击 | `J` |
 | 闪避 | `K` |
 
-同组免伤，击倒一名对手为本组加 1 分。用两次有效攻击打碎箱子，然后走近拾取武器，基础伤害从 34 提高到 50。回合结束展示前三组，同分按组号升序排列。
+同组免伤，击倒一名对手为本组加 1 分。用两次有效攻击打碎箱子，然后走近拾取武器，基础伤害从 34 提高到 50。全班对战中击倒对手还会弹出三张强化卡，8 秒内点选或按 1/2/3 即可生效，每张最多叠 4 层；强化与武器加成同时保留。每个角色头顶显示生命值与攻击力数字，已有强化画成彩色圆点，脚底光环同步显示层数，命中时飘出伤害数字。回合结束展示前三组，同分按组号升序排列。
 
 > 教师台的 `127.0.0.1` 只供开房电脑使用。本机正常、学生端打不开时，先核对实际局域网地址、端口和路由器是否启用了访客隔离。
 
@@ -195,6 +195,8 @@
 | 另一个屏幕看到自己移动 | [浏览器输入与轮询](./game.js)、[场景渲染](./render.js) |
 | 命中扣血，小组比分变化 | [服务端战斗规则](./rules/combat.py) |
 | 箱子刷新，武器出现和消失 | [道具规则](./rules/loot.py)、[Canvas 道具绘制](./feature_views.js) |
+| 击倒后弹出三张强化卡，选一张立刻变强 | [强化规则](./rules/upgrades.py)、[选择接口](./web.py)、[卡片界面](./game.js) |
+| 头顶血条数字、攻击力与强化图标，命中飘字 | [场景绘制](./render.js)、[服务端伤害公式](./player.py) |
 
 ## 共创一个机制
 

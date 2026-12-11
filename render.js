@@ -1,7 +1,7 @@
 import {drawFeatures} from './feature_views.js';
 // Canvas only: accepts server state, draws it, never changes game rules.
 export function startRenderer({canvas, ctx, size, poses, ground, sprites, color, teacher, showNames, onError, frame}){
- let player,players,state,reached,clock=performance.now(),sourceError='';
+ let player,players,state,reached,floats=[],clock=performance.now(),sourceError='';
  function changeResolution(){
   const dpr=Math.min(devicePixelRatio||1,1.5);
   const box=canvas.getBoundingClientRect();
@@ -30,12 +30,23 @@ function glow(x,y,r,hue,opacity=1){
   circle(x,y,r,r*.32);ctx.strokeStyle=hue;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
 }
 
-function sprite(p, now){
+const glyphs={damage:'拳',reach:'长',haste:'快',speed:'疾',dash:'闪',armor:'铁'};
+
+function sprite(p, now, stacks, colors, floats){
   const v=poses.get(p.id), {x,y}=v;
   if(!p.hp)return;
   const hue=color(p.role), img=sprites[p.role], self=p.id===player?.id;
+  const levels=stacks.get(p.id)||[];
+  const total=levels.reduce((sum,[,count])=>sum+count,0);
+  const top=levels[0]?.[0], buffColor=colors[top]||hue;
+  const flashing=(floats||[]).some(f=>f.kind==='buff'&&f.pid===p.id&&now-f.t<350);
   circle(x,y+2,22,5);ctx.fillStyle='#080d16b3';ctx.fill();
   if(self||p.bonus)glow(x,y+2,23,p.bonus?'#ffd481':hue,.75);
+  if(total){
+    const radius=Math.min(28,22+total)+(flashing?8:0);
+    ctx.save();ctx.globalAlpha=flashing?1:.88;ctx.shadowColor=buffColor;ctx.shadowBlur=flashing?18:10;
+    circle(x,y+2,radius,radius*.32);ctx.strokeStyle=buffColor;ctx.lineWidth=2.2;ctx.stroke();ctx.restore();
+  }
   if(p.shield){
     ctx.save();ctx.setLineDash([3,4]);circle(x,y+1,24,7);
     ctx.strokeStyle='#88effe';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
@@ -47,18 +58,48 @@ function sprite(p, now){
   if(img?.naturalWidth)ctx.drawImage(img,-w/2,-h,w,h);
   else{ctx.fillStyle=hue;ctx.fillRect(-12,-33,24,26);}
   ctx.restore();
-  ctx.fillStyle='#0a111d';ctx.fillRect(x-17,y-h-10,34,6);
-  ctx.fillStyle=hue;ctx.fillRect(x-16,y-h-9,32*p.hp/100,4);
-  ctx.fillStyle='#10192b';
-  ctx.fillRect(x+20,y-h-15,17,16);
+  // 头顶三行：血条+数字 / 攻击力 / 强化图标，字号 10px、行距 11。
+  const base=y-h-40;
+  ctx.fillStyle='#0a111d';ctx.fillRect(x-17,base+2,34,6);
+  ctx.fillStyle=hue;ctx.fillRect(x-16,base+3,32*Math.max(0,Math.min(100,p.hp))/100,4);
+  ctx.fillStyle='#10192b';ctx.fillRect(x-37,base,17,16);
   ctx.fillStyle=color(p.team-1);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 12px "Microsoft YaHei",sans-serif';
-  ctx.fillText(String(p.team),x+28.5,y-h-7);
+  ctx.fillText(String(p.team),x-28.5,base+8);
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='700 10px "Microsoft YaHei",sans-serif';
+  ctx.fillStyle=p.hp>60?'#d9f4ff':p.hp>=30?'#ffd275':'#ff8c79';
+  ctx.fillText(String(p.hp),x+21,base+5);
+  ctx.fillStyle='#e7f1ff';ctx.fillText('攻 '+p.dmg,x-17,base+19);
+  const shown=levels.slice(0,6), iconW=14, start=x-(shown.length-1)*iconW/2;
+  shown.forEach(([key,count],i)=>{
+    const cx=start+i*iconW, cy=base+32, fill=colors[key]||hue;
+    ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);
+    ctx.fillStyle=fill;ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#0b1220';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='700 9px "Microsoft YaHei",sans-serif';ctx.fillText(glyphs[key]||'·',cx,cy+.5);
+    if(count>1){
+      ctx.fillStyle='#0b1220';ctx.beginPath();ctx.arc(cx+5,cy+5,4.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff';ctx.font='700 8px system-ui,sans-serif';ctx.fillText(String(count),cx+5,cy+5.5);
+    }
+  });
   if(self || teacher&&showNames()){
     ctx.textAlign='center';ctx.textBaseline='top';ctx.font='700 13px "Microsoft YaHei",sans-serif';
     const wide=ctx.measureText(p.name).width+8;
     ctx.fillStyle='#10192bea';ctx.fillRect(x-wide/2,y+8,wide,17);
     ctx.fillStyle='#edf6ff';ctx.fillText(p.name,x,y+9);
+  }
+}
+
+function drawFloats(now, floats){
+  for(const f of floats){
+    const life=f.kind==='buff'?1.2:.7, age=(now-f.t)/1000;
+    if(age<0||age>=life)continue;
+    const text=f.kind==='buff'?f.text:'-'+f.amount;
+    ctx.save();ctx.globalAlpha=1-age/life;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=f.kind==='buff'?'700 13px "Microsoft YaHei",sans-serif':'700 15px "Microsoft YaHei",sans-serif';
+    ctx.lineWidth=3;ctx.strokeStyle='#0b1220';ctx.strokeText(text,f.x,f.y-22-28*age/life);
+    ctx.fillStyle=f.color;ctx.fillText(text,f.x,f.y-22-28*age/life);
+    ctx.restore();
   }
 }
 
@@ -97,7 +138,10 @@ function visual(event, now){
 }
 
 function animate(now){
-  ({player,players,state,reached}=frame());
+  ({player,players,state,reached,floats}=frame());
+  const upgrade=state?.features?.upgrades;
+  const stacks=new Map((upgrade?.stacks||[]).map(([id,list])=>[id,list]));
+  const colors=upgrade?.colors||{};
   const elapsed=Math.max(1,Math.min(150,now-clock));clock=now;
   const view=camera(elapsed);
   ctx.setTransform(1,0,0,1,0,0);
@@ -109,8 +153,9 @@ function animate(now){
     if(ground.complete&&!sourceError){sourceError='场地图加载失败';onError(sourceError);}
   }
   drawFeatures(ctx,state?.features,glow);
-  for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now);
+  for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,stacks,colors,floats);
   if(state)for(const effect of state.fx)visual(effect,now);
+  drawFloats(now,floats||[]);
   requestAnimationFrame(animate);
 }
 

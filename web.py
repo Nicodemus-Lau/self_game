@@ -126,7 +126,7 @@ def handler_class(arena, addresses):
                 self.close_connection = True
                 self.reply(403, {"error": "请从擂台页面打开。"})
                 return
-            known = {"/api/join","/api/input","/api/leave","/api/mode","/api/clear"}
+            known = {"/api/join","/api/input","/api/leave","/api/mode","/api/clear","/api/choice"}
             if path not in known:
                 self.close_connection = True
                 self.reply(404, {"error": "找不到这个接口。"})
@@ -164,6 +164,17 @@ def handler_class(arena, addresses):
                         elif path == "/api/leave":
                             arena.leave(token, now, "主动退出")
                             status, payload = 200, {"left": True}
+                        elif path == "/api/choice":
+                            index = body.get("index")
+                            if type(index) is not int or not 0 <= index < 3:
+                                raise ValueError("请选择第 1 到第 3 张强化卡。")
+                            rule = next((item for item in arena.features
+                                         if getattr(item, "key", None) == "upgrades"), None)
+                            if rule is not None:
+                                # 无 offer、过期或重复提交都由规则按幂等处理。
+                                rule.choose(arena, arena.players[token], index, now)
+                            arena.publish(now)
+                            status, payload = 200, arena._payload
                         else:
                             seq, dx, dy, attack = (body.get(k) for k in ("seq","dx","dy","attack"))
                             dash = body.get("dash", False)

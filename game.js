@@ -12,10 +12,12 @@ const modes = {
   join:['进退房间','用学生页加入或退出。此阶段只显示在场状态。'],
   move:['同步移动','用 WASD 移动。攻击和闪避在此阶段关闭。'],
   combat:['命中练习','先在距离外攻击，再靠近测试扣血。'],
-  match:['全班对战','90 秒计时，练习分清零。击倒得 1 分。']
+  match:['全班对战','3 分钟计时，练习分清零。击倒得 1 分。']
 };
 const shortcuts = {ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
   ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'};
+const upgradeKeys = {Digit1:0, Numpad1:0, Digit2:1, Numpad2:1, Digit3:2, Numpad3:2};
+const upgradeLabels = {damage:'重拳',reach:'长臂',haste:'快招',speed:'疾行',dash:'轻盈',armor:'铁壁'};
 const sprites = Array.from({length:6}, (_, i) => image('/assets/fighter-'+i+'.png'));
 const ground = image('/assets/arena.jpg');
 const keys = new Set();
@@ -23,6 +25,8 @@ const poses = new Map();
 let roles = [], teams = {}, players = [], state = null, reached = 0;
 let player = null, revision = 0, generation = 0, attackQueued = false, dashQueued = false, seq = 0;
 let limit = 30, failures = 0, lastRank = '', logRevision = '';
+let currentOffer = null, choiceBusy = false, choiceSignature = '', choiceRemain = 0;
+let floats = [], prevStacks = new Map();
 
 function image(path){
   const result = new Image();
@@ -50,6 +54,7 @@ function joinState(identity, resume=0){
   player=identity;
   seq=resume;
   dropControls();
+  floats=[];prevStacks=new Map();
   $('welcome').hidden=!playerPage||!!player;
   $('player-controls').hidden=!playerPage||!player;
   $('join-error').textContent='';
@@ -113,11 +118,34 @@ function accept(next){
     if(performance.now()-reached<2500)return;
     poses.clear();
   }
+  const before=new Map(players.map(p=>[p.id,p]));
   state=next; revision=next.rev; reached=performance.now();
   players=next.players.map(row=>{
-    const [id,name,role,x,y,hp,score,facing,shield,team,bonus]=row;
-    return {id,name,role,x,y,hp,score,facing,shield,team,bonus};
+    const [id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg]=row;
+    return {id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg};
   });
+  const stamp=performance.now();
+  // 同一次轮询内的多次命中合并成一个飘字；血量上升是重生，不推。
+  for(const p of players){
+    const old=before.get(p.id);
+    if(old&&old.hp>0&&p.hp<old.hp)floats.push({kind:'hit',x:old.x,y:old.y,
+      amount:old.hp-p.hp,t:stamp,color:p.id===player?.id?'#ff8c79':'#ffe9a9'});
+  }
+  const upgrade=next.features?.upgrades;
+  const nowStacks=new Map((upgrade?.stacks||[]).map(([id,list])=>[id,new Map(list)]));
+  if(player){
+    const old=prevStacks.get(player.id)||new Map();
+    const current=nowStacks.get(player.id)||new Map();
+    const own=players.find(p=>p.id===player.id);
+    for(const [key,count] of current){
+      const delta=count-(old.get(key)||0);
+      if(delta>0&&own)floats.push({kind:'buff',x:own.x,y:own.y,
+        text:(upgradeLabels[key]||key)+' +'+delta,
+        color:(upgrade?.colors||{})[key]||'#78e8f1',t:stamp,pid:player.id});
+    }
+  }
+  prevStacks=nowStacks;
+  floats=floats.filter(f=>stamp-f.t<1300);
   const keys=new Set();
   for(const p of players){
     keys.add(p.id);
@@ -130,10 +158,21 @@ function accept(next){
 
 function hud(){
   const own=players.find(p=>p.id===player?.id);
-  if(own)$('you').textContent=own.name+' · '+teams[own.team]+(own.bonus?' · 武器 +'+own.bonus:'');
+  if(own){
+    const status=[];
+    if(own.dmg)status.push('攻 '+own.dmg);
+    const levels=new Map((state.features?.upgrades?.stacks||[])
+      .find(([id])=>id===player?.id)?.[1]||[]);
+    if(levels.get('speed'))status.push('移速 +'+(levels.get('speed')*10)+'%');
+    for(const [key,count] of levels)status.push((upgradeLabels[key]||key)+' '+count);
+    $('you').textContent=own.name+' · '+teams[own.team]
+      +(own.bonus?' · 武器 +'+own.bonus:'')+(status.length?' · '+status.join(' · '):'');
+  }
   $('count').textContent=players.length+' / '+limit;
   $('stage-name').textContent=modes[state.mode]?.[0]||'擂台';
   $('clock').textContent=state.seconds===null?'—':formatSeconds(state.seconds);
+  $('clock').classList.toggle('urgent',state.mode==='match'&&!state.finished
+    &&state.seconds!==null&&state.seconds<=30);
   $('timer-caption').textContent=state.mode==='match'?(state.finished?'本轮已结束':'本轮剩余'):'课堂练习';
   $('rank-caption').textContent=state.mode==='match'?'小组积分前三':'小组练习积分';
   $('control-state').textContent=state.finished?'本轮已结束':state.mode==='join'?'等候教师开放移动':
@@ -172,6 +211,71 @@ function hud(){
       button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
     }
     $('mode-help').textContent=modes[state.mode]?.[1]||'';
+  }
+  renderUpgrade();
+}
+
+function upgradeLayer(){
+  let layer=$('field').querySelector('.upgrade-offer');
+  if(!layer){
+    layer=document.createElement('div');
+    layer.className='upgrade-offer';layer.hidden=true;
+    layer.setAttribute('role','group');layer.setAttribute('aria-label','局内三选一强化');
+    $('field').append(layer);
+  }
+  return layer;
+}
+
+function renderUpgrade(){
+  const layer=upgradeLayer();
+  const offers=state?.features?.upgrades?.offers;
+  const mine=playerPage&&player?offers?.find(item=>item.player===player.id):null;
+  currentOffer=mine||null;
+  if(!mine||state.finished){
+    if(!layer.hidden){layer.hidden=true;layer.replaceChildren()}
+    choiceSignature='';choiceRemain=0;choiceBusy=false;
+    return;
+  }
+  // 再次击倒只刷新剩余时间；时间回跳时重画，让倒计时条重新开始。
+  if(mine.remain>choiceRemain+.5)choiceSignature='';
+  choiceRemain=mine.remain;
+  const signature=[mine.player,...mine.options.map(option=>option.key+':'+option.stack)].join('|');
+  if(signature!==choiceSignature){
+    choiceSignature=signature;
+    layer.replaceChildren();
+    const title=document.createElement('span');
+    title.className='upgrade-title';title.textContent='击倒对手 · 三选一强化';
+    layer.append(title);
+    for(const [index,option] of mine.options.entries()){
+      const card=document.createElement('button');
+      card.type='button';card.className='upgrade-card';
+      card.style.setProperty('--role-color',color(player.role));
+      const num=document.createElement('span');num.className='upgrade-key';num.textContent=String(index+1);
+      const name=document.createElement('b');name.textContent=option.label;
+      const detail=document.createElement('small');detail.textContent='当前 '+option.stack+' 层';
+      const bar=document.createElement('span');bar.className='upgrade-bar';
+      bar.style.animationDuration=Math.max(.1,mine.remain)+'s';
+      card.append(num,name,detail,bar);
+      card.disabled=choiceBusy;
+      card.onclick=()=>takeUpgrade(index);
+      layer.append(card);
+    }
+  }
+  layer.hidden=false;
+}
+
+async function takeUpgrade(index){
+  if(!player||!currentOffer||choiceBusy)return;
+  choiceBusy=true;
+  const layer=upgradeLayer();
+  for(const button of layer.querySelectorAll('.upgrade-card'))button.disabled=true;
+  try{
+    accept(await request('/api/choice',{token:player.token,index}));
+  }catch(error){
+    choiceBusy=false;
+    for(const button of layer.querySelectorAll('.upgrade-card'))button.disabled=false;
+    if(error.status===401)joinState(null);
+    else connectNotice('强化选择未送达，可以再点一次。');
   }
 }
 
@@ -223,8 +327,11 @@ function initPlayer(){
   };
   window.addEventListener('blur',dropControls);
   window.addEventListener('keydown',e=>{
-    if(!player||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
-       ['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;
+    if(!player||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+    const active=document.activeElement;
+    const typing=['INPUT','SELECT','TEXTAREA','BUTTON'].includes(active?.tagName)
+      &&!active?.closest?.('.upgrade-offer');
+    if(typing)return;
     if(shortcuts[e.code]){e.preventDefault();keys.add(e.code)}
     if(e.code==='KeyJ'||e.code==='KeyK'){
       e.preventDefault();
@@ -232,6 +339,11 @@ function initPlayer(){
         if(e.code==='KeyJ')attackQueued=true;
         else dashQueued=true;
       }
+    }
+    // 强化卡不吞掉 WASD / J / K；数字键 1-3（含小键盘）只在选择出现时生效。
+    if(currentOffer&&!choiceBusy&&upgradeKeys[e.code]!==undefined){
+      e.preventDefault();
+      if(!e.repeat)takeUpgrade(upgradeKeys[e.code]);
     }
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -245,6 +357,8 @@ function eventText(e){
   if(e.kind==='pickup')return e.player+' 拾取武器 · 攻击 +'+e.bonus;
   if(e.kind==='dash')return e.player+' 闪避位移 {dx:'+e.dx+', dy:'+e.dy+'}';
   if(e.kind==='hit')return e.player+' 命中 '+e.target+' · 距离 '+e.distance+' · 对方生命值 '+e.hp+' · 当前 '+e.score+' 分';
+  if(e.kind==='upgrade_offer')return e.player+' 击倒 '+e.target+' · 获得强化选择';
+  if(e.kind==='upgrade')return e.player+' 选择 '+e.label+' '+e.stack+'/'+(e.maximum||4);
   if(e.kind==='miss')return e.player+' 攻击未命中 · 范围内没有可命中的角色';
   if(e.kind==='mode')return '教师切换到 '+e.label;
   return '本轮结束，服务端已保留本轮结果';
@@ -339,6 +453,6 @@ async function initTeacher(){
  if(playerPage)initPlayer();
  if(teacher)initTeacher();
   if(location.pathname==='/screen')document.body.classList.add('clean');
- startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,frame:()=>({player,players,state,reached})});
+ startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,frame:()=>({player,players,state,reached,floats})});
  poll();
 })();

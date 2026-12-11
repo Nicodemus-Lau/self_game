@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from config import SPAWNS, SPAWN_SHIELD
+from config import SPAWNS, SPAWN_SHIELD, DAMAGE
 
 @dataclass
 class Player:
@@ -10,6 +10,13 @@ class Player:
     seen: float
     team: int = 1
     bonus_damage: int = 0
+    # 局内强化：重生不清空，只在 set_mode 时归零（不进 spawn）。
+    upgrade_damage: int = 0
+    upgrade_reach: int = 0
+    upgrade_armor: int = 0
+    upgrade_speed: float = 0
+    upgrade_haste: float = 0
+    upgrade_dash: float = 0
     x: float = 0
     y: float = 0
     hp: int = 100
@@ -25,6 +32,10 @@ class Player:
     last_direction: tuple = (1, 0)
     revive_at: float = 0
     shield_until: float = 0
+
+    def damage_display(self):
+        # 唯一伤害公式：武器与强化相加，不做乘法。
+        return DAMAGE + self.bonus_damage + self.upgrade_damage
 
     def spawn(self, now):
         self.x, self.y = SPAWNS[self.slot]

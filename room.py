@@ -96,6 +96,8 @@ class Arena:
             rule.reset(now)
         for p in self.players.values():
             p.dx, p.dy, p.attack, p.dash = 0, 0, False, False
+            p.upgrade_damage = p.upgrade_reach = p.upgrade_armor = 0
+            p.upgrade_speed = p.upgrade_haste = p.upgrade_dash = 0
             if mode in {"combat", "match"}:
                 p.score = 0
                 p.spawn(now)
@@ -111,6 +113,10 @@ class Arena:
             self.results = sorted(
                 [[p.name, p.role, p.score] for p in self.players.values()], key=lambda e: -e[2])
             self.event("round_end")
+            for rule in self.features:
+                hook = getattr(rule, "on_round_end", None)
+                if hook:
+                    hook(self, now)
         if self.mode == "join" or self.finished:
             for p in self.players.values():
                 p.attack = p.dash = False
@@ -131,15 +137,16 @@ class Arena:
                 p.last_direction = (dx, dy)
             if dx:
                 p.facing = 1 if dx > 0 else -1
-            shift_x = dx * PLAYER_SPEED * dt / magnitude
-            shift_y = dy * PLAYER_SPEED * dt / magnitude
+            speed = max(40, PLAYER_SPEED * (1 + p.upgrade_speed))
+            shift_x = dx * speed * dt / magnitude
+            shift_y = dy * speed * dt / magnitude
             dashing, p.dash = p.dash, False
             if combat and dashing and now >= p.dash_ready_at:
                 dash_x, dash_y = p.last_direction
                 dash_magnitude = math.hypot(dash_x, dash_y)
                 shift_x += dash_x * DASH_DISTANCE / dash_magnitude
                 shift_y += dash_y * DASH_DISTANCE / dash_magnitude
-                p.dash_ready_at = now + DASH_COOLDOWN
+                p.dash_ready_at = now + max(0.1, DASH_COOLDOWN * (1 - p.upgrade_dash))
                 self.effect("dash", now, p.x, p.y-12, p.role, math.atan2(dash_y, dash_x))
                 self.event("dash", player=p.name, dx=dash_x, dy=dash_y)
             p.x = max(70, min(WIDTH - 70, p.x + shift_x))
@@ -157,7 +164,8 @@ class Arena:
         self.revision += 1
         # 状态表只发渲染当前画面需要的字段。
         roster = [[p.id, p.name, p.role, round(p.x), round(p.y), p.hp, p.score,
-                   p.facing, int(now < p.shield_until), p.team, p.bonus_damage] for p in self.players.values()]
+                   p.facing, int(now < p.shield_until), p.team, p.bonus_damage,
+                   p.damage_display()] for p in self.players.values()]
         effects = [[kind, round(now-stamp,3), x, y, role, angle]
                    for kind, stamp, x, y, role, angle in self.effects]
         self._payload = json_bytes({
