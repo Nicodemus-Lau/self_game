@@ -5,37 +5,64 @@ from types import SimpleNamespace
 from config import WIDTH, HEIGHT, DAMAGE
 from rules.combat import apply_damage
 
-# 每项：name / cd（秒）/ ops（操作列表）/ hint（中文说明）/ repeat+interval（持续或连击）
+# 每个技能一种独立施法动画（12 个互不重复），颜色只在服务端定义一次，
+# 前端从 features.skills.fx_colors / 静态表读取，两边不会各写一套。
+FX_COLORS = {
+    "chain_kick":  "#ff8c79",   # 连环腿：突进 + 连环踢击
+    "listen":      "#7fd7ff",   # 听劲：护体光环 + 回血
+    "spin_slash":  "#62baff",   # 旋身斩：整圈剑风
+    "decoy":       "#c69cff",   # 假身：残影脱身
+    "triple_fist": "#ffb066",   # 组合拳：三连冲拳
+    "sway":        "#6ee0ae",   # 摇闪：侧身摆闪
+    "roundhouse":  "#ffd275",   # 回旋踢：大弧腿影
+    "crane":       "#43dce8",   # 金鸡独立：金鸡报晓光柱
+    "pounce":      "#b8a1ff",   # 飞身扑击：飞扑冲击波
+    "grapple":     "#a8e06a",   # 锁技：地面锁链
+    "elbow":       "#ff6b6b",   # 肘击：贴身爆点
+    "low_sweep":   "#ffa36b",   # 扫腿：贴地扫击
+}
+
+# 每项：name / cd（秒）/ ops（操作列表）/ hint / damage（面板展示的单次基础伤害）
+# / fx（独立动画类别）。重复施法用 repeat + interval。
 SKILLS = [
     {"q": {"name": "连环腿", "cd": 7,  "ops": ["dash:120", "cone:60:140:30"],
-           "hint": "突进后扫腿，扇形命中"},
+           "hint": "突进后扫腿，扇形命中", "fx": "chain_kick", "damage": 30},
      "e": {"name": "听劲",   "cd": 12, "ops": ["shield:0.8", "heal:8"],
-           "hint": "短暂无敌并回血"}},
+           "hint": "短暂无敌并回血", "fx": "listen", "damage": 0}},
     {"q": {"name": "旋身斩", "cd": 9,  "ops": ["aoe:110:42", "knock:90"],
-           "hint": "周身横扫并击退"},
+           "hint": "周身横扫并击退", "fx": "spin_slash", "damage": 42},
      "e": {"name": "假身",   "cd": 14, "ops": ["dash:200", "shield:0.5"],
-           "hint": "长距离闪身，短暂无敌"}},
+           "hint": "长距离闪身，短暂无敌", "fx": "decoy", "damage": 0}},
     {"q": {"name": "组合拳", "cd": 8,  "ops": ["cone:70:80:20"], "repeat": 3, "interval": .12,
-           "hint": "0.12 秒间隔连打三拳"},
+           "hint": "0.12 秒间隔连打三拳", "fx": "triple_fist", "damage": 20},
      "e": {"name": "摇闪",   "cd": 11, "ops": ["dash:90", "heal:10"],
-           "hint": "侧闪并回血"}},
+           "hint": "侧闪并回血", "fx": "sway", "damage": 0}},
     {"q": {"name": "回旋踢", "cd": 8,  "ops": ["cone:110:150:50", "knock:90"],
-           "hint": "大角度回旋踢并击退"},
+           "hint": "大角度回旋踢并击退", "fx": "roundhouse", "damage": 50},
      "e": {"name": "金鸡独立", "cd": 15, "ops": ["aoe:90:35", "shield:1.2"],
-           "hint": "周身踢击并获得较长无敌"}},
+           "hint": "周身踢击并获得较长无敌", "fx": "crane", "damage": 35}},
     {"q": {"name": "飞身扑击", "cd": 10, "ops": ["charge:240:38:1.0"],
-           "hint": "突进到终点并震晕命中者"},
+           "hint": "突进到终点并震晕命中者", "fx": "pounce", "damage": 38},
      "e": {"name": "锁技",   "cd": 13, "ops": ["root:1.2", "aoe:50:14"],
-           "repeat": 3, "interval": .4, "hint": "定身并按每秒 14 点持续压制"}},
+           "repeat": 3, "interval": .4, "hint": "定身并按每秒 14 点持续压制",
+           "fx": "grapple", "damage": 14}},
     {"q": {"name": "肘击",   "cd": 6,  "ops": ["cone:45:55:54"],
-           "hint": "近距离高伤肘击"},
+           "hint": "近距离高伤肘击", "fx": "elbow", "damage": 54},
      "e": {"name": "扫腿",   "cd": 10, "ops": ["cone:70:110:26", "slow:0.45:2"],
-           "hint": "扇形命中后减速 45%"}},
+           "hint": "扇形命中后减速 45%", "fx": "low_sweep", "damage": 26}},
 ]
+# 技能名 → 颜色，供前端给命中飘字上色；从上面的表派生，不重复定义。
+SKILL_COLORS = {slot["name"]: FX_COLORS[slot["fx"]]
+                for role in SKILLS for slot in role.values()}
+# 技能名 → 面板展示的伤害与动画类别，/api/info 用它渲染图鉴。
+SKILL_INFO = {slot["name"]: {"damage": slot["damage"], "fx": slot["fx"]}
+              for role in SKILLS for slot in role.values()}
 
 
 class SkillsRule:
     key = "skills"
+    FX_COLORS = FX_COLORS
+    SKILL_COLORS = SKILL_COLORS
 
     def __init__(self):
         self.reset(0)
@@ -69,24 +96,27 @@ class SkillsRule:
         player.skill_ready[slot] = now + self.cooldown(player, slot)
         player.skill_name = spec["name"]
         direction = math.pi if player.facing < 0 else 0.0
-        arena.effect("skill", now, player.x, player.y - 20, player.role, direction)
+        # 每个技能发一种独特的施法动画，kind 带上类别，label 带中文技能名。
+        arena.effect("skill_" + spec["fx"], now, player.x, player.y - 20,
+                     player.role, direction, spec["name"], 0)
         arena.event("skill", player=player.name, name=spec["name"], slot=slot,
-                    cd=round(self.cooldown(player, slot), 1))
+                    cd=round(self.cooldown(player, slot), 1), fx=spec["fx"])
         self.cast_seq += 1
         self.last_cast = [player.id, spec["name"], self.cast_seq]
-        self._run(arena, player, spec["ops"], now, self._bonus(player), None)
+        self._run(arena, player, spec["ops"], now, self._bonus(player), None, spec["name"])
         repeats = spec.get("repeat", 1)
         for step in range(1, repeats):
             self.pending.append({"at": now + step * spec.get("interval", .12),
                                  "pid": player.id, "ops": spec["ops"],
-                                 "bonus": self._bonus(player), "role": player.role})
+                                 "bonus": self._bonus(player), "role": player.role,
+                                 "label": spec["name"]})
         return True
 
     def _bonus(self, player):
         # 秘技 +12% / 层与攻击强化共同加到技能表伤害上，武器不参与技能伤害。
         return player.attack_damage(kind="skill") - DAMAGE
 
-    def _run(self, arena, actor, ops, now, bonus, targets):
+    def _run(self, arena, actor, ops, now, bonus, targets, label=""):
         context = {"targets": targets or []}
         for op in ops:
             parts = op.split(":")
@@ -94,14 +124,15 @@ class SkillsRule:
             if name == "dash":
                 self._dash(arena, actor, args[0])
             elif name == "aoe":
-                context["targets"] = self._hit(arena, actor, args[0], args[1], now, bonus, "aoe")
+                context["targets"] = self._hit(arena, actor, args[0], args[1], now, bonus,
+                                               "aoe", label=label)
             elif name == "cone":  # cone:角度:距离:伤害
                 context["targets"] = self._hit(arena, actor, args[1], args[2], now, bonus,
-                                               "cone", angle=args[0])
+                                               "cone", angle=args[0], label=label)
             elif name == "charge":
                 self._dash(arena, actor, args[0])
                 context["targets"] = self._hit(arena, actor, 50, args[1], now, bonus,
-                                               "charge")
+                                               "charge", label=label)
                 if args[2]:
                     for target in context["targets"]:
                         target.stun_until = max(target.stun_until, now + args[2])
@@ -129,11 +160,8 @@ class SkillsRule:
     def _dash(self, arena, actor, distance):
         actor.x = max(70, min(WIDTH - 70, actor.x + actor.facing * distance))
 
-    def _hit(self, arena, actor, radius, damage, now, bonus, kind, angle=360, replace=False):
+    def _hit(self, arena, actor, radius, damage, now, bonus, kind, angle=360, label="", replace=False):
         targets = []
-        dummy_rule = next((r for r in arena.features if hasattr(r, "damage_dummy")), None)
-        if dummy_rule and dummy_rule.damage_dummy(arena, actor.x, actor.y, radius, now, 1):
-            pass
         for target in arena.players.values():
             if target.team == actor.team or not target.hp:
                 continue  # 同组免伤，统一走 apply_damage
@@ -146,7 +174,8 @@ class SkillsRule:
                 if direction < 0 or math.degrees(math.atan2(abs(dy), max(.001, direction))) > angle / 2:
                     continue
             raw = max(4, int(round(damage + bonus)))
-            if apply_damage(arena, actor, target, raw, now, kind="skill", distance=dist):
+            if apply_damage(arena, actor, target, raw, now, kind="skill",
+                            distance=dist, label=label):
                 targets.append(target)
         return targets
 
@@ -187,15 +216,16 @@ class SkillsRule:
             actor = next((p for p in arena.players.values() if p.id == item["pid"]), None)
             if actor is None:
                 continue
-            self._run(arena, actor, item["ops"], now, item["bonus"], None)
+            self._run(arena, actor, item["ops"], now, item["bonus"], None,
+                      item.get("label", ""))
         self.pending = remaining
 
     def snapshot(self):
+        # names/fx_colors/skill_colors 是静态表，走 /api/info 一次下发。
         return {
             "cd": [[p.id, [round(max(0.0, p.skill_ready[0] - self.now), 1),
                             round(max(0.0, p.skill_ready[1] - self.now), 1)]]
                    for p in self._players],
-            "names": {i: [s["q"]["name"], s["e"]["name"]] for i, s in enumerate(SKILLS)},
             "cast": self.last_cast,
         }
 

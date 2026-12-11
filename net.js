@@ -1,6 +1,6 @@
 export async function request(url, body){
   const response = await fetch(url, {
-    cache:'no-store', signal:AbortSignal.timeout(4500),
+    cache:'no-store', signal:AbortSignal.timeout(1800),
     ...(body === undefined ? {} : {
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
     })

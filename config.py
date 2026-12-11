@@ -4,6 +4,7 @@ PLAYER_TIMEOUT = 8.0
 PLAYER_SPEED, ATTACK_RADIUS, DAMAGE = 285, 82, 34
 ATTACK_COOLDOWN, REJOIN_DELAY, SPAWN_SHIELD = .55, 2.2, 1.15
 DASH_DISTANCE, DASH_COOLDOWN = 105, 1.2
+DODGE_IFRAME = .35        # 秒：按 K 闪避后的短暂无敌窗口，用来躲开锁定弹
 SPAWNS = [(175 + 245 * col + (row % 2) * 12, 112 + 145 * row)
           for row in range(5) for col in range(6)]
 MODE_LABELS = {"join": "进退房间", "move": "同步移动",

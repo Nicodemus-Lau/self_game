@@ -1,5 +1,6 @@
 import {request} from './net.js';
 import {startRenderer} from './render.js';
+import {weaponArt} from './feature_views.js';
 'use strict';
 
 const $ = id => document.getElementById(id);
@@ -24,10 +25,14 @@ const sprites = Array.from({length:6}, (_, i) => image('/assets/fighter-'+i+'.pn
 const ground = image('/assets/arena.jpg');
 const keys = new Set();
 const poses = new Map();
-let roles = [], teams = {}, players = [], state = null, reached = 0;
-let player = null, revision = 0, generation = 0, attackQueued = false, dashQueued = false, seq = 0;
-let skillQueued = null, prevCastSeq = 0, prevSkillName = '';
+let roles = [], teams = {}, passives = [], skillBook = [], players = [], state = null, reached = 0;
+let player = null, revision = 0, generation = 0, seq = 0;
+// 输入按发生顺序排队，一次轮询发一个动作：130ms 内连按 Q+E、J+J 不再互相覆盖。
+const inputQueue = [];
+let prevCastSeq = 0;
 let limit = 30, failures = 0, lastRank = '', logRevision = '';
+// 不变的外观/颜色/名称表由 /api/info 一次下发，状态包只带会变的数据。
+let staticTables = {weapons:{},skills:{},upgrades:{}};
 let currentOffer = null, choiceBusy = false, choiceSignature = '', choiceRemain = 0;
 let floats = [], prevStacks = new Map();
 
@@ -49,15 +54,19 @@ function persist(){
     else if(playerPage)sessionStorage.removeItem('arena-class');
   }catch{}
 }
+function queueInput(action){
+  // 队列上限防止页面卡住时按键无限堆积；满了就丢最新的，保留先按的动作。
+  if(inputQueue.length<8)inputQueue.push(action);
+}
 function dropControls(){
-  keys.clear();attackQueued=false;dashQueued=false;skillQueued=null;
+  keys.clear();inputQueue.length=0;
 }
 function joinState(identity, resume=0){
   generation++;
   player=identity;
   seq=resume;
   dropControls();
-  floats=[];prevStacks=new Map();prevCastSeq=0;prevSkillName='';
+  floats=[];prevStacks=new Map();prevCastSeq=0;
   $('welcome').hidden=!playerPage||!!player;
   $('player-controls').hidden=!playerPage||!player;
   $('join-error').textContent='';
@@ -73,17 +82,20 @@ function formControls(){
  return [x,y];
 }
 
+const EMPTY_ACTION={attack:false,dash:false,skill:null};
+let smoothRtt=0;
 async function poll(){
   const epoch=generation;
   const started=performance.now();
+  let sent=null;
   try{
     let packet;
     if(player){
       const [dx,dy]=formControls();
-      const attack=attackQueued,dash=dashQueued,skill=skillQueued;
-      attackQueued=false;dashQueued=false;skillQueued=null;
+      sent=inputQueue.shift()||EMPTY_ACTION;
       persistSequence(++seq);
-      packet=await request('/api/input',{token:player.token,seq,dx,dy,attack,dash,skill});
+      packet=await request('/api/input',{token:player.token,seq,dx,dy,
+        attack:sent.attack||false,dash:sent.dash||false,skill:sent.skill??null});
     }else{
       packet=await request('/api/state');
     }
@@ -91,9 +103,12 @@ async function poll(){
       accept(packet);
       if(failures)connectNotice('');
       failures=0;
+      sent=null;                       // 已送达，队列里不用补回
     }
   }catch(error){
     if(epoch===generation){
+      // 网络失败时把动作放回队首，技能/攻击不会因为一次丢包凭空消失。
+      if(sent&&sent!==EMPTY_ACTION&&error.status!==401)inputQueue.unshift(sent);
       if(error.status===401){
         joinState(null);
         $('join-error').textContent=error.message;
@@ -103,8 +118,12 @@ async function poll(){
       }
     }
   }finally{
-    const gap=player?130:teacher?125:170;
-    setTimeout(poll,Math.max(15,gap-(performance.now()-started)));
+    const spent=performance.now()-started;
+    smoothRtt=smoothRtt?smoothRtt*.8+spent*.2:spent;
+    // 玩家 70ms 起步；弱网自动放宽，避免请求堆积把输入越压越晚。
+    const base=player?70:teacher?125:130;
+    const gap=Math.min(160,base+Math.max(0,smoothRtt-base*.5));
+    setTimeout(poll,Math.max(12,gap-spent));
   }
 }
 
@@ -128,11 +147,17 @@ function accept(next){
     return {id,name,role,x,y,hp,score,facing,shield,team,bonus,dmg,maxHp};
   });
   const stamp=performance.now();
+  // 技能命中由特效画带技能名的飘字，普通掉血才用 -N，避免同一次命中两个数字。
+  const skillHits=(next.fx||[]).filter(e=>e[0]==='skill_hit')
+    .map(e=>({x:e[2],y:e[3]+25}));
   // 同一次轮询内的多次命中合并成一个飘字；血量上升是重生，不推。
   for(const p of players){
     const old=before.get(p.id);
-    if(old&&old.hp>0&&p.hp<old.hp)floats.push({kind:'hit',x:old.x,y:old.y,
-      amount:old.hp-p.hp,t:stamp,color:p.id===player?.id?'#ff8c79':'#ffe9a9'});
+    if(old&&old.hp>0&&p.hp<old.hp){
+      if(skillHits.some(s=>Math.abs(s.x-old.x)<40&&Math.abs(s.y-old.y)<40))continue;
+      floats.push({kind:'hit',x:old.x,y:old.y,
+        amount:old.hp-p.hp,t:stamp,color:p.id===player?.id?'#ff8c79':'#ffe9a9'});
+    }
   }
   const upgrade=next.features?.upgrades;
   const nowStacks=new Map((upgrade?.stacks||[]).map(([id,list])=>[id,new Map(list)]));
@@ -144,7 +169,7 @@ function accept(next){
       const delta=count-(old.get(key)||0);
       if(delta>0&&own)floats.push({kind:'buff',x:own.x,y:own.y,
         text:(upgradeLabels[key]||key)+' +'+delta,
-        color:(upgrade?.colors||{})[key]||'#78e8f1',t:stamp,pid:player.id});
+        color:(staticTables.upgrades?.colors||{})[key]||'#78e8f1',t:stamp,pid:player.id});
     }
   }
   prevStacks=nowStacks;
@@ -176,7 +201,12 @@ function hud(){
     if(own.dmg)status.push('攻 '+own.dmg);
     const arms=state.features?.weapons;
     const mineArm=(arms?.self||[]).find(([id])=>id===own.id);
-    if(mineArm?.[0])status.push(arms.names?.[mineArm[0]]||mineArm[0]);
+    if(mineArm?.[0]){
+      const label=staticTables.weapons?.names?.[mineArm[0]]||mineArm[0];
+      const passive=staticTables.weapons?.passives?.[mineArm[0]];
+      status.push(label+(passive?' · '+passive.name:''));
+      if(passive)$('you').title=label+' 被动 · '+passive.name+'：'+passive.hint;
+    }else $('you').title='';
     const levels=new Map((state.features?.upgrades?.stacks||[])
       .find(([id])=>id===player?.id)?.[1]||[]);
     for(const [key,count] of levels)status.push((upgradeLabels[key]||key)+' '+count);
@@ -249,16 +279,23 @@ function renderSkills(){
     return;
   }
   const cd=(state.features?.skills?.cd||[]).find(([id])=>id===player.id)?.[1]||[0,0];
-  const names=state.features?.skills?.names?.[player.role]||['Q 技能','E 技能'];
-  layer.replaceChildren();
-  for(const i of [0,1]){
-    const button=document.createElement('button');
-    button.type='button';button.className='skill-button';
+  const names=staticTables.skills?.names?.[player.role]||['Q 技能','E 技能'];
+  // 按钮只建一次，轮询只更新文字：避免点击途中按钮被重建导致 click 丢失，
+  // 也避免焦点反复落在被移除的 BUTTON 上吞掉键盘。
+  if(layer.querySelectorAll('.skill-button').length!==2){
+    layer.replaceChildren();
+    for(const i of [0,1]){
+      const button=document.createElement('button');
+      button.type='button';button.className='skill-button';
+      // 点完按钮立刻失焦，否则焦点留在 BUTTON 上会吞掉后续 WASD/Q/E 键盘操作。
+      button.onclick=()=>{queueInput({skill:i});button.blur()};
+      layer.append(button);
+    }
+  }
+  for(const [i,button] of [...layer.querySelectorAll('.skill-button')].entries()){
     button.classList.toggle('cooling',cd[i]>0);
     button.textContent=(i?'E ':'Q ')+names[i]+(cd[i]>0?' '+cd[i].toFixed(1)+'s':'');
     button.disabled=cd[i]>0;
-    button.onclick=()=>{skillQueued=i};
-    layer.append(button);
   }
   layer.hidden=false;
 }
@@ -307,7 +344,7 @@ function renderUpgrade(){
       bar.style.animationDuration=Math.max(.1,mine.remain)+'s';
       card.append(num,name,detail,desc,bar);
       card.disabled=choiceBusy;
-      card.onclick=()=>takeUpgrade(index);
+      card.onclick=()=>{card.blur();takeUpgrade(index)};
       layer.append(card);
     }
   }
@@ -341,11 +378,98 @@ function buildRoles(){
     radio.type='radio';radio.name='role';radio.value=i;radio.className='sr';radio.checked=i===0;
     graphic.alt='';graphic.src='/assets/fighter-'+i+'.png';
     n.textContent=name;s.textContent=style;text.append(n,s);
+    // 被动与 Q/E 技能说明来自 /api/info，由服务端提供，前端只展示。
+    const passive=passives[i];
+    if(passive){
+      const line=document.createElement('span');line.className='role-passive';
+      line.textContent='被动 · '+passive.name+'：'+passive.hint;
+      line.title=passive.desc;
+      text.append(line);
+    }
+    const book=skillBook[i];
+    if(book){
+      const line=document.createElement('span');line.className='role-skill';
+      line.textContent='Q '+book.q.name+'（'+book.q.damage+' 伤害 / '+book.q.cd+'s）'
+        +' · E '+book.e.name+'（'+(book.e.damage?book.e.damage+' 伤害 / ':'辅助 / ')+book.e.cd+'s）';
+      line.title='Q · '+book.q.name+'：'+book.q.hint+'\nE · '+book.e.name+'：'+book.e.hint;
+      text.append(line);
+    }
     label.append(radio,graphic,text);$('role-list').append(label);
   }
 }
 
+// 图鉴：把 12 把武器（含被动）与 12 个技能（含伤害、冷却、动画颜色）都摆出来，
+// 让学生不用等掉落也能看清「所有东西长什么样、怎么打」。
+let codexPanel=null;
+function initCodex(){
+  if(codexPanel)return;
+  const open=$('codex-open');
+  codexPanel=document.createElement('section');
+  codexPanel.className='codex';codexPanel.hidden=true;
+  codexPanel.setAttribute('role','dialog');codexPanel.setAttribute('aria-label','武器与技能图鉴');
+  const head=document.createElement('div');head.className='codex-head';
+  const title=document.createElement('h2');title.textContent='武器与技能图鉴';
+  const close=document.createElement('button');close.type='button';close.className='plain';
+  close.textContent='关闭';close.onclick=closeCodex;
+  head.append(title,close);
+  const tip=document.createElement('p');tip.className='quiet';
+  tip.textContent='场上每 10 秒在随机位置掉落一把随机武器，走上去自动拾取；远程武器出手会锁定最近敌人，被锁的人按 K 闪避可以躲开。';
+  codexPanel.append(head,tip);
+  const weapons=staticTables.weapons||{};
+  if(weapons.skins){
+    const h=document.createElement('h3');h.textContent='12 把武器 · 每把都有独立建模与被动';
+    const grid=document.createElement('div');grid.className='codex-grid';
+    for(const [key,skin] of Object.entries(weapons.skins)){
+      const card=document.createElement('article');card.className='codex-card';
+      const box=document.createElement('canvas');box.width=96;box.height=96;box.className='codex-art';
+      const c=box.getContext('2d');c.scale(2,2);c.translate(24,24);c.rotate(-.62);
+      weaponArt(c,skin.art,skin.tint,19);
+      const body=document.createElement('div');
+      const name=document.createElement('b');name.textContent=skin.name;
+      const kindTag=document.createElement('small');
+      const mag=skin.ammo?(' · '+skin.ammo+' 发'):'';
+      kindTag.textContent=(skin.kind==='ranged'?'远程':'近战')+mag;
+      const passive=weapons.passives?.[key]||{};
+      const pn=document.createElement('span');pn.className='codex-passive';
+      pn.textContent='被动 · '+(passive.name||'—');
+      const ph=document.createElement('small');ph.textContent=passive.hint||'';
+      body.append(name,kindTag,pn,ph);
+      card.append(box,body);grid.append(card);
+    }
+    codexPanel.append(h,grid);
+  }
+  if(skillBook.length){
+    const h=document.createElement('h3');h.textContent='12 个主动技能 · 每个都有独立动画与伤害';
+    const table=document.createElement('div');table.className='codex-skills';
+    for(const [i,book] of skillBook.entries()){
+      const row=document.createElement('div');row.className='codex-role';
+      const who=document.createElement('b');who.textContent=roles[i]?.[0]||('角色 '+(i+1));
+      who.style.color=color(i);
+      row.append(who);
+      for(const slot of ['q','e']){
+        const entry=book[slot];
+        const item=document.createElement('span');item.className='codex-skill';
+        const dot=document.createElement('i');
+        dot.style.background=(staticTables.skills?.fx_colors||{})[entry.fx]||'#8cccf7';
+        const text=document.createElement('span');
+        text.textContent=slot.toUpperCase()+' '+entry.name+' · '
+          +(entry.damage?entry.damage+' 伤害':'辅助')+' · '+entry.cd+'s · '+entry.hint;
+        item.append(dot,text);row.append(item);
+      }
+      table.append(row);
+    }
+    codexPanel.append(h,table);
+  }
+  document.body.append(codexPanel);
+  open.onclick=()=>{codexPanel.hidden=false;open.blur()};
+  codexPanel.addEventListener('click',event=>{if(event.target===codexPanel)closeCodex()});
+}
+function closeCodex(){
+  if(codexPanel&&!codexPanel.hidden)codexPanel.hidden=true;
+}
+
 function initPlayer(){
+  initCodex();
   try{
     const saved=JSON.parse(sessionStorage.getItem('arena-class')||'null');
     if(saved?.token)joinState(saved,Number(saved.seq)||0);
@@ -360,6 +484,7 @@ function initPlayer(){
       if(selection===null)throw Error('请先选择角色。');
       const entry=await request('/api/join',{name:$('alias').value,role:Number(selection),team:Number($('team').value)});
       joinState(entry);
+      $('join').blur();
     }catch(error){$('join-error').textContent=error.message}
     finally{$('join').disabled=!roles.length}
   });
@@ -377,23 +502,25 @@ function initPlayer(){
   };
   window.addEventListener('blur',dropControls);
   window.addEventListener('keydown',e=>{
+    if(e.code==='Escape')closeCodex();
     if(!player||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
     const active=document.activeElement;
-    const typing=['INPUT','SELECT','TEXTAREA','BUTTON'].includes(active?.tagName)
-      &&!active?.closest?.('.upgrade-offer');
+    // 只有真正在文本框/下拉里打字才拦；按钮（含技能条、强化卡、模式键）不该吞掉游戏按键。
+    const typing=(['INPUT','SELECT','TEXTAREA'].includes(active?.tagName)
+      &&!active?.closest?.('.upgrade-offer,.entry'));
     if(typing)return;
     if(shortcuts[e.code]){e.preventDefault();keys.add(e.code)}
     if(e.code==='KeyJ'||e.code==='KeyK'){
       e.preventDefault();
       if(!e.repeat&&['combat','match'].includes(state?.mode)&&!state.finished){
-        if(e.code==='KeyJ')attackQueued=true;
-        else dashQueued=true;
+        if(e.code==='KeyJ')queueInput({attack:true});
+        else queueInput({dash:true});
       }
     }
     if(e.code==='KeyQ'||e.code==='KeyE'){
       e.preventDefault();
       if(!e.repeat&&['combat','match'].includes(state?.mode)&&!state.finished){
-        skillQueued=e.code==='KeyQ'?0:1;
+        queueInput({skill:e.code==='KeyQ'?0:1});
       }
     }
     // 强化卡不吞掉 WASD / J / K；数字键 1-3（含小键盘）只在选择出现时生效。
@@ -409,15 +536,21 @@ function eventText(e){
   if(e.kind==='join')return e.player+' 加入，玩家 #'+e.player_id+'，角色 '+e.role;
   if(e.kind==='leave')return e.player+' 离场 · '+e.reason;
   if(e.kind==='move')return e.player+' 发来方向 {dx:'+e.dx+', dy:'+e.dy+'} · 输入 #'+e.seq;
-  if(e.kind==='crate')return e.player+' 击碎箱子';
-  if(e.kind==='pickup')return e.player+' 拾取武器 · 攻击 +'+e.bonus;
-  if(e.kind==='dash')return e.player+' 闪避位移 {dx:'+e.dx+', dy:'+e.dy+'}';
+  if(e.kind==='loot')return '补给掉落 '+e.weapon+' · 被动 '+e.passive;
+  if(e.kind==='pickup')return e.player+' 拾取 '+e.weapon+(e.ammo?'（'+e.ammo+' 发）':'')
+    +' · 被动 '+e.passive+(e.hint?'：'+e.hint:'');
+  if(e.kind==='recover')return e.player+' 的 '+e.weapon+' 触发回收，未消耗弹药（剩 '+e.ammo+'）';
+  if(e.kind==='bonebreak')return e.player+' 的碎骨命中 '+e.target+' · 减速 '+e.slow+'%';
+  if(e.kind==='dash')return e.player+' 闪避位移 {dx:'+e.dx+', dy:'+e.dy+'} · 无敌 '+e.dodge+' 秒';
   if(e.kind==='skill')return e.player+' 施放 '+e.name+' · 冷却 '+e.cd+' 秒';
+  if(e.kind==='skill_hit')return e.player+' 的 '+e.name+' 命中 '+e.target+'，造成 '+e.damage+' 伤害';
   if(e.kind==='skill_wait')return e.player+' 的 '+['Q','E'][e.slot]+' 技能还需 '+e.remain+' 秒';
   if(e.kind==='skill_blocked')return e.player+' 昏迷，无法施法';
-  if(e.kind==='shoot')return e.player+' 发射 '+e.weapon+' · 剩余弹药 '+e.ammo;
+  if(e.kind==='shoot')return e.player+' 发射 '+e.weapon+(e.shots>1?' ×'+e.shots:'')
+    +' · 剩余弹药 '+e.ammo
+    +(e.locked?' · 锁定 '+e.locked:' · 未找到目标，直射')
+    +(e.passive?' · 被动 '+e.passive:'');
   if(e.kind==='empty')return e.player+' 的 '+e.weapon+' 没有弹药，改为空手攻击';
-  if(e.kind==='dummy')return '木桩被打碎，掉落 '+e.weapon;
   if(e.kind==='hit')return e.player+' 命中 '+e.target+' · 距离 '+e.distance+' · 对方生命值 '+e.hp+' · 当前 '+e.score+' 分';
   if(e.kind==='upgrade_offer')return e.player+' 击倒 '+e.target+' · 获得强化选择';
   if(e.kind==='upgrade')return e.player+' 选择 '+e.label+' '+e.stack+'/'+(e.maximum||4);
@@ -507,14 +640,20 @@ async function initTeacher(){
 (async()=>{
  try{
   const info=await request('/api/info');
-  roles=info.roles;teams=info.teams;limit=info.limit;buildRoles();
+  roles=info.roles;teams=info.teams;limit=info.limit;
+  staticTables=info.static||staticTables;
+  passives=info.passives||[];skillBook=info.skills||[];buildRoles();
   for(const [id,name] of Object.entries(teams)){
     const option=document.createElement('option');option.value=id;option.textContent=name;$('team').append(option);
   }
  }catch{connectNotice('页面未连上本机服务。请确认开房窗口还在。')}
  if(playerPage)initPlayer();
  if(teacher)initTeacher();
-  if(location.pathname==='/screen')document.body.classList.add('clean');
- startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,frame:()=>({player,players,state,reached,floats})});
+ if(location.pathname==='/screen')document.body.classList.add('clean');
+ // ?codex 直接打开图鉴，方便课堂投屏或自动化核对画面。
+ if(new URLSearchParams(location.search).has('codex')){initCodex();codexPanel.hidden=false}
+ startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,staticTables,
+  showNames:()=>$('names').checked,onError:connectNotice,
+  frame:()=>({player,players,state,reached,floats})});
  poll();
 })();

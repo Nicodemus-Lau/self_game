@@ -1,9 +1,13 @@
 """HTTP 路由、参数校验与课堂访问规则。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json, socket, time, unicodedata
+import hashlib, json, socket, time, unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
-from config import ROLES, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS, TEAMS, TEAM_CAPACITY
+from config import (ROLES, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS, TEAMS,
+                    TEAM_CAPACITY, PASSIVES)
+from rules.skills import SKILLS, SKILL_COLORS, FX_COLORS, SKILL_INFO
+from rules.weapons import WEAPONS, SKINS, PASSIVES as WEAPON_PASSIVES
+from rules.upgrades import COLORS, GLYPHS
 from room import json_bytes
 ROOT = Path(__file__).resolve().parent
 
@@ -42,6 +46,21 @@ def handler_class(arena, addresses):
     }
     static = {url: ((ROOT / relative).read_bytes(), mime)
               for url, (relative, mime) in files.items()}
+    # 不变的查表只在开房时算一次，经 /api/info 下发；状态包不再重复携带。
+    static_tables = {
+        "weapons": {"skins": SKINS,
+                    "names": {key: w["name"] for key, w in WEAPONS.items()},
+                    "mag": {key: w.get("ammo", 0) for key, w in WEAPONS.items()},
+                    "passives": WEAPON_PASSIVES},
+        "skills": {"names": {i: [s["q"]["name"], s["e"]["name"]]
+                             for i, s in enumerate(SKILLS)},
+                   "fx_colors": FX_COLORS, "skill_colors": SKILL_COLORS,
+                   "info": SKILL_INFO},
+        "upgrades": {"colors": COLORS, "glyphs": GLYPHS},
+    }
+    # 图片允许浏览器缓存并用 304 复用；新电脑加入/页面刷新不再重复传 228KB 图片。
+    etags = {url: hashlib.sha1(payload).hexdigest()[:16]
+             for url, (payload, _) in static.items() if url.startswith("/assets/")}
     local_names = {"127.0.0.1", "localhost", *detect_ipv4(), *addresses}
     teachers_only = {"/teacher", "/api/log", "/api/mode", "/api/room", "/api/clear"}
 
@@ -74,16 +93,20 @@ def handler_class(arena, addresses):
                 return False
             return True
 
-        def reply(self, status, data, media="application/json; charset=utf-8"):
+        def reply(self, status, data, media="application/json; charset=utf-8",
+                  cache="no-store", etag=None):
             payload = data if isinstance(data, bytes) else json_bytes(data)
             try:
                 self.send_response(status)
                 self.send_header("Content-Type", media)
                 self.send_header("Content-Length", str(len(payload)))
-                self.send_header("Cache-Control", "no-store")
+                self.send_header("Cache-Control", cache)
+                if etag:
+                    self.send_header("ETag", '"'+etag+'"')
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
-                self.wfile.write(payload)
+                if status != 304:
+                    self.wfile.write(payload)
             except (ConnectionError, TimeoutError):
                 self.close_connection = True
 
@@ -92,7 +115,13 @@ def handler_class(arena, addresses):
             if not self.available(path):
                 return
             if path in static:
-                self.reply(200, *static[path])
+                payload, mime = static[path]
+                tag = etags.get(path)
+                cache = "public, max-age=600" if tag else "no-store"
+                if tag and self.headers.get("If-None-Match") == '"'+tag+'"':
+                    self.reply(304, b"", media=mime, cache=cache, etag=tag)
+                else:
+                    self.reply(200, payload, media=mime, cache=cache, etag=tag)
             elif path == "/api/state":
                 self.reply(200, arena._payload)
             elif path == "/api/log":
@@ -100,7 +129,17 @@ def handler_class(arena, addresses):
                     payload = list(arena.log)
                 self.reply(200, {"events": payload})
             elif path == "/api/info":
-                self.reply(200, {"roles": ROLES, "limit": MAX_PLAYERS, "round": MATCH_SECONDS, "teams": TEAMS, "teamCapacity": TEAM_CAPACITY})
+                # 选角页要显示的被动与技能，字段由服务端裁剪，前端只负责展示。
+                passives = [{k: item[k] for k in ("name", "desc", "hint")} for item in PASSIVES]
+                fields = ("name", "cd", "hint", "fx", "damage")
+                skills = [{"q": {k: entry["q"][k] for k in fields},
+                           "e": {k: entry["e"][k] for k in fields}}
+                          for entry in SKILLS]
+                self.reply(200, {"roles": ROLES, "limit": MAX_PLAYERS, "round": MATCH_SECONDS,
+                                 "teams": TEAMS, "teamCapacity": TEAM_CAPACITY,
+                                 "passives": passives, "skills": skills,
+                                 "skillColors": SKILL_COLORS, "weaponCount": len(WEAPONS),
+                                 "static": static_tables})
             elif path == "/api/room":
                 self.reply(200, {"urls":[f"http://{ip}:{self.server.server_port}/" for ip in addresses]})
             else:

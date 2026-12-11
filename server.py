@@ -10,12 +10,13 @@ def main():
     cli.add_argument("--lan-ip", type=ipaddress.IPv4Address, help="指定教师电脑连接路由器的网卡 IPv4")
     cli.add_argument("--loopback", action="store_true", help="单机双窗口预演")
     cli.add_argument("--open", action="store_true", help="打开教师台")
-    cli.add_argument("--no-crates", action="store_true", help="关闭箱子示例，留给学生实现")
+    cli.add_argument("--no-crates", "--no-loot", dest="no_loot", action="store_true",
+                     help="关闭每 10 秒的武器补给，留给学生实现")
     args = cli.parse_args()
     if not 1 <= args.port <= 65535:
         cli.error("端口须在 1 到 65535 之间。")
     addresses = [] if args.loopback else ([str(args.lan_ip)] if args.lan_ip else detect_ipv4())
-    arena, stopping = Arena(make_features(args.no_crates)), threading.Event()
+    arena, stopping = Arena(make_features(args.no_loot)), threading.Event()
 
     def simulate():
         last = time.monotonic()

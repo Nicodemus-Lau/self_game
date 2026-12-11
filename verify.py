@@ -8,27 +8,28 @@ from player import Player
 from room import Arena
 from rules.combat import apply_damage
 from rules.features import make_features
-from rules.loot import CrateRule
-from rules.skills import SkillsRule
+from rules.loot import LootRule
+from rules.skills import SkillsRule, SKILLS, FX_COLORS, SKILL_COLORS, SKILL_INFO
 from rules.upgrades import UpgradeRule
-from rules.weapons import WEAPONS, MELEE, RANGED, WeaponsRule, MIN_MELEE_DAMAGE
+from rules.weapons import WEAPONS, MELEE, RANGED, SKINS, PASSIVES, WeaponsRule, MIN_MELEE_DAMAGE
+from rules.combat import nearest_enemy
 from web import ArenaServer, handler_class
 
 
 def make_arena(count=2, same_team=False, rng=42):
-    """固定随机种子 + 手工时钟，三个机制都注册。"""
-    crates, arms, skills, upgrades = (CrateRule(random.Random(rng)),
-                                      WeaponsRule(random.Random(rng + 1)),
-                                      SkillsRule(),
-                                      UpgradeRule(random.Random(rng + 2)))
-    arena = Arena([crates, arms, skills, upgrades])
+    """固定随机种子 + 手工时钟，四个机制都注册。"""
+    loot, arms, skills, upgrades = (LootRule(random.Random(rng)),
+                                    WeaponsRule(random.Random(rng + 1)),
+                                    SkillsRule(),
+                                    UpgradeRule(random.Random(rng + 2)))
+    arena = Arena([loot, arms, skills, upgrades])
     tokens = []
     for i in range(count):
         token, _ = arena.join("学员" + str(i), i % 6, 0, 1 if same_team else i + 1)
         tokens.append(token)
     arena.set_mode("match", 0)
-    crates.next_spawn = 999          # 测试自己摆放木桩，避免自动刷新干扰
-    return arena, crates, arms, upgrades, tokens
+    loot.next_drop = 10 ** 9          # 测试自己摆放补给，避免自动刷新干扰
+    return arena, loot, arms, upgrades, tokens
 
 
 def swing(arena, token, seq, t, x=None, y=None):
@@ -84,26 +85,39 @@ class Checks(unittest.TestCase):
         self.assertGreater(serpent.move_speed(), Player(92, "基线", 0, 0, 0).move_speed())
         self.assertGreater(serpent.dash_distance(), 105)
 
-    def test_dummy_and_weapons(self):
-        a, crates, arms, _, tokens = make_arena(1)
+    def test_loot_and_weapons(self):
+        # 没有木桩：补给规则只产武器，按 10 秒一把的固定节奏刷新。
+        a, loot, arms, _, tokens = make_arena(1)
         x = a.players[tokens[0]]
-        crates.items = [{"type": "dummy", "x": 300, "y": 300, "hp": 3}]
-        for i, t in enumerate((1.0, 1.6, 2.2), 1):
-            swing(a, tokens[0], i, t, 300, 300)
-        self.assertTrue(any(e["kind"] == "dummy" for e in a.log))
-        self.assertIn(x.weapon, WEAPONS)  # 掉落随即被站在原地的人拾取
+        self.assertFalse(hasattr(loot, "damage_dummy"))
+        self.assertEqual(loot.snapshot()["items"], [])
+        loot.next_drop = 1.0
+        loot.tick(a, 1.0, 0)
+        items = loot.snapshot()["items"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["type"], "weapon")
+        self.assertIn(items[0]["weapon"], WEAPONS)
+        self.assertTrue(items[0]["passive"])
+        self.assertEqual(loot.snapshot()["interval"], 10.0)
+        # 再推 10 秒掉第二把，倒计时重新回到 10 秒。
+        loot.next_drop = 11.0
+        loot.tick(a, 11.0, 0)
+        self.assertEqual(len(loot.snapshot()["items"]), 2)
+        self.assertAlmostEqual(loot.snapshot()["next"], 10.0, delta=.01)
 
-        # 拾取飞镖：dmg 40、ammo 8，8 发后回落到空手 34。
+        # 拾取长弓：dmg 42、ammo 6，6 发后回落到空手 34。
         x.weapon, x.ammo = "", 0
-        crates.items = [{"type": "weapon", "x": 300, "y": 300,
-                         "weapon": "dart", "expires": 99}]
+        x.x, x.y = 300, 300
+        loot.items = [{"type": "weapon", "weapon": "bow", "x": 300, "y": 300,
+                       "expires": 99}]
         a.step(2.8, 0)
-        self.assertEqual((x.weapon, x.ammo), ("dart", 8))
-        self.assertEqual(x.attack_damage(kind="ranged"), 40)
+        self.assertEqual((x.weapon, x.ammo), ("bow", 6))
+        self.assertTrue(any(e["kind"] == "pickup" and e.get("passive") for e in a.log))
+        self.assertEqual(x.attack_damage(kind="ranged"), 42)
         a.publish(2.8)
-        self.assertEqual(json.loads(a._payload)["players"][0][11], 40)
-        for i in range(8):
-            swing(a, tokens[0], 10 + i, 3.2 + i * .5, 300, 300)
+        self.assertEqual(json.loads(a._payload)["players"][0][11], 42)
+        for i in range(6):
+            swing(a, tokens[0], 10 + i, 3.2 + i * .7, 300, 300)
         self.assertEqual(x.ammo, 0)
         swing(a, tokens[0], 30, 8.0, 300, 300)
         self.assertTrue(any(e["kind"] == "empty" for e in a.log))
@@ -117,6 +131,87 @@ class Checks(unittest.TestCase):
         x.upgrade_damage, x.weapon, x.ammo = 6, "sword", 3
         x.spawn(9.0)
         self.assertEqual((x.weapon, x.ammo, x.upgrade_damage), ("", 0, 6))
+
+    def test_weapon_passives(self):
+        # 12 把武器 12 种 art、12 条被动；被动名与说明由服务端唯一提供。
+        self.assertEqual(len(WEAPONS), 12)
+        self.assertEqual(len({w["art"] for w in WEAPONS.values()}), 12)
+        self.assertEqual(set(PASSIVES), set(WEAPONS))
+        for key, spec in WEAPONS.items():
+            self.assertTrue({"name", "hint"} <= set(spec["passive"]))
+            self.assertEqual(SKINS[key]["art"], spec["art"])
+
+        a, loot, arms, _, tokens = make_arena(2)
+        p, foe = (a.players[t] for t in tokens)
+        p.x, p.y, p.facing = 300, 300, 1
+        foe.x, foe.y, foe.hp, foe.shield_until = 360, 300, 100, 0
+
+        # 铁剑「连斩」：同一目标连击叠加伤害。
+        class Target:
+            id = foe.id
+        p.weapon, p.ammo = "sword", 0
+        p.combo_target, p.combo_count = foe.id, 0
+        first = p.attack_damage(Target())
+        p.combo_count = 2
+        self.assertGreater(p.attack_damage(Target()), first)
+        # 长枪「长驱」加攻击距离；匕首「迅捷」加攻速、移速。
+        spear_range = None
+        p.weapon = "spear"
+        spear_range = p.attack_radius()
+        p.weapon = ""
+        self.assertGreater(spear_range, p.attack_radius())
+        p.weapon = "dagger"
+        dagger_cd = p.attack_cooldown()
+        dagger_speed = p.move_speed(0)
+        p.weapon = "sword"
+        self.assertLess(dagger_cd, p.attack_cooldown())
+        p.weapon = ""
+        self.assertGreater(dagger_speed, p.move_speed(0))
+        # 短棍「格挡」减伤，可被战斧「破甲」无视。
+        p.weapon = "staff"
+        p.upgrade_armor = 0
+        p.role = 0
+        p.shield_until = 0
+        self.assertEqual(p.take_damage(20), 15)
+        self.assertEqual(p.take_damage(20, pierce=True), 20)
+        p.weapon = "axe"
+        self.assertEqual(p.take_damage(20), 20)
+        # 飞镖「回收」：有概率不消耗弹药。
+        p.weapon, p.ammo = "dart", 8
+        original_random = random.random
+        try:
+            random.random = lambda: 0.0
+            self.assertFalse(p.spends_ammo())
+            random.random = lambda: 0.99
+            self.assertTrue(p.spends_ammo())
+        finally:
+            random.random = original_random
+        # 长弓「远射」加射程；手里剑「双发」一次两枚；弩「穿透」写进投射物。
+        p.weapon, p.ammo = "bow", 6
+        self.assertGreater(p.attack_range(), WEAPONS["bow"]["range"])
+        p.weapon, p.ammo = "shuriken", 12
+        self.assertEqual(p.shot_count(), 2)
+        p.weapon, p.ammo = "crossbow", 4
+        arms.reset(0)
+        arms.spawn(p, 0, "crossbow", angle=0, target=foe.id)
+        self.assertEqual(arms.shots[0]["pierce"], 1)
+        p.weapon, p.ammo = "javelin", 3
+        arms.spawn(p, 0, "javelin", angle=0, target=foe.id)
+        self.assertTrue(arms.shots[-1]["break_shield"])
+        self.assertEqual(arms.shots[-1]["knock"], 60)
+        # 投石「溅射」半径按被动放大。
+        p.weapon, p.ammo = "sling", 10
+        arms.spawn(p, 0, "sling", angle=0, target=foe.id)
+        self.assertGreater(arms.shots[-1]["splash"], WEAPONS["sling"]["splash_radius"])
+
+        # 一次出手真的射出两发，事件里带 ×2 与被动名。
+        p.weapon, p.ammo, p.x, p.facing = "shuriken", 12, 300, 1
+        foe.x, foe.y, foe.shield_until, foe.invuln_until, foe.hp = 470, 300, 0, 0, 100
+        arms.reset(1.0)
+        a.submit(tokens[0], 1, 0, 0, True, 1.0)
+        a.step(1.0, 0)
+        self.assertEqual(len(arms.shots), 2)
+        self.assertTrue(any(e["kind"] == "shoot" and e.get("shots") == 2 for e in a.log))
 
     def test_skills(self):
         def skill_rule(arena):
@@ -138,7 +233,7 @@ class Checks(unittest.TestCase):
         a.publish(1.1)
         cd = json.loads(a._payload)["features"]["skills"]["cd"]
         self.assertGreater(dict(cd)[actor.id][0], 0)
-        self.assertEqual(json.loads(a._payload)["features"]["skills"]["names"]["0"][0], "连环腿")
+        self.assertEqual(SKILLS[actor.role]["q"]["name"], "连环腿")
 
         # 突进不越界；昏迷期间不能移动或施法。
         a, _, _, _, tokens = make_arena(2)
@@ -335,12 +430,118 @@ class Checks(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_weapon_visuals_and_lock(self):
+        # 武器扩到 12 把，近战/远程各半；铁律仍成立。
+        self.assertEqual(len(WEAPONS), 12)
+        self.assertEqual((len(MELEE), len(RANGED)), (6, 6))
+        self.assertLess(max(WEAPONS[k]["damage"] for k in RANGED), MIN_MELEE_DAMAGE)
+        self.assertEqual(set(SKINS), set(WEAPONS))
+        for key, skin in SKINS.items():
+            self.assertTrue({"name", "short", "kind", "art", "tint", "ammo"} <= set(skin))
+            self.assertEqual(skin["kind"], WEAPONS[key]["kind"])
+
+        # 快照只发会变的手持数据与锁定准星；外观表在 /api/info 的静态表里。
+        a, loot, arms, _, tokens = make_arena()
+        x, y = (a.players[t] for t in tokens)
+        x.weapon, x.ammo = "bow", 6
+        a.publish(0)
+        snap = json.loads(a._payload)["features"]["weapons"]
+        self.assertEqual(set(snap), {"shots", "self", "locks"})
+        self.assertIn([x.id, "bow", 6], snap["self"])
+        self.assertEqual(len(json.loads(a._payload)["fx"][0]) if json.loads(a._payload)["fx"] else 8, 8)
+
+        # 补给快照带 art/tint/被动名，前端不必抄形状。
+        loot.items = [{"type": "weapon", "weapon": "hammer", "x": 300, "y": 300,
+                       "expires": 99}]
+        item = loot.snapshot()["items"][0]
+        self.assertEqual((item["art"], item["tint"]), (SKINS["hammer"]["art"], SKINS["hammer"]["tint"]))
+        self.assertEqual(item["passive"], PASSIVES["hammer"]["name"])
+        self.assertIn("next", loot.snapshot())
+
+        # 锁敌：算出朝最近敌人的角度，不再水平直飞；快照下发目标坐标准星。
+        x.x, x.y, x.facing = 300, 300, 1
+        y.x, y.y, y.shield_until, y.invuln_until = 520, 240, 0, 0
+        target, angle, dist = nearest_enemy(x, list(a.players.values()), 560, 1.0)
+        self.assertIs(target, y)
+        self.assertLess(angle, 0)              # 目标在右上方
+        arms.spawn(x, 1.0, "bow", angle=angle, target=y.id)
+        shot = arms.shots[0]
+        self.assertEqual(shot["target"], y.id)
+        self.assertAlmostEqual(shot["vx"]**2 + shot["vy"]**2, WEAPONS["bow"]["speed"]**2, delta=1)
+        self.assertLess(shot["vy"], 0)
+        a.publish(1.0)
+        self.assertIn([round(y.x), round(y.y)], json.loads(a._payload)["features"]["weapons"]["locks"])
+
+        # 同组不在锁定候选里。
+        self.assertIsNone(nearest_enemy(x, [x], 560, 1.0)[0])
+
+        # 闪避无敌帧：dash 之后短窗口内投射物穿过，不掉血。
+        a2, _, arms2, _, tk2 = make_arena()
+        p, q = (a2.players[t] for t in tk2)
+        p.weapon, p.ammo = "dart", 8
+        p.x, p.y, p.facing = 300, 300, 1
+        q.x, q.y, q.shield_until, q.invuln_until, q.hp = 500, 282, 0, 0, 100
+        a2.submit(tk2[1], 1, 0, 0, False, 1.0, dash=True)
+        a2.step(1.0, .02)
+        self.assertGreater(q.invuln_until, 1.0)
+        arms2.spawn(p, 1.0, "dart")
+        for i in range(1, 8):
+            arms2.tick(a2, 1.0 + i * .03, .03)
+        self.assertEqual(q.hp, 100)
+
+        # 高速投射物不穿模：45ms 一帧走 49px，细分推进后仍能命中。
+        a3, _, arms3, _, tk3 = make_arena()
+        p3, q3 = (a3.players[t] for t in tk3)
+        p3.x, p3.y, p3.facing = 300, 300, 1
+        q3.x, q3.y, q3.hp = 360, 282, 100
+        q3.shield_until = q3.invuln_until = 0
+        arms3.spawn(p3, 0, "javelin", angle=0, target=q3.id)
+        for i in range(1, 8):
+            arms3.tick(a3, i * .045, .045)
+        self.assertLess(q3.hp, 100)
+
+    def test_skill_animations_and_hit_floats(self):
+        # 12 个技能各有一种施法动画类别，颜色表覆盖全部。
+        self.assertEqual(len(SKILLS), 6)
+        fxs = {role[slot]["fx"] for role in SKILLS for slot in ("q", "e")}
+        names = {role[slot]["name"] for role in SKILLS for slot in ("q", "e")}
+        self.assertEqual(fxs, set(FX_COLORS))
+        self.assertEqual(names, set(SKILL_COLORS))
+        self.assertEqual(len(fxs), 12)                 # 12 个技能 12 套独立动画
+        self.assertEqual(set(SKILL_INFO), names)
+
+        a, _, _, _, tokens = make_arena()
+        x, y = (a.players[t] for t in tokens)
+        x.x, x.y, x.facing = 300, 300, 1
+        y.x, y.y, y.hp, y.shield_until, y.invuln_until = 470, 300, 100, 0, 0
+        x.skill = 0                            # 梁小岚 Q 连环腿：dash:120 后 cone 命中前方
+        a.step(1.0, 0)
+        fx = json.loads(a._payload)["fx"]
+        cast = [e for e in fx if e[0] == "skill_chain_kick"]
+        self.assertTrue(cast)
+        self.assertEqual(cast[0][6], "连环腿")   # 施法特效带技能名
+        hit = [e for e in fx if e[0] == "skill_hit"]
+        self.assertTrue(hit)
+        self.assertEqual(hit[0][6], "连环腿")
+        self.assertGreater(hit[0][7], 0)         # 命中特效带真实伤害
+        self.assertTrue(all(len(e) == 8 for e in fx))
+        self.assertEqual(SKILL_INFO["连环腿"]["damage"], 30)
+        self.assertEqual(SKILL_INFO["连环腿"]["fx"], "chain_kick")
+        self.assertEqual(FX_COLORS["chain_kick"], "#ff8c79")
+        # 教师台事件带技能名与伤害。
+        self.assertTrue(any(e["kind"] == "skill_hit" and e["name"] == "连环腿"
+                            for e in a.log))
+
+        # --no-loot 时技能与武器照常注册，不依赖规则顺序。
+        self.assertEqual([r.key for r in make_features(True)],
+                         ["weapons", "skills", "upgrades"])
+
     def test_baseline(self):
         self.assertEqual(MATCH_SECONDS, 180)
         self.assertEqual([r.key for r in make_features(True)],
                          ["weapons", "skills", "upgrades"])
         self.assertEqual([r.key for r in make_features()],
-                         ["crates", "weapons", "skills", "upgrades"])
+                         ["loot", "weapons", "skills", "upgrades"])
 
         # 同组免伤：普攻不掉血，也不发强化。
         a, _, _, up, tokens = make_arena(2, same_team=True)
@@ -373,6 +574,24 @@ class Checks(unittest.TestCase):
         self.assertFalse(up.snapshot()["offers"])
         a.set_mode("move", 182.0)
         self.assertFalse(up.snapshot()["stacks"])
+
+        # /api/info 提供选角要显示的被动与 Q/E 技能（只有展示字段，不含实现细节）。
+        with ArenaServer(("127.0.0.1", 0), handler_class(Arena(), [])) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                req = Request(f"http://127.0.0.1:{server.server_port}/api/info")
+                with build_opener(ProxyHandler({})).open(req, timeout=8) as response:
+                    info = json.loads(response.read())
+                self.assertEqual(len(info["passives"]), 6)
+                self.assertEqual(len(info["skills"]), 6)
+                self.assertEqual(info["passives"][4]["name"], "厚皮")
+                self.assertEqual(info["skills"][0]["q"]["name"], "连环腿")
+                self.assertTrue({"name", "cd", "hint"} <= set(info["skills"][0]["e"]))
+                self.assertNotIn("ops", info["skills"][0]["q"])  # 不泄露实现细节
+            finally:
+                server.shutdown()
+                thread.join()
 
         # 30 人并发加入仍成功。
         b = Arena()

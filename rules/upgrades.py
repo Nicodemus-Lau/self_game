@@ -190,6 +190,5 @@ class UpgradeRule:
             ],
             "stacks": [[player_id, [[key, count] for key, count in sorted(levels.items())]]
                        for player_id, levels in sorted(self.stacks.items()) if levels],
-            "colors": dict(COLORS),
-            "glyphs": dict(GLYPHS),
+            # colors/glyphs 是静态表，走 /api/info 一次下发。
         }

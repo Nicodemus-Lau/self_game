@@ -1,24 +1,89 @@
-"""武器表与投射物规则。数值集中，铁律：远程单发伤害必须低于近战最低值。"""
+"""武器表、武器被动、掉落外观与投射物规则。
+
+铁律：远程单发伤害必须低于近战最低值，保证远程靠射程、近战靠伤害。
+每把武器都有自己的 art（前端建模用）与 passive（服务端结算 + 前端展示），
+数值只在本文件定义一次。
+"""
 import math
 import random
 from types import SimpleNamespace
 
-
-# 近战：伤害高、无弹药、有近身距离风险；远程：单发低于近战最低 46。
+# art 是前端建模类别（12 把各不相同），tint 是主色，passive 同时用于结算与说明文案。
 WEAPONS = {
-    "sword":    {"name": "铁剑", "short": "剑", "kind": "melee",  "damage": 50, "cooldown": .62, "radius": 1.0},
-    "staff":    {"name": "短棍", "short": "棍", "kind": "melee",  "damage": 46, "cooldown": .52, "radius": 1.2},
-    "hammer":   {"name": "重锤", "short": "锤", "kind": "melee",  "damage": 58, "cooldown": .85, "radius": 1.05},
-    "dart":     {"name": "飞镖", "short": "镖", "kind": "ranged", "damage": 40, "ammo": 8,  "speed": 700,  "cooldown": .45, "range": 520},
-    # 原始提案写 46，与「远程必须严格小于近战最低 46」冲突，按铁律下调到 44。
-    "crossbow": {"name": "弩",   "short": "弩", "kind": "ranged", "damage": 44, "ammo": 4,  "speed": 1000, "cooldown": .90, "range": 620},
-    "sling":    {"name": "投石", "short": "石", "kind": "ranged", "damage": 36, "ammo": 10, "speed": 520,  "cooldown": .70, "range": 460,
-                 "splash_radius": 34, "splash_ratio": .6},
+    "sword": {
+        "name": "铁剑", "short": "剑", "kind": "melee", "damage": 50, "cooldown": .62,
+        "radius": 1.0, "art": "sword", "tint": "#cfe4ff",
+        "passive": {"key": "combo", "name": "连斩", "combo": .07, "max": 3,
+                    "hint": "连续命中同一目标，每次 +7% 伤害（最多 3 层）"}},
+    "staff": {
+        "name": "短棍", "short": "棍", "kind": "melee", "damage": 46, "cooldown": .52,
+        "radius": 1.2, "art": "staff", "tint": "#d9b078",
+        "passive": {"key": "block", "name": "格挡", "flat": 5,
+                    "hint": "持棍时受到伤害 -5（最低 4）"}},
+    "hammer": {
+        "name": "重锤", "short": "锤", "kind": "melee", "damage": 58, "cooldown": .85,
+        "radius": 1.05, "art": "hammer", "tint": "#b8c4d8",
+        "passive": {"key": "bonebreak", "name": "碎骨", "slow": .30, "dur": 1.2,
+                    "hint": "命中使目标减速 30%，持续 1.2 秒"}},
+    "spear": {
+        "name": "长枪", "short": "枪", "kind": "melee", "damage": 48, "cooldown": .70,
+        "radius": 1.35, "art": "spear", "tint": "#ffd275",
+        "passive": {"key": "reach", "name": "长驱", "reach": .25,
+                    "hint": "攻击距离 +25%"}},
+    "axe": {
+        "name": "战斧", "short": "斧", "kind": "melee", "damage": 54, "cooldown": .90,
+        "radius": 1.0, "art": "axe", "tint": "#ff9c5c",
+        "passive": {"key": "sunder", "name": "破甲", "pierce": True, "bonus": 6,
+                    "hint": "无视减伤与格挡，并额外 +6 伤害"}},
+    "dagger": {
+        "name": "匕首", "short": "匕", "kind": "melee", "damage": 46, "cooldown": .40,
+        "radius": 0.9, "art": "dagger", "tint": "#a8e0ff",
+        "passive": {"key": "swift", "name": "迅捷", "haste": .18, "speed": .06,
+                    "hint": "攻击间隔 -18%，移速 +6%"}},
+    "dart": {
+        "name": "飞镖", "short": "镖", "kind": "ranged", "damage": 40, "ammo": 8,
+        "speed": 700, "cooldown": .45, "range": 520, "art": "dart", "tint": "#ffe28a",
+        "passive": {"key": "recover", "name": "回收", "thrift": .25,
+                    "hint": "25% 概率不消耗弹药"}},
+    "crossbow": {
+        "name": "弩", "short": "弩", "kind": "ranged", "damage": 44, "ammo": 4,
+        "speed": 1000, "cooldown": .90, "range": 620, "art": "crossbow", "tint": "#c69cff",
+        "passive": {"key": "pierce", "name": "穿透", "pierce": 1, "bonus": 0,
+                    "hint": "贯穿第一个目标后继续飞行"}},
+    "sling": {
+        "name": "投石", "short": "石", "kind": "ranged", "damage": 36, "ammo": 10,
+        "speed": 520, "cooldown": .70, "range": 460, "art": "sling", "tint": "#8fe3c0",
+        "splash_radius": 34, "splash_ratio": .6,
+        "passive": {"key": "splash", "name": "溅射", "splash": 1.4, "ratio": .65,
+                    "hint": "溅射半径 +40%，溅射伤害 65%"}},
+    "bow": {
+        "name": "长弓", "short": "弓", "kind": "ranged", "damage": 42, "ammo": 6,
+        "speed": 820, "cooldown": .60, "range": 560, "art": "bow", "tint": "#6ee0ae",
+        "passive": {"key": "farsight", "name": "远射", "range": .25,
+                    "hint": "射程 +25%，可以锁定更远的目标"}},
+    "shuriken": {
+        "name": "手里剑", "short": "镖", "kind": "ranged", "damage": 34, "ammo": 12,
+        "speed": 900, "cooldown": .35, "range": 440, "art": "shuriken", "tint": "#62baff",
+        "passive": {"key": "twin", "name": "双发", "shots": 2, "spread": .09,
+                    "hint": "一次射出 2 枚，呈小角度扇面"}},
+    "javelin": {
+        "name": "标枪", "short": "标", "kind": "ranged", "damage": 45, "ammo": 3,
+        "speed": 1100, "cooldown": .85, "range": 680, "art": "javelin", "tint": "#ff8c79",
+        "passive": {"key": "impale", "name": "贯穿冲击", "knock": 60, "break_shield": True,
+                    "hint": "命中击退 60 并破除护盾"}},
 }
 MELEE = [key for key, w in WEAPONS.items() if w["kind"] == "melee"]
 RANGED = [key for key, w in WEAPONS.items() if w["kind"] == "ranged"]
 MIN_MELEE_DAMAGE = min(WEAPONS[key]["damage"] for key in MELEE)
 assert max(WEAPONS[key]["damage"] for key in RANGED) < MIN_MELEE_DAMAGE
+
+# 前端画手持武器、掉落物、投射物用的只读外观表。12 个 art 互不相同。
+SKINS = {key: {"name": w["name"], "short": w["short"], "kind": w["kind"],
+               "art": w["art"], "tint": w["tint"], "ammo": w.get("ammo", 0)}
+         for key, w in WEAPONS.items()}
+# 图鉴/提示用的被动文本表，中文说明由服务端唯一提供。
+PASSIVES = {key: {"name": w["passive"]["name"], "hint": w["passive"]["hint"]}
+            for key, w in WEAPONS.items()}
 
 
 class WeaponsRule:
@@ -33,31 +98,43 @@ class WeaponsRule:
         self.now = now
         self._players = ()
 
-    def spawn(self, shooter, now, weapon):
-        spec = WEAPONS[weapon]
-        if shooter.facing < 0:
-            vx, angle = -spec["speed"], math.pi
-        else:
-            vx, angle = spec["speed"], 0.0
+    def _launch(self, shooter, now, weapon, damage, speed, left, angle,
+                target, splash, ratio, pierce, slow, slow_dur, knock,
+                break_shield, skill=False):
         self.shots.append({
             "x": shooter.x + shooter.facing * 18, "y": shooter.y - 18,
-            "vx": vx, "vy": 0.0, "angle": angle, "left": spec["range"],
-            "speed": spec["speed"], "damage": shooter.attack_damage(kind="ranged"),
+            "vx": math.cos(angle) * speed, "vy": math.sin(angle) * speed,
+            "angle": angle, "left": left, "speed": speed, "damage": damage,
             "owner": shooter.id, "team": shooter.team, "role": shooter.role,
-            "name": shooter.name, "weapon": weapon,
-            "splash": spec.get("splash_radius", 0), "ratio": spec.get("splash_ratio", 1),
+            "name": shooter.name, "weapon": weapon, "target": target,
+            "splash": splash, "ratio": ratio, "pierce": pierce,
+            "slow": slow, "slow_dur": slow_dur, "knock": knock,
+            "break_shield": break_shield, "skill": skill,
+            "hits": set(), "dodged": set(), "born": now,
         })
 
-    def bolt(self, shooter, now, damage, speed, range, weapon="dart"):
+    def spawn(self, shooter, now, weapon, angle=None, target=None):
+        """发射一发投射物。angle 为锁敌方向（弧度），None 时退回朝 facing 水平射。
+
+        武器被动在发射时结算：穿透、减速、击退、破盾、溅射都写进这一发子弹。
+        """
+        spec = WEAPONS[weapon]
+        passive = spec.get("passive") or {}
+        if angle is None:
+            angle = math.pi if shooter.facing < 0 else 0.0
+        damage = shooter.attack_damage(kind="ranged")
+        splash = spec.get("splash_radius", 0) * passive.get("splash", 1)
+        ratio = spec.get("splash_ratio", 0) * passive.get("ratio", 1)
+        self._launch(shooter, now, weapon, damage, spec["speed"], spec["range"], angle,
+                     target, splash, ratio, passive.get("pierce", 0),
+                     passive.get("slow", 0), passive.get("dur", 0),
+                     passive.get("knock", 0), bool(passive.get("break_shield")))
+
+    def bolt(self, shooter, now, damage, speed, range, weapon="dart", target=None):
         """技能 bolt 原语复用投射物推进与碰撞，伤害由技能表给出。"""
-        vx = -speed if shooter.facing < 0 else speed
-        self.shots.append({
-            "x": shooter.x + shooter.facing * 18, "y": shooter.y - 18,
-            "vx": vx, "vy": 0.0, "angle": math.pi if shooter.facing < 0 else 0.0,
-            "left": range, "speed": speed, "damage": damage,
-            "owner": shooter.id, "team": shooter.team, "role": shooter.role,
-            "name": shooter.name, "weapon": weapon, "splash": 0, "ratio": 1,
-        })
+        angle = math.pi if shooter.facing < 0 else 0.0
+        self._launch(shooter, now, weapon, damage, speed, range, angle, target,
+                     0, 1, 0, 0, 0, 0, False, skill=True)
 
     def drop_player(self, player_id):
         self.shots = [shot for shot in self.shots if shot["owner"] != player_id]
@@ -66,55 +143,86 @@ class WeaponsRule:
         from rules.combat import apply_damage  # 延后导入，避免与 combat 循环依赖
         self.now = now
         alive = []
-        dummy_rule = next((r for r in arena.features if hasattr(r, "damage_dummy")), None)
         for shot in self.shots:
-            advance = shot["speed"] * dt
-            shot["x"] += shot["vx"] * dt
-            shot["y"] += shot["vy"] * dt
-            shot["left"] -= advance
-            if shot["left"] <= 0 or not (40 <= shot["x"] <= 1560 and 30 <= shot["y"] <= 790):
-                continue
-            owner = next((p for p in arena.players.values() if p.id == shot["owner"]), None)
-            actor = owner or SimpleNamespace(id=shot["owner"], team=shot["team"],
-                                             role=shot["role"], name=shot["name"],
-                                             combo_target=None, combo_count=0)
-            hit = False
-            for target in arena.players.values():
-                if target.team == shot["team"] or not target.hp:
-                    continue  # 同组穿透，倒地目标不结算
-                if now < target.invuln_until or now < target.shield_until:
-                    continue
-                if math.hypot(target.x - shot["x"], target.y - shot["y"]) > 18:
-                    continue
-                apply_damage(arena, actor, target, shot["damage"], now, kind="ranged")
-                hit = True
-                if shot["splash"]:
-                    for other in arena.players.values():
-                        if other is target or other.team == shot["team"] or not other.hp:
-                            continue
-                        if math.hypot(other.x - shot["x"], other.y - shot["y"]) <= shot["splash"]:
-                            apply_damage(arena, actor, other,
-                                         max(4, round(shot["damage"] * shot["ratio"])),
-                                         now, kind="splash")
-                break
-            if not hit and dummy_rule and dummy_rule.damage_dummy(
-                    arena, shot["x"], shot["y"], 16, now, 1):
-                hit = True
-            if not hit:
+            total = shot["speed"] * dt
+            # 细分推进：1100 速度的标枪在 45ms 一帧里会走 49px，一次跨过目标就穿模。
+            slices = max(1, math.ceil(total / 14)) if total else 1
+            consumed = False
+            for _ in range(slices):
+                shot["x"] += shot["vx"] * dt / slices
+                shot["y"] += shot["vy"] * dt / slices
+                shot["left"] -= total / slices
+                if shot["left"] <= 0 or not (40 <= shot["x"] <= 1560 and 30 <= shot["y"] <= 790):
+                    consumed = True
+                    break
+                if self._collide(arena, shot, now, apply_damage):
+                    consumed = True
+                    break
+            if not consumed:
                 alive.append(shot)
         self.shots = alive
+
+    def _collide(self, arena, shot, now, apply_damage):
+        """推进后的一次碰撞结算：命中、穿透、溅射、减速、击退、破盾和闪避提示。"""
+        owner = next((p for p in arena.players.values() if p.id == shot["owner"]), None)
+        actor = owner or SimpleNamespace(id=shot["owner"], team=shot["team"],
+                                         role=shot["role"], name=shot["name"],
+                                         combo_target=None, combo_count=0)
+        for target in arena.players.values():
+            if target.team == shot["team"] or not target.hp:
+                continue  # 同组穿透，倒地目标不结算
+            if target.id in shot["hits"]:
+                continue
+            if math.hypot(target.x - shot["x"], target.y - shot["y"]) > 20:
+                continue
+            if now < target.invuln_until or now < target.shield_until:
+                # 锁定弹可以被 K 闪避：无敌帧内子弹穿过去，只留一个「闪避」提示。
+                if target.id not in shot["dodged"]:
+                    shot["dodged"].add(target.id)
+                    arena.effect("dodge", now, target.x, target.y - 20,
+                                 target.role, shot["angle"], "闪避")
+                continue
+            if shot["break_shield"]:
+                target.shield_until = 0
+            apply_damage(arena, actor, target, shot["damage"], now,
+                         kind="ranged", armor_pierce=bool(shot["pierce"]))
+            shot["hits"].add(target.id)
+            if shot["slow"]:
+                target.slow_ratio = max(target.slow_ratio, shot["slow"])
+                target.slow_until = max(target.slow_until, now + shot["slow_dur"])
+            if shot["knock"]:
+                scale = max(1.0, math.hypot(shot["vx"], shot["vy"]))
+                target.x = max(70, min(1560, target.x + shot["vx"] / scale * shot["knock"]))
+                target.y = max(54, min(762, target.y + shot["vy"] / scale * shot["knock"]))
+            if shot["splash"]:
+                for other in arena.players.values():
+                    if other is target or other.team == shot["team"] or not other.hp:
+                        continue
+                    if math.hypot(other.x - shot["x"], other.y - shot["y"]) <= shot["splash"]:
+                        apply_damage(arena, actor, other,
+                                     max(4, round(shot["damage"] * shot["ratio"])),
+                                     now, kind="splash")
+            if shot["pierce"] > 0:
+                shot["pierce"] -= 1   # 穿透：继续飞，下一个目标还能命中
+            else:
+                return True
+        return False
 
     def on_round_end(self, arena, now):
         self.reset(now)
 
     def snapshot(self):
+        # 锁定准星：投射物飞行期间，在被锁目标的当前位置画标记。
+        by_id = {p.id: p for p in self._players}
+        marks = {(round(by_id[s["target"]].x), round(by_id[s["target"]].y))
+                 for s in self.shots if s.get("target") in by_id
+                 and by_id[s["target"]].hp}
+        # 只发每 tick 会变的数据。skins/names/mag 由 /api/info 一次下发。
         return {
-            "shots": [[round(s["x"]), round(s["y"]), round(s["angle"], 2), s["weapon"]]
-                      for s in self.shots],
+            "shots": [[round(s["x"]), round(s["y"]), round(s["angle"], 2), s["weapon"],
+                       s["pierce"], s["slow"] > 0, s["knock"] > 0] for s in self.shots],
             "self": [[p.id, p.weapon, p.ammo] for p in self._players],
-            # 名称与弹匣容量由服务端下发，前端不抄数值表。
-            "names": {key: w["name"] for key, w in WEAPONS.items()},
-            "mag": {key: w.get("ammo", 0) for key, w in WEAPONS.items()},
+            "locks": [[x, y] for x, y in sorted(marks)],
         }
 
     def bind(self, players):

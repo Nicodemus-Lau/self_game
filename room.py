@@ -2,7 +2,7 @@
 from collections import deque
 import json, math, secrets, threading, time
 from config import (WIDTH, HEIGHT, MAX_PLAYERS, TEAM_CAPACITY, TEAMS, ROLES, MODE_LABELS,
-    MATCH_SECONDS, PLAYER_TIMEOUT, PLAYER_SPEED, DASH_DISTANCE, DASH_COOLDOWN)
+    MATCH_SECONDS, PLAYER_TIMEOUT, PLAYER_SPEED, DASH_DISTANCE, DASH_COOLDOWN, DODGE_IFRAME)
 from player import Player
 from rules.combat import strike
 
@@ -31,8 +31,10 @@ class Arena:
         self.event_id += 1
         self.log.appendleft({"id": self.event_id, "kind": kind, **data})
 
-    def effect(self, kind, now, x, y, role, angle=0):
-        self.effects.append((kind, now, round(x), round(y), role, round(angle, 2)))
+    def effect(self, kind, now, x, y, role, angle=0, label="", damage=0):
+        # fx 前 6 项与旧协议一致；label/damage 供技能命中飘字使用，缺省为空。
+        self.effects.append((kind, now, round(x), round(y), role,
+                             round(angle, 2), label, damage))
 
     def expire(self, now):
         for token, participant in list(self.players.items()):
@@ -155,8 +157,11 @@ class Arena:
                 shift_x += dash_x * distance / dash_magnitude
                 shift_y += dash_y * distance / dash_magnitude
                 p.dash_ready_at = now + p.dash_cooldown()
+                # 闪避给一小段无敌窗口：锁定弹飞到时按 K 可躲开。
+                p.invuln_until = max(p.invuln_until, now + DODGE_IFRAME)
                 self.effect("dash", now, p.x, p.y-12, p.role, math.atan2(dash_y, dash_x))
-                self.event("dash", player=p.name, dx=dash_x, dy=dash_y)
+                self.event("dash", player=p.name, dx=dash_x, dy=dash_y,
+                           dodge=round(DODGE_IFRAME, 2))
             p.x = max(70, min(WIDTH - 70, p.x + shift_x))
             p.y = max(54, min(HEIGHT - 44, p.y + shift_y))
         for p in players:
@@ -182,15 +187,13 @@ class Arena:
         roster = [[p.id, p.name, p.role, round(p.x), round(p.y), p.hp, p.score,
                    p.facing, int(now < p.shield_until), p.team, p.bonus_damage,
                    p.attack_damage(), p.max_hp] for p in self.players.values()]
-        effects = [[kind, round(now-stamp,3), x, y, role, angle]
-                   for kind, stamp, x, y, role, angle in self.effects]
+        effects = [[kind, round(now-stamp,3), x, y, role, angle, label, damage]
+                   for kind, stamp, x, y, role, angle, label, damage in self.effects]
         for rule in self.features:
             bind = getattr(rule, "bind", None)
             if bind:
                 bind(list(self.players.values()))
         features = {rule.key: rule.snapshot() for rule in self.features}
-        if "crates" in features:
-            features["dummies"] = features["crates"]   # 数据契约别名，同一份快照
         self._payload = json_bytes({
             "rev": self.revision, "mode": self.mode, "players": roster, "fx": effects,
             "finished": self.finished,

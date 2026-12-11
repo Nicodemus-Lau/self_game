@@ -1,22 +1,31 @@
-"""普攻与统一伤害结算。同组免伤、护盾、击倒钩子只有这一处实现。"""
+"""普攻与统一伤害结算。同组免伤、护盾、击破与武器被动只有这一处实现。"""
 import math
 from config import DAMAGE, REJOIN_DELAY
 from rules.weapons import WEAPONS
 
 
-def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0):
-    """普攻、技能、投射物、溅射共用的唯一伤害入口。返回实际扣血量。"""
+def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0, label="",
+                 armor_pierce=False):
+    """普攻、技能、投射物、溅射共用的唯一伤害入口。返回实际扣血量。
+
+    label 是技能名（普通攻击为空）。技能命中会额外发一个带名字的命中特效，
+    让前端画出「独立动画伤害」飘字，而不是千篇一律的 -N。
+    armor_pierce 给战斧「破甲」使用：跳过目标的全部减伤。
+    """
     if target.team == attacker.team or not target.hp:
         return 0
     if now < target.invuln_until or now < target.shield_until:
         return 0
-    dealt = target.take_damage(raw, now)
+    dealt = target.take_damage(raw, now, pierce=armor_pierce)
     target.hp = max(0, target.hp - dealt)
     if kind == "melee" and hasattr(attacker, "combo_target"):
         attacker.combo_count = attacker.combo_count + 1 \
             if attacker.combo_target == target.id else 1
         attacker.combo_target = target.id
     arena.effect("hit", now, target.x, target.y - 25, attacker.role)
+    if label:
+        arena.effect("skill_hit", now, target.x, target.y - 25, attacker.role,
+                     0, label, dealt)
     if target.hp == 0:
         target.revive_at = now + REJOIN_DELAY
         if hasattr(attacker, "score"):
@@ -33,28 +42,59 @@ def apply_damage(arena, attacker, target, raw, now, kind="melee", distance=0):
                 hook(arena, attacker, target, now)
     arena.event("hit", player=attacker.name, target=target.name, hit_kind=kind,
                 distance=round(distance, 1), damage=dealt, hp=target.hp,
-                score=getattr(attacker, "score", 0))
+                score=getattr(attacker, "score", 0), label=label)
+    if label:
+        arena.event("skill_hit", player=attacker.name, target=target.name,
+                    name=label, damage=dealt)
     return dealt
+
+
+def nearest_enemy(shooter, players, reach, now):
+    """远程锁敌：选射程内最近的非同组存活目标；返回 (目标, 角度, 距离)。"""
+    best, best_d2 = None, reach ** 2
+    for other in players:
+        if other.team == shooter.team or not other.hp:
+            continue
+        if now < other.shield_until or now < other.invuln_until:
+            continue
+        d2 = (other.x - shooter.x) ** 2 + (other.y - (shooter.y - 18)) ** 2
+        if d2 <= best_d2:
+            best, best_d2 = other, d2
+    if best is None:
+        return None, (0.0 if shooter.facing > 0 else math.pi), reach
+    angle = math.atan2(best.y - (shooter.y - 18), best.x - shooter.x)
+    return best, angle, math.sqrt(best_d2)
 
 
 def strike(arena, p, players, now):
     if now < p.stun_until:
         return
     p.cooldown = now + p.attack_cooldown()
-    spec = WEAPONS.get(p.weapon) if p.weapon else None
-    if spec and spec["kind"] == "ranged":
-        if p.ammo > 0:
+    spec = p.weapon_spec()
+    passive = p.weapon_passive()
+    if spec and spec["kind"] == "ranged" and p.ammo > 0:
+        if p.spends_ammo():
             p.ammo -= 1
-            rule = next((item for item in arena.features
-                         if getattr(item, "key", None) == "weapons"), None)
-            if rule is not None:
-                rule.spawn(p, now, p.weapon)
-                arena.effect("bolt", now, p.x + p.facing * 18, p.y - 18, p.role,
-                             0 if p.facing > 0 else math.pi)
-                arena.event("shoot", player=p.name, weapon=spec["name"], ammo=p.ammo)
-                return
         else:
-            arena.event("empty", player=p.name, weapon=spec["name"])
+            arena.event("recover", player=p.name, weapon=spec["name"], ammo=p.ammo)
+        rule = next((item for item in arena.features
+                     if getattr(item, "key", None) == "weapons"), None)
+        if rule is not None:
+            reach = p.attack_range()
+            target, angle, dist = nearest_enemy(p, players, reach, now)
+            count, spread = p.shot_count(), p.shot_spread()
+            for i in range(count):
+                offset = (i - (count - 1) / 2) * spread
+                rule.spawn(p, now, p.weapon, angle=angle + offset,
+                           target=target.id if target is not None else None)
+            arena.effect("bolt", now, p.x + p.facing * 18, p.y - 18, p.role, angle,
+                         0, spec["name"] if count > 1 else 0)
+            arena.event("shoot", player=p.name, weapon=spec["name"], ammo=p.ammo,
+                        locked=target.name if target is not None else "",
+                        shots=count, passive=passive.get("name", ""))
+            return
+    if spec and spec["kind"] == "ranged" and p.ammo <= 0:
+        arena.event("empty", player=p.name, weapon=spec["name"])
 
     radius = p.attack_radius()
     nearest, distance = None, radius ** 2
@@ -80,4 +120,11 @@ def strike(arena, p, players, now):
             arena.event("miss", player=p.name, range=radius)
         return
     raw = p.attack_damage(target=nearest, now=now, moving=bool(p.dx or p.dy))
-    apply_damage(arena, p, nearest, raw, now, "melee", math.sqrt(distance))
+    dealt = apply_damage(arena, p, nearest, raw, now, "melee", math.sqrt(distance),
+                         armor_pierce=bool(passive.get("pierce")))
+    if dealt and passive.get("slow"):
+        # 重锤「碎骨」：命中减速，由同一处伤害结算后挂状态。
+        nearest.slow_ratio = max(nearest.slow_ratio, passive["slow"])
+        nearest.slow_until = max(nearest.slow_until, now + passive.get("dur", 1.0))
+        arena.event("bonebreak", player=p.name, target=nearest.name,
+                    slow=round(passive["slow"] * 100))
