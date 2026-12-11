@@ -56,7 +56,7 @@ def handler_class(hub, addresses):
         "/style.css": ("style.css", "text/css; charset=utf-8"),
         "/game.js": ("game.js", "text/javascript; charset=utf-8"),
         "/assets/arena.jpg": ("assets/arena.jpg", "image/jpeg"),
-        **{f"/assets/fighter-{i}.png": (f"assets/fighter-{i}.png", "image/png") for i in range(6)},
+        **{f"/assets/fighter-{i}.png": (f"assets/fighter-{i}.png", "image/png") for i in range(7)},
         # g00 武器三档贴图：只登记三张实际用到的图，预览图仅供文档，不进运行时。
         **{f"/assets/g00-weapon-{tier}.png": (f"assets/g00-weapon-{tier}.png", "image/png")
            for tier in ("sword", "spear", "hammer")},

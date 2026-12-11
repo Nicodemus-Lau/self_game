@@ -23,7 +23,7 @@ let trainingDefaults = null;
 let duelToken = null, duelInfo = null, duelPickedRole = null, duelPhase = '', duelReturning = false;
 const shortcuts = {ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
   ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'};
-const sprites = Array.from({length:6}, (_, i) => image('/assets/fighter-'+i+'.png'));
+const sprites = Array.from({length:7}, (_, i) => image('/assets/fighter-'+i+'.png'));
 const ground = image('/assets/arena.jpg');
 const keys = new Set();
 const touch = {x:0, y:0};   // 触屏摇杆方向：与键盘方向合并后一起发给服务端
