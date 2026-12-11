@@ -278,12 +278,11 @@ class Checks(unittest.TestCase):
         self.assertIn("params.get('brawl')==='1'",src)
         self.assertIn("$('join-form').requestSubmit()",src)
 
-    def test_brawl_needs_teacher_and_runs_two_minutes(self):
-        """30 人大乱斗由教师台控制：学生调 /api/mode 必须被拒；开起来是限时 120 秒的同场混战。"""
-        from config import MATCH_SECONDS, MAX_PLAYERS, MODE_LABELS
+    def test_brawl_needs_teacher_and_valid_duration(self):
+        """教师可按秒开新一局，旧请求延用默认时长，非法时长不会影响当前对局。"""
+        from config import MATCH_SECONDS, MATCH_SECONDS_MIN, MATCH_SECONDS_MAX, MAX_PLAYERS
         self.assertEqual(MAX_PLAYERS,30)
         self.assertEqual(MATCH_SECONDS,120)
-        self.assertIn("match",MODE_LABELS)
         hub=MultiArena()
         with ArenaServer(("127.0.0.1",0),handler_class(hub,["192.168.1.23"])) as server:
             t=threading.Thread(target=server.serve_forever,daemon=True); t.start()
@@ -297,7 +296,7 @@ class Checks(unittest.TestCase):
             try:
                 # 学生没有教师会话，不能自己开局
                 with self.assertRaises(HTTPError) as caught:
-                    post("/api/mode",{"mode":"match"})
+                    post("/api/mode",{"mode":"match","match_seconds":15})
                 self.assertIn(caught.exception.code,(401,403))
                 login=Request(base+"/api/login",
                               json.dumps({"username":"teacher","password":"123456"}).encode(),
@@ -308,13 +307,45 @@ class Checks(unittest.TestCase):
                 self.assertEqual(payload["mode"],"match")
                 self.assertEqual(payload["seconds"],MATCH_SECONDS)
                 self.assertFalse(payload["finished"])
+                original = hub.state()
+                for invalid in (0, MATCH_SECONDS_MAX + 1, 1.5, True, "15", None):
+                    with self.subTest(invalid=invalid):
+                        with self.assertRaises(HTTPError) as caught:
+                            post("/api/mode", {"mode": "match", "match_seconds": invalid}, cookie)
+                        self.assertEqual(caught.exception.code, 400)
+                        caught.exception.close()
+                        self.assertEqual(hub.state(), original)
+                for duration in (MATCH_SECONDS_MIN, MATCH_SECONDS_MAX, 15):
+                    with self.subTest(duration=duration):
+                        payload = json.loads(post("/api/mode", {"mode": "match", "match_seconds": duration}, cookie))
+                        self.assertEqual(payload["seconds"], duration)
+                        self.assertEqual(payload["match_seconds"], duration)
+                        self.assertFalse(payload["finished"])
                 # 教师点「结束并回到等待」后，倒计时清空
                 payload=json.loads(post("/api/mode",{"mode":"join"},cookie))
                 self.assertEqual(payload["mode"],"join")
                 self.assertIsNone(payload["seconds"])
+                self.assertEqual(payload["match_seconds"], 15)
             finally:
                 server.shutdown()
                 t.join()
+
+    def test_brawl_uses_configured_deadline_and_resets_on_restart(self):
+        arena = Arena()
+        arena.set_mode("match", 100, match_seconds=15)
+        arena.team_scores[2] = 3
+        for now, seconds in ((104, 11), (105, 10), (114, 1), (115, 0)):
+            with self.subTest(seconds=seconds):
+                arena.step(now, 0)
+                payload = json.loads(arena._payload)
+                self.assertEqual(payload["seconds"], seconds)
+                self.assertEqual(payload["finished"], seconds == 0)
+                self.assertEqual(payload["teams"], [[2, "第 2 组", 3]])
+        arena.set_mode("match", 121, match_seconds=20)
+        payload = json.loads(arena._payload)
+        self.assertEqual(payload["seconds"], 20)
+        self.assertEqual(payload["teams"], [])
+        self.assertFalse(payload["finished"])
 
     def test_combo_reached_from_strike(self):
         a=Arena([ComboRule()])

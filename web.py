@@ -471,7 +471,7 @@ def handler_class(hub, addresses):
                         mode = body.get("mode")
                         if not isinstance(mode, str) or mode not in MODE_LABELS:
                             raise ValueError("未知的教学阶段。")
-                        hub.set_mode(mode, now)
+                        hub.set_mode(mode, now, match_seconds=body.get("match_seconds", MATCH_SECONDS))
                         status, payload = 200, hub.state()
                     elif path == "/api/clear":
                         hub.clear_events()

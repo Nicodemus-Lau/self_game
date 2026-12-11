@@ -8,7 +8,7 @@ import copy, secrets, threading, time
 from room import Arena
 from rules.features import make_features
 from accounts import AccountStore
-from config import DUEL_LOBBY_TIMEOUT, ROLES, DUEL_TEAM_NAMES
+from config import DUEL_LOBBY_TIMEOUT, ROLES, DUEL_TEAM_NAMES, MATCH_SECONDS
 
 
 class MultiArena:
@@ -246,8 +246,8 @@ class MultiArena:
         return sorted(rows, key=lambda e: e.get("id", 0), reverse=True)[:120]
 
     # ---------- 教师台兼容接口 ----------
-    def set_mode(self, mode, now):
-        self.lobby.set_mode(mode, now)
+    def set_mode(self, mode, now, *, match_seconds=MATCH_SECONDS):
+        self.lobby.set_mode(mode, now, match_seconds=match_seconds)
 
     def clear_events(self):
         self.lobby.log.clear()

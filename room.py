@@ -2,7 +2,8 @@
 from collections import deque
 import json, math, random, secrets, threading, time
 from config import (WIDTH, HEIGHT, MAX_PLAYERS, TEAM_CAPACITY, TEAMS, ROLES, MODE_LABELS,
-    MATCH_SECONDS, PLAYER_TIMEOUT, SKILL_ENERGY_MAX, SKILL_GAIN_PER_SEC, ROLE_STATS,
+    MATCH_SECONDS, MATCH_SECONDS_MIN, MATCH_SECONDS_MAX, PLAYER_TIMEOUT,
+    SKILL_ENERGY_MAX, SKILL_GAIN_PER_SEC, ROLE_STATS,
     TRAINING_DEFAULTS, DUEL_TOTAL, DUEL_SPAWNS, DUEL_REVIVES_PER_ROUND, DUEL_REVIVE_DELAY,
     DUEL_ROUNDS, DUEL_WIN_ROUNDS, DUEL_ROUND_BREAK, DUEL_TEAM_NAMES,
     DUEL_ROOM_DEFAULTS, DUEL_BOT_LEVELS, WEAPONS, WEAPON_ORDER)
@@ -25,6 +26,7 @@ class Arena:
         self.players = {}
         self.serial = self.revision = self.event_id = 0
         self.mode = "join"
+        self.match_seconds = MATCH_SECONDS
         self.ends_at = None
         self.finished = False
         self.results = []
@@ -589,7 +591,11 @@ class Arena:
         if was_moving and (dx or dy) and self.mode != "join" and not self.finished:
             self.event("move", player=p.name, dx=dx, dy=dy, seq=seq)
 
-    def set_mode(self, mode, now):
+    def set_mode(self, mode, now, *, match_seconds=MATCH_SECONDS):
+        if mode == "match":
+            if type(match_seconds) is not int or not MATCH_SECONDS_MIN <= match_seconds <= MATCH_SECONDS_MAX:
+                raise ValueError(f"乱斗时长须为 {MATCH_SECONDS_MIN} 至 {MATCH_SECONDS_MAX} 秒的整数。")
+            self.match_seconds = match_seconds
         leaving_training = self.mode == "training"
         self.clear_dummy()
         if leaving_training:
@@ -597,7 +603,7 @@ class Arena:
         self.mode = mode
         self.finished = False
         self.results = []
-        self.ends_at = now + MATCH_SECONDS if mode == "match" else None
+        self.ends_at = now + self.match_seconds if mode == "match" else None
         self.effects.clear()
         if mode in {"combat", "match"}:
             self.team_scores = {p.team: 0 for p in self.players.values()}
@@ -773,6 +779,7 @@ class Arena:
                        round(max(0, p.zone_until - now), 2), p.role]
                       for p in self.players.values() if now < p.zone_until],
             "seconds": None if self.ends_at is None else max(0, math.ceil(self.ends_at-now)),
+            "match_seconds": self.match_seconds,
         })
 
 
