@@ -30,15 +30,14 @@ function glow(x,y,r,hue,opacity=1){
   circle(x,y,r,r*.32);ctx.strokeStyle=hue;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
 }
 
-const glyphs={damage:'拳',reach:'长',haste:'快',speed:'疾',dash:'闪',armor:'铁'};
-
-function sprite(p, now, stacks, colors, floats, arms, winfo){
+function sprite(p, now, stacks, colors, glyphs, floats, arms, winfo){
   const v=poses.get(p.id), {x,y}=v;
   if(!p.hp)return;
   const hue=color(p.role), img=sprites[p.role], self=p.id===player?.id;
   const levels=stacks.get(p.id)||[];
   const total=levels.reduce((sum,[,count])=>sum+count,0);
-  const top=levels[0]?.[0], buffColor=colors[top]||hue;
+  const top=levels.reduce((best,[key,count])=>count>(best?.[1]||0)?[key,count]:best,null)?.[0];
+  const buffColor=colors[top]||hue;
   const flashing=(floats||[]).some(f=>f.kind==='buff'&&f.pid===p.id&&now-f.t<350);
   circle(x,y+2,22,5);ctx.fillStyle='#080d16b3';ctx.fill();
   if(self||p.bonus)glow(x,y+2,23,p.bonus?'#ffd481':hue,.75);
@@ -83,7 +82,7 @@ function sprite(p, now, stacks, colors, floats, arms, winfo){
     ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);
     ctx.fillStyle=fill;ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;
     ctx.fillStyle='#0b1220';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='700 9px "Microsoft YaHei",sans-serif';ctx.fillText(glyphs[key]||'·',cx,cy+.5);
+    ctx.font='700 9px "Microsoft YaHei",sans-serif';ctx.fillText(glyphs?.[key]||'·',cx,cy+.5);
     if(count>1){
       ctx.fillStyle='#0b1220';ctx.beginPath();ctx.arc(cx+5,cy+5,4.5,0,Math.PI*2);ctx.fill();
       ctx.fillStyle='#fff';ctx.font='700 8px system-ui,sans-serif';ctx.fillText(String(count),cx+5,cy+5.5);
@@ -158,7 +157,7 @@ function animate(now){
   ({player,players,state,reached,floats}=frame());
   const upgrade=state?.features?.upgrades;
   const stacks=new Map((upgrade?.stacks||[]).map(([id,list])=>[id,list]));
-  const colors=upgrade?.colors||{};
+  const colors=upgrade?.colors||{}, glyphs=upgrade?.glyphs||{};
   const weapons=state?.features?.weapons;
   const arms=new Map((weapons?.self||[]).map(([id,weapon,ammo])=>[id,[weapon,ammo]]));
   const winfo={names:weapons?.names||{},mag:weapons?.mag||{}};
@@ -173,7 +172,7 @@ function animate(now){
     if(ground.complete&&!sourceError){sourceError='场地图加载失败';onError(sourceError);}
   }
   drawFeatures(ctx,state?.features,glow);
-  for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,stacks,colors,floats,arms,winfo);
+  for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,stacks,colors,glyphs,floats,arms,winfo);
   if(state)for(const effect of state.fx)visual(effect,now);
   drawFloats(now,floats||[]);
   requestAnimationFrame(animate);

@@ -1,43 +1,52 @@
-"""局内三选一强化：击倒对手后发放限时强化选择。"""
+"""局内三选一强化：18 张卡、按玩家发牌、服务端生效，角色身上可见层数与光环。"""
 import random
+
+from rules.weapons import WEAPONS
+
+# ── 参数集中在类顶部，单位写在注释里 ──
+OFFER_SECONDS = 8.0        # 秒：一次待选的有效期
+OFFER_COUNT = 3            # 张：一次发出的候选数
+MIN_HIT_DAMAGE = 4         # 点：铁壁减免后单次命中的最低伤害
+HASTE_CAP = .30            # 比例：快招最多减少 30% 攻击冷却（3 层 × 10%）
+SPEED_CAP = .40            # 比例：疾行最多增加 40% 移速
+DASH_CAP = .75             # 比例：轻盈最多减少 75% 闪避冷却
+ARMOR_CAP = 16             # 点：铁壁最多减伤 16（4 层 × 4）
+FOCUS_CAP = .36            # 比例：专注最多减少 36% 技能冷却
+
+# 颜色、名称、字形与上限只在此处定义一次，前端从快照读取。
+CARDS = (
+    {"key": "damage",  "label": "重拳", "kind": "攻击", "color": "#ff8c79", "glyph": "拳", "max": 4, "value": 6,  "desc": "伤害 +6"},
+    {"key": "reach",   "label": "长臂", "kind": "攻击", "color": "#ffd275", "glyph": "长", "max": 3, "value": 10, "desc": "攻击半径 +10"},
+    {"key": "haste",   "label": "快招", "kind": "攻击", "color": "#62baff", "glyph": "快", "max": 3, "value": .10, "desc": "攻击冷却 -10%"},
+    {"key": "berserk", "label": "逆风", "kind": "攻击", "color": "#ff6b6b", "glyph": "逆", "max": 2, "value": .18, "desc": "生命 <35% 时伤害 +18%"},
+    {"key": "armor",   "label": "铁壁", "kind": "防御", "color": "#c69cff", "glyph": "铁", "max": 4, "value": 4,  "desc": "受伤 -4（最低 4）"},
+    {"key": "vigor",   "label": "强身", "kind": "防御", "color": "#6ee0ae", "glyph": "强", "max": 3, "value": 15, "desc": "生命上限 +15"},
+    {"key": "regen",   "label": "回春", "kind": "防御", "color": "#8fe3c0", "glyph": "回", "max": 3, "value": 10, "desc": "击倒回复 10 生命"},
+    {"key": "aegis",   "label": "韧甲", "kind": "防御", "color": "#7fd7ff", "glyph": "韧", "max": 2, "value": .4, "desc": "重生护盾 +0.4 秒"},
+    {"key": "speed",   "label": "疾行", "kind": "机动", "color": "#6ee0ae", "glyph": "疾", "max": 3, "value": .08, "desc": "移速 +8%"},
+    {"key": "dashcd",  "label": "轻盈", "kind": "机动", "color": "#43dce8", "glyph": "轻", "max": 3, "value": .20, "desc": "闪避冷却 -20%"},
+    {"key": "dashlen", "label": "疾风", "kind": "机动", "color": "#43dce8", "glyph": "风", "max": 3, "value": 12, "desc": "闪避距离 +12"},
+    {"key": "focus",   "label": "专注", "kind": "技能", "color": "#b8a1ff", "glyph": "专", "max": 3, "value": .12, "desc": "技能冷却 -12%"},
+    {"key": "arcane",  "label": "秘技", "kind": "技能", "color": "#b8a1ff", "glyph": "秘", "max": 3, "value": .12, "desc": "技能伤害 +12%"},
+    {"key": "edge",    "label": "磨刃", "kind": "武器", "color": "#ffb36b", "glyph": "刃", "max": 3, "value": .10, "desc": "近战伤害 +10%"},
+    {"key": "venom",   "label": "淬毒", "kind": "武器", "color": "#a8e06a", "glyph": "毒", "max": 3, "value": .12, "desc": "远程伤害 +12%"},
+    {"key": "supply",  "label": "补给", "kind": "武器", "color": "#ffe28a", "glyph": "补", "max": 3, "value": 2,  "desc": "远程弹药 +2（仅持远程时出现）", "ranged_only": True},
+    {"key": "scav",    "label": "拾荒", "kind": "武器", "color": "#d0c39a", "glyph": "拾", "max": 2, "value": 20, "desc": "拾取距离 +20"},
+    {"key": "swift",   "label": "连捷", "kind": "综合", "color": "#ffd275", "glyph": "捷", "max": 2, "value": .25, "desc": "击倒后 2 秒移速 +25%"},
+)
+CARD_MAP = {card["key"]: card for card in CARDS}
+COLORS = {card["key"]: card["color"] for card in CARDS}
+GLYPHS = {card["key"]: card["glyph"] for card in CARDS}
 
 
 class UpgradeRule:
     key = "upgrades"
-
-    # 参数集中在这里，注释注明单位。3 分钟一局，层数上限为 4。
-    OFFER_SECONDS = 8.0        # 秒：一次待选的有效期
-    OFFER_COUNT = 3            # 张：一次发出的候选数
-    MAX_STACKS = 4             # 层：每张卡的叠加上限
-    MIN_HIT_DAMAGE = 4         # 点：铁壁减免后单次命中的最低伤害
-    DAMAGE_PER_STACK = 6       # 点：重拳每层攻击加成
-    REACH_PER_STACK = 12       # 逻辑距离：长臂每层攻击半径加成
-    HASTE_PER_STACK = 0.12     # 比例：快招每层攻击冷却减少
-    SPEED_PER_STACK = 0.10     # 比例：疾行每层移动速度增加
-    DASH_PER_STACK = 0.25      # 比例：轻盈每层闪避冷却减少
-    ARMOR_PER_STACK = 5        # 点：铁壁每层受到伤害减免
-    HASTE_CAP = 0.48           # 比例：攻击冷却最多减少 48%
-    SPEED_CAP = 0.40           # 比例：移动速度最多增加 40%
-    DASH_CAP = 0.75            # 比例：闪避冷却最多减少 75%
-    ARMOR_CAP = 15             # 点：每次受击最多减免 15 点
-
-    # 颜色只在本规则定义一次，前端从快照读取，不另抄一份。
-    COLORS = {
-        "damage": "#ff8c79",
-        "reach": "#ffd275",
-        "haste": "#62baff",
-        "speed": "#6ee0ae",
-        "dash": "#43dce8",
-        "armor": "#c69cff",
-    }
-    CARDS = (
-        ("damage", "重拳"),
-        ("reach", "长臂"),
-        ("haste", "快招"),
-        ("speed", "疾行"),
-        ("dash", "轻盈"),
-        ("armor", "铁壁"),
-    )
+    OFFER_SECONDS = OFFER_SECONDS
+    OFFER_COUNT = OFFER_COUNT
+    MIN_HIT_DAMAGE = MIN_HIT_DAMAGE
+    COLORS = COLORS
+    GLYPHS = GLYPHS
+    CARDS = CARDS
 
     def __init__(self, rng=None):
         self.rng = rng or random.Random()
@@ -45,13 +54,11 @@ class UpgradeRule:
 
     def reset(self, now):
         self.now = now
-        # player_id -> {"options": [...], "deadline": 绝对时钟}
-        self.offers = {}
-        self.stacks = {}  # player_id -> {card_key: 层数}
+        self.offers = {}     # player_id -> {"options": [...], "deadline": 绝对时钟}
+        self.stacks = {}     # player_id -> {card_key: 层数}
         self.seq = 0
 
     def on_attack(self, arena, player, now):
-        # 未命中时本机制不处理，留给其他规则（例如箱子）。
         return False
 
     def on_round_end(self, arena, now):
@@ -72,40 +79,55 @@ class UpgradeRule:
             if player_id not in live:
                 del self.stacks[player_id]
 
+    def drop_player(self, player_id):
+        self.offers.pop(player_id, None)
+        self.stacks.pop(player_id, None)
+
     def on_kill(self, arena, killer, victim, now):
         self.now = now
-        if arena.mode != "match" or arena.finished or victim.hp or not killer.hp:
+        if arena.mode != "match" or arena.finished:
             return
-        # 倒地者手里的待选立即作废；倒地者本身不会因这次击倒获得强化。
-        self.offers.pop(victim.id, None)
-        existing = self.offers.get(killer.id)
-        if existing is not None:
-            # 同一时刻最多一个 offer：再次击倒只刷新剩余时间，不叠加。
+        if not getattr(killer, "hp", 0) or victim.hp:
+            return
+        killer_id = getattr(killer, "id", None)
+        if killer_id is None:
+            return
+        self.offers.pop(victim.id, None)         # 倒地者的待选作废
+        existing = self.offers.get(killer_id)
+        if existing is not None:                  # 只刷新时间，不叠加
             existing["deadline"] = now + self.OFFER_SECONDS
             return
-        options = self._draw(killer.id)
+        options = self._draw(killer)
         if not options:
             return
         self.seq += 1
-        self.offers[killer.id] = {
-            "options": options,
-            "deadline": now + self.OFFER_SECONDS,
-        }
+        self.offers[killer_id] = {"options": options,
+                                  "deadline": now + self.OFFER_SECONDS}
         arena.event("upgrade_offer", player=killer.name, target=victim.name)
 
-    def _draw(self, player_id):
-        used = self.stacks.get(player_id, {})
-        pool = [(key, label) for key, label in self.CARDS
-                if used.get(key, 0) < self.MAX_STACKS]
+    def _available(self, player):
+        used = self.stacks.get(getattr(player, "id", None), {})
+        armed = WEAPONS.get(getattr(player, "weapon", ""), {})
+        for card in CARDS:
+            level = used.get(card["key"], 0)
+            if level >= card["max"]:
+                continue
+            if card.get("ranged_only") and armed.get("kind") != "ranged":
+                continue
+            yield card, level
+
+    def _draw(self, player):
+        pool = [(card, level) for card, level in self._available(player)]
         if not pool:
             return []
         size = min(self.OFFER_COUNT, len(pool))
-        return [{"key": key, "label": label, "color": self.COLORS[key],
-                 "max": self.MAX_STACKS}
-                for key, label in self.rng.sample(pool, size)]
+        return [{"key": card["key"], "label": card["label"], "kind": card["kind"],
+                 "color": card["color"], "glyph": card["glyph"], "stack": level,
+                 "max": card["max"], "desc": card["desc"]}
+                for card, level in self.rng.sample(pool, size)]
 
     def choose(self, arena, player, index, now):
-        """返回本次是否生效；无 offer、过期、重复提交都按幂等处理。"""
+        """无 offer、过期、重复提交一律幂等；越界才抛 ValueError → 400。"""
         self.now = now
         offer = self.offers.get(player.id)
         if offer is None:
@@ -116,27 +138,45 @@ class UpgradeRule:
         options = offer["options"]
         if type(index) is not int or not 0 <= index < len(options):
             raise ValueError("请选择当前有效的一张强化卡。")
-        key = options[index]["key"]
-        label = options[index]["label"]
+        card = options[index]
+        key = card["key"]
         del self.offers[player.id]
-        stacks = self.stacks.setdefault(player.id, {})
-        stacks[key] = min(self.MAX_STACKS, stacks.get(key, 0) + 1)
-        level = stacks[key]
-        if key == "damage":
-            player.upgrade_damage = level * self.DAMAGE_PER_STACK
-        elif key == "reach":
-            player.upgrade_reach = level * self.REACH_PER_STACK
-        elif key == "haste":
-            player.upgrade_haste = round(min(self.HASTE_CAP, level * self.HASTE_PER_STACK), 4)
-        elif key == "speed":
-            player.upgrade_speed = round(min(self.SPEED_CAP, level * self.SPEED_PER_STACK), 4)
-        elif key == "dash":
-            player.upgrade_dash = round(min(self.DASH_CAP, level * self.DASH_PER_STACK), 4)
-        elif key == "armor":
-            player.upgrade_armor = min(self.ARMOR_CAP, level * self.ARMOR_PER_STACK)
-        arena.event("upgrade", player=player.name, key=key, label=label,
-                    stack=level, maximum=self.MAX_STACKS)
+        levels = self.stacks.setdefault(player.id, {})
+        level = min(card["max"], levels.get(key, 0) + 1)
+        levels[key] = level
+        self._apply(player, key, level)
+        arena.event("upgrade", player=player.name, key=key,
+                    label=card.get("label", CARD_MAP.get(key, {}).get("label", key)),
+                    stack=level, maximum=card.get("max", CARD_MAP.get(key, {}).get("max", 1)),
+                    color=card.get("color", COLORS.get(key, "")))
         return True
+
+    def _apply(self, player, key, level):
+        card = CARD_MAP[key]
+        value = card["value"]
+        player.up[key] = level
+        if key == "damage":
+            player.upgrade_damage = level * value
+        elif key == "reach":
+            player.upgrade_reach = level * value
+        elif key == "haste":
+            player.upgrade_haste = round(min(HASTE_CAP, level * value), 4)
+        elif key == "armor":
+            player.upgrade_armor = min(ARMOR_CAP, level * value)
+        elif key == "speed":
+            player.upgrade_speed = round(min(SPEED_CAP, level * value), 4)
+        elif key == "dashcd":
+            player.upgrade_dash = round(min(DASH_CAP, level * value), 4)
+        elif key == "vigor":
+            player.max_hp += value            # 立即生效；重生时由 spawn 按层数重算
+            player.hp += value
+        elif key == "regen":
+            player.kill_heal = level * value
+        elif key == "supply":
+            if WEAPONS.get(player.weapon, {}).get("kind") == "ranged":
+                player.ammo += value
+        # berserk / aegis / dashlen / focus / arcane / edge / venom / scav / swift
+        # 由 Player 的唯一公式方法直接读 up 字典，不在这里重复写公式。
 
     def snapshot(self):
         return {
@@ -150,5 +190,6 @@ class UpgradeRule:
             ],
             "stacks": [[player_id, [[key, count] for key, count in sorted(levels.items())]]
                        for player_id, levels in sorted(self.stacks.items()) if levels],
-            "colors": dict(self.COLORS),
+            "colors": dict(COLORS),
+            "glyphs": dict(GLYPHS),
         }

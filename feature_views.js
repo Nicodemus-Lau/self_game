@@ -37,8 +37,8 @@ function drawWeapons(ctx, snapshot, glow) {
   }
 }
 
-// crates 是历史 key，dummies 是数据契约别名，两者共用同一份只读快照。
-const views = {crates: drawDummies, dummies: drawDummies, weapons: drawWeapons};
+// crates 是历史 key（快照即数据契约的 dummies），只注册一次避免重复绘制。
+const views = {crates: drawDummies, weapons: drawWeapons};
 
 export function drawFeatures(ctx, snapshots, glow) {
   for (const [key, view] of Object.entries(views)) {

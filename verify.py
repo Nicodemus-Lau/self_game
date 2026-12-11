@@ -172,6 +172,169 @@ class Checks(unittest.TestCase):
         a.step(4.0, 0)
         self.assertAlmostEqual(foe.x - 560, 90, delta=2)
 
+    def test_upgrades(self):
+        # 投射物、pending 与 offer 的清理：发射者死亡后投射物仍飞完。
+        a, _, arms, up, tokens = make_arena()
+        shooter, victim = a.players[tokens[0]], a.players[tokens[1]]
+        shooter.x, shooter.y, shooter.facing = 300, 300, 1
+        victim.x, victim.y, victim.hp, victim.shield_until = 500, 282, 100, 0
+        shooter.hp = 0
+        arms.spawn(shooter, 1.0, "dart")
+        for i in range(1, 9):
+            arms.tick(a, 1.0 + i * .05, .05)
+        self.assertLess(victim.hp, 100)
+        arms.reset(2.0)
+        arms.spawn(shooter, 2.0, "dart")
+        shooter.skill = 0
+        skills = next(r for r in a.features if getattr(r, "key", None) == "skills")
+        skills.pending.append({"at": 9, "pid": shooter.id, "ops": ["heal:5"], "bonus": 0})
+        up.offers[shooter.id] = {"options": [], "deadline": 20}
+        a.leave(tokens[0], 2.1, "退出")
+        self.assertFalse(arms.shots)
+        self.assertFalse(skills.pending)
+        self.assertNotIn(shooter.id, up.offers)
+        a.finished = True
+        arms.on_round_end(a, 2.2)
+        skills.on_round_end(a, 2.2)
+        up.on_round_end(a, 2.2)
+        self.assertFalse(up.offers)
+
+        self.assertEqual(len(UpgradeRule.CARDS), 18)
+        self.assertEqual(len(set(c["key"] for c in UpgradeRule.CARDS)), 18)
+        colors = set(UpgradeRule.COLORS.values())
+        glyphs = set(UpgradeRule.GLYPHS.values())
+
+        # 击倒发放 3 张互不重复的卡，字段齐全，倒计时是剩余秒数。
+        a, _, _, up, tokens = make_arena()
+        x, y = (a.players[t] for t in tokens)
+        knock(a, tokens, 0, 1, 1.2, 1)
+        offers = up.snapshot()["offers"]
+        self.assertEqual(len(offers), 1)
+        self.assertEqual(offers[0]["player"], x.id)
+        self.assertEqual(len(offers[0]["options"]), 3)
+        self.assertEqual(len({o["key"] for o in offers[0]["options"]}), 3)
+        self.assertAlmostEqual(offers[0]["remain"], 8.0)
+        self.assertTrue(all({"key", "label", "color", "glyph", "stack", "max", "kind"}
+                            <= set(o) and o["color"] in colors and o["glyph"] in glyphs
+                            for o in offers[0]["options"]))
+        self.assertNotIn(y.id, up.offers)
+
+        def force(key, label="卡", maximum=4):
+            card = next((c for c in UpgradeRule.CARDS if c["key"] == key), None)
+            up.offers[x.id] = {"options": [{"key": key, "label": label, "kind": "攻击",
+                                            "color": (card or {}).get("color", "#fff"),
+                                            "glyph": (card or {}).get("glyph", "·"),
+                                            "stack": 0, "max": card["max"] if card else maximum,
+                                            "desc": ""}], "deadline": 20}
+
+        # 重拳两次：34 → 40 → 46；重复提交与过期提交都不再生效。
+        force("damage", "重拳")
+        self.assertTrue(up.choose(a, x, 0, 2.0))
+        self.assertEqual(x.attack_damage(), 40)
+        a.publish(2.0)
+        self.assertEqual(json.loads(a._payload)["players"][0][11], 40)
+        self.assertFalse(up.choose(a, x, 0, 2.1))
+        self.assertEqual(x.attack_damage(), 40)
+        force("damage", "重拳")
+        self.assertTrue(up.choose(a, x, 0, 2.2))
+        self.assertEqual(x.attack_damage(), 46)
+        force("damage", "重拳")
+        up.offers[x.id]["deadline"] = 3.0
+        up.tick(a, 3.1)
+        self.assertFalse(up.choose(a, x, 0, 3.2))
+        self.assertEqual(x.attack_damage(), 46)
+
+        # 铁壁减伤；虚血/强身/补给按服务端公式立即生效。
+        force("armor", "铁壁")
+        up.choose(a, x, 0, 4.0)
+        self.assertEqual(x.take_damage(20), 16)
+        self.assertEqual(x.take_damage(4), 4)     # 最低仍为 4
+        force("vigor", "强身")
+        hp0 = x.max_hp
+        up.choose(a, x, 0, 4.1)
+        self.assertEqual(x.max_hp, hp0 + 15)
+        self.assertNotIn("supply", {card["key"] for card, _ in up._available(x)})
+        x.weapon, x.ammo = "dart", 8
+        self.assertIn("supply", {card["key"] for card, _ in up._available(x)})
+        force("supply", "补给")
+        up.choose(a, x, 0, 4.2)
+        self.assertEqual(x.ammo, 10)
+        with self.assertRaises(ValueError):
+            force("damage")
+            up.choose(a, x, 2, 4.3)               # 超出实际张数 → 400
+
+        # 满层卡被过滤；全满时跳过；只剩一张时少发。
+        a, _, _, up, tokens = make_arena()
+        x = a.players[tokens[0]]
+        up.stacks[x.id] = {c["key"]: c["max"] for c in UpgradeRule.CARDS}
+        knock(a, tokens, 0, 1, 1.2, 1)
+        self.assertFalse(up.snapshot()["offers"])
+        up.stacks[x.id] = {c["key"]: c["max"] for c in UpgradeRule.CARDS
+                           if c["key"] != "damage"}
+        knock(a, tokens, 0, 1, 2.0, 2)
+        self.assertEqual(len(up.snapshot()["offers"][0]["options"]), 1)
+
+        # 倒地者不拿 offer、击杀者倒地不发；同组击杀不触发。
+        a, _, _, up, tokens = make_arena()
+        knock(a, tokens, 0, 1, 1.2, 1)
+        self.assertIn(x := a.players[tokens[0]].id, up.offers)
+        knock(a, tokens, 1, 0, 2.0, 1)
+        self.assertNotIn(x, up.offers)
+        a, _, _, up, tokens = make_arena(same_team=True)
+        swing(a, tokens[0], 1, 1.2)
+        self.assertFalse(up.snapshot()["offers"])
+
+        # 重生保留层数、清空武器；set_mode 清空全部层数。
+        a, _, _, up, tokens = make_arena()
+        x = a.players[tokens[0]]
+        up.offers[x.id] = {"options": [{"key": "damage", "label": "重拳", "max": 4,
+                                        "kind": "攻击", "color": "#ff8c79", "glyph": "拳"}],
+                           "deadline": 10}
+        up.choose(a, x, 0, 1.0)
+        x.weapon, x.ammo, x.hp, x.revive_at = "sword", 0, 0, 2.0
+        a.step(2.1, 0)
+        self.assertEqual((x.hp, x.weapon, x.ammo, x.upgrade_damage), (100, "", 0, 6))
+        a.set_mode("move", 3.0)
+        self.assertFalse(up.offers)
+        self.assertFalse(up.stacks)
+        self.assertEqual((x.upgrade_damage, x.upgrade_reach, x.upgrade_armor,
+                          x.upgrade_speed, x.upgrade_haste, x.upgrade_dash), (0, 0, 0, 0, 0, 0))
+        a.publish(3.0)
+        self.assertEqual(len(json.loads(a._payload)["players"][0]), 13)
+
+        # HTTP：越界 400；无 offer / 重复提交幂等 200，且只生效一次。
+        a, _, _, up, tokens = make_arena()
+        x = a.players[tokens[0]]
+        wall = time.monotonic() + 100
+        up.offers[x.id] = {"options": [{"key": "damage", "label": "重拳", "max": 4,
+                                        "color": "#ff8c79", "glyph": "拳", "kind": "攻击"}],
+                           "deadline": wall}
+        with ArenaServer(("127.0.0.1", 0), handler_class(a, [])) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_port}/api/choice"
+            def ask(index):
+                req = Request(base, json.dumps({"token": tokens[0], "index": index}).encode(),
+                              {"Content-Type": "application/json"})
+                with build_opener(ProxyHandler({})).open(req, timeout=8) as response:
+                    return response.status, json.loads(response.read())
+            try:
+                self.assertEqual(ask(0)[0], 200)
+                self.assertEqual(x.upgrade_damage, 6)
+                status, data = ask(0)
+                self.assertEqual(status, 200)
+                self.assertIn("offers", data["features"]["upgrades"])
+                self.assertEqual(x.upgrade_damage, 6)
+                up.offers[x.id] = {"options": [{"key": "speed", "label": "疾行", "max": 3,
+                                                "color": "#6ee0ae", "glyph": "疾", "kind": "机动"}],
+                                   "deadline": wall}
+                with self.assertRaises(HTTPError) as bad:
+                    ask(1)
+                self.assertEqual(bad.exception.code, 400)
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_baseline(self):
         self.assertEqual(MATCH_SECONDS, 180)
         self.assertEqual([r.key for r in make_features(True)],

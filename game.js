@@ -17,7 +17,9 @@ const modes = {
 const shortcuts = {ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
   ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'};
 const upgradeKeys = {Digit1:0, Numpad1:0, Digit2:1, Numpad2:1, Digit3:2, Numpad3:2};
-const upgradeLabels = {damage:'重拳',reach:'长臂',haste:'快招',speed:'疾行',dash:'轻盈',armor:'铁壁'};
+const upgradeLabels = {damage:'重拳',reach:'长臂',haste:'快招',berserk:'逆风',armor:'铁壁',
+  vigor:'强身',regen:'回春',aegis:'韧甲',speed:'疾行',dashcd:'轻盈',dashlen:'疾风',
+  focus:'专注',arcane:'秘技',edge:'磨刃',venom:'淬毒',supply:'补给',scav:'拾荒',swift:'连捷'};
 const sprites = Array.from({length:6}, (_, i) => image('/assets/fighter-'+i+'.png'));
 const ground = image('/assets/arena.jpg');
 const keys = new Set();
@@ -172,12 +174,14 @@ function hud(){
   if(own){
     const status=[];
     if(own.dmg)status.push('攻 '+own.dmg);
+    const arms=state.features?.weapons;
+    const mineArm=(arms?.self||[]).find(([id])=>id===own.id);
+    if(mineArm?.[0])status.push(arms.names?.[mineArm[0]]||mineArm[0]);
     const levels=new Map((state.features?.upgrades?.stacks||[])
       .find(([id])=>id===player?.id)?.[1]||[]);
-    if(levels.get('speed'))status.push('移速 +'+(levels.get('speed')*10)+'%');
     for(const [key,count] of levels)status.push((upgradeLabels[key]||key)+' '+count);
     $('you').textContent=own.name+' · '+teams[own.team]
-      +(own.bonus?' · 武器 +'+own.bonus:'')+(status.length?' · '+status.join(' · '):'');
+      +(status.length?' · '+status.join(' · '):'');
   }
   $('count').textContent=players.length+' / '+limit;
   $('stage-name').textContent=modes[state.mode]?.[0]||'擂台';
@@ -293,13 +297,15 @@ function renderUpgrade(){
     for(const [index,option] of mine.options.entries()){
       const card=document.createElement('button');
       card.type='button';card.className='upgrade-card';
-      card.style.setProperty('--role-color',color(player.role));
+      card.style.setProperty('--role-color',option.color||color(player.role));
       const num=document.createElement('span');num.className='upgrade-key';num.textContent=String(index+1);
       const name=document.createElement('b');name.textContent=option.label;
-      const detail=document.createElement('small');detail.textContent='当前 '+option.stack+' 层';
+      const detail=document.createElement('small');
+      detail.textContent=option.kind+' · '+option.stack+'/'+option.max+' 层';
+      const desc=document.createElement('small');desc.textContent=option.desc||'';
       const bar=document.createElement('span');bar.className='upgrade-bar';
       bar.style.animationDuration=Math.max(.1,mine.remain)+'s';
-      card.append(num,name,detail,bar);
+      card.append(num,name,detail,desc,bar);
       card.disabled=choiceBusy;
       card.onclick=()=>takeUpgrade(index);
       layer.append(card);
