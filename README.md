@@ -39,7 +39,7 @@
 
 2026 年 12 月 11 日课程，共 4 节，每节 45 分钟。用局域网擂台学习游戏业务拆解、用 AI 实现机制、双端验收和 Git 协作。
 
-- [投影课件 PPTX，32 页](./docs/classroom-2026-12-11/slides.pptx)
+- [投影课件 PPTX，44 页深化版](./docs/classroom-2026-12-11/slides.pptx)
 - [学生工作单与 AI 提示词](./docs/classroom-2026-12-11/student-worksheet.md)
 - [完整教学包 ZIP，约 23 MB](./docs/classroom-2026-12-11/classroom-kit.zip)
 
