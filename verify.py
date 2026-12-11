@@ -270,6 +270,7 @@ class Checks(unittest.TestCase):
         self.assertIn('id="brawl-section"',html)
         self.assertIn('id="brawl-status"',html)
         self.assertIn('id="brawl-clock"',html)
+        self.assertIn('id="edit-match-duration"',html)
         self.assertLess(html.index('id="brawl-section"'),html.index('data-mode="match"'))
         self.assertIn('data-mode="join"',html)
         src=Path("game.js").read_text("utf-8")

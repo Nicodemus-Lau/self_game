@@ -1008,6 +1008,10 @@ async function initTeacher(){
  $('teacher-panel').hidden=false;
  initAdmin();
  initTrainingControls();
+ $('edit-match-duration').onclick=()=>{
+   matchDuration.scrollIntoView({block:'center'});
+   matchDuration.focus({preventScroll:true});
+ };
  matchDuration.oninput=()=>{matchDurationEdited=true};
  for(const button of document.querySelectorAll('[data-mode]')){
   button.onclick=async ()=>{
