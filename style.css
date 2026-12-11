@@ -12,6 +12,9 @@ button.accent{background:var(--cyan);color:#08202b;border-color:transparent;font
 .timer-final #clock,.timer-final #timer-caption{color:#ffc571}
 .ranking ol{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0}.rank{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:#19263b;min-height:29px}.rank .rank-name{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.rank-num,.rank strong{color:var(--role-color,var(--cyan));font:700 15px/1 system-ui,sans-serif}.rank-empty{grid-column:1/-1}
 .field{position:relative;background:#191d27;width:100%;height:min(calc(100svh - 88px),50.375vw);min-height:260px;overflow:hidden}
+.arena-countdown{position:absolute;z-index:2;top:clamp(8px,2vw,24px);left:50%;transform:translateX(-50%);min-width:clamp(84px,13vw,160px);padding:6px 15px 9px;border:1px solid #d9a35c;border-radius:10px;background:#101827f0;color:#ffc571;text-align:center;line-height:1.1;box-shadow:0 4px 18px #0008;pointer-events:none}
+.arena-countdown-label{display:block;color:#ffd9a6;font-size:clamp(11px,1.4vw,16px);font-weight:700}
+.arena-countdown strong{font:800 clamp(30px,5vw,72px)/1.06 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 canvas{width:100%;height:100%;display:block}.field-message{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);text-align:center;width:min(600px,88%);border:1px solid #415776;border-radius:10px;background:#101a2de8;padding:11px 15px;pointer-events:none}
 .field-message strong{display:block;font-size:clamp(18px,2.3vw,32px);color:var(--cyan);overflow-wrap:anywhere}.field-message span{font-size:14px;color:#c2d0e1}
 .welcome{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 26px));z-index:3}
@@ -73,6 +76,9 @@ body.clean .teacher-panel{display:none}body.clean .field{height:calc(100svh - 88
 .admin-head h3{margin:0;color:var(--cyan)}
 .admin-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .admin-tools input[type=search]{min-width:190px}
+.brawl-control-timer{display:flex;align-items:baseline;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:#101827;color:var(--quiet);font-size:13px;white-space:nowrap}
+.brawl-control-timer strong{font:800 23px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--cyan)}
+.brawl-control-timer.ending{border-color:#d9a35c}.brawl-control-timer.ending strong{color:#ffc571}
 .match-duration{display:inline-flex;align-items:center;gap:6px;color:var(--quiet);font-size:14px}
 .match-duration input{width:6em}
 .admin-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:7px;background:#0e1728}

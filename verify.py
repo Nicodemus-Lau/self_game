@@ -269,11 +269,12 @@ class Checks(unittest.TestCase):
         html=Path("game.html").read_text("utf-8")
         self.assertIn('id="brawl-section"',html)
         self.assertIn('id="brawl-status"',html)
+        self.assertIn('id="brawl-clock"',html)
         self.assertLess(html.index('id="brawl-section"'),html.index('data-mode="match"'))
         self.assertIn('data-mode="join"',html)
         src=Path("game.js").read_text("utf-8")
         self.assertIn("$('brawl-status')",src)
-        self.assertIn("进行中 · 剩余 ",src)
+        self.assertIn("$('brawl-clock').textContent",src)
         # 大厅点「进入乱斗」后带 brawl=1 直达，身份已预填就不再点「加入」
         self.assertIn("params.get('brawl')==='1'",src)
         self.assertIn("$('join-form').requestSubmit()",src)
@@ -294,6 +295,8 @@ class Checks(unittest.TestCase):
                 with build_opener(ProxyHandler({})).open(req,timeout=8) as r:
                     return r.read()
             try:
+                with build_opener(ProxyHandler({})).open(base+"/screen/brawl",timeout=8) as r:
+                    self.assertIn(b'id="arena-countdown"', r.read())
                 # 学生没有教师会话，不能自己开局
                 with self.assertRaises(HTTPError) as caught:
                     post("/api/mode",{"mode":"match","match_seconds":15})
@@ -346,6 +349,14 @@ class Checks(unittest.TestCase):
         self.assertEqual(payload["seconds"], 20)
         self.assertEqual(payload["teams"], [])
         self.assertFalse(payload["finished"])
+
+    def test_brawl_clock_starts_at_configured_duration(self):
+        from math import nextafter
+
+        arena = Arena()
+        now = nextafter(8192.0, 0.0)
+        arena.set_mode("match", now, match_seconds=3600)
+        self.assertEqual(json.loads(arena._payload)["seconds"], 3600)
 
     def test_combo_reached_from_strike(self):
         a=Arena([ComboRule()])

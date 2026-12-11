@@ -767,6 +767,10 @@ class Arena:
         team_rows = ([[team, DUEL_TEAM_NAMES[team], score] for team, score in self.duel.match.get("wins", {}).items()]
                      if self.mode == "duel" and self.duel.match else
                      [[team, TEAMS[team], score] for team, score in self.team_scores.items()])
+        seconds = None
+        if self.ends_at is not None:
+            # 时钟相加再相减可能略大于设定时长，向上取整前必须约束显示范围。
+            seconds = math.ceil(max(0, min(self.match_seconds, self.ends_at - now)))
         self._payload = json_bytes({
             "rev": self.revision, "mode": self.mode, "players": roster, "fx": effects,
             "training": {"config": dict(self.training), "stats": training_stats} if self.mode == "training" else None,
@@ -778,7 +782,7 @@ class Arena:
             "zones": [[round(p.zone_x), round(p.zone_y),
                        round(max(0, p.zone_until - now), 2), p.role]
                       for p in self.players.values() if now < p.zone_until],
-            "seconds": None if self.ends_at is None else max(0, math.ceil(self.ends_at-now)),
+            "seconds": seconds,
             "match_seconds": self.match_seconds,
         })
 
