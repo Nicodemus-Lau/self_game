@@ -1,4 +1,4 @@
-import {request} from './net.js';
+import {inputSender, request, watchState} from './net.js';
 import {startRenderer} from './render.js';
 'use strict';
 
@@ -29,8 +29,8 @@ const keys = new Set();
 const touch = {x:0, y:0};   // 触屏摇杆方向：与键盘方向合并后一起发给服务端
 const poses = new Map();
 let roles = [], stats = [], skills = [], teams = {}, players = [], state = null, reached = 0;
-let player = null, revision = 0, generation = 0, attackQueued = false, dashQueued = false, skillQueued = false, seq = 0;
-let limit = 30, failures = 0, lastRank = '', logRevision = '';
+let player = null, revision = 0, attackQueued = false, dashQueued = false, skillQueued = false, seq = 0;
+let limit = 30, disconnected = false, lastRank = '', logRevision = '';
 let predicted = null, predictionAt = 0;
 
 function image(path){
@@ -95,12 +95,13 @@ function askDialog(opts){
     modal.querySelector('.dialog-backdrop').onclick=()=>finish(null);
   });
 }
-function persist(){
+function seatStorage(){
+  return duelToken?'arena-duel-player':teacher?'arena-teacher-test':'arena-class';
+}
+function persist(resume=seq){
   try{
-    if(playerPage && player)sessionStorage.setItem('arena-class',JSON.stringify({...player,seq}));
-    else if(playerPage)sessionStorage.removeItem('arena-class');
-    if(teacher && player)sessionStorage.setItem('arena-teacher-test',JSON.stringify({...player,seq}));
-    else if(teacher)sessionStorage.removeItem('arena-teacher-test');
+    if(player)sessionStorage.setItem(seatStorage(),JSON.stringify({...player,seq:resume}));
+    else if(playerPage||teacher)sessionStorage.removeItem(seatStorage());
   }catch{}
 }
 function dropControls(){
@@ -108,9 +109,9 @@ function dropControls(){
   touch.x=touch.y=0;
   const knob=$('touch-knob');
   if(knob)knob.style.transform='';
+  sendInput();
 }
 function joinState(identity, resume=0){
-  generation++;
   predicted=null;predictionAt=0;
   player=identity;
   seq=resume;
@@ -148,56 +149,39 @@ function predictPosition(now){
   predicted.y=Math.max(54,Math.min(762,predicted.y+dy*speed*dt/magnitude));
 }
 
-async function poll(){
-  const epoch=generation;
-  const started=performance.now();
-  try{
-    let packet;
-    if(duelToken&&!player){
-      // 决斗：选角阶段轮询大厅状态，战斗开始后接管席位。
-      const view=await request('/api/duel?token='+encodeURIComponent(duelToken));
-      await handleDuelView(view);
-      packet=null;
-    }else if(player){
-      const [dx,dy]=formControls();
-      const attack=attackQueued,dash=dashQueued,skill=skillQueued;
-      attackQueued=false;dashQueued=false;skillQueued=false;
-      persistSequence(++seq);
-      packet=await request('/api/input',{token:player.token,seq,dx,dy,attack,dash,skill});
-      if(duelToken){
-        // 进场后仍需关注对局阶段，否则结算页检测不到 over，会一直停在大屏提示。
-        try{await handleDuelView(await request('/api/duel?token='+encodeURIComponent(duelToken)))}
-        catch{}
-      }
-    }else{
-      packet=await request('/api/state'+(duelToken?'?token='+encodeURIComponent(duelToken):''));
-    }
-    if(epoch===generation){
-      if(packet)accept(packet);
-      if(failures)connectNotice('');
-      failures=0;
-    }
-  }catch(error){
-    if(epoch===generation){
-      if(error.status===401){
-        joinState(null);
-        $('join-error').textContent=error.message;
-        connectNotice('');
-      }else if(++failures>=3){
-        connectNotice('连接暂时中断，正在重试。');
-      }
-    }
-  }finally{
-    const gap=player?90:teacher?125:170;
-    setTimeout(poll,Math.max(15,gap-(performance.now()-started)));
-  }
+const sendInput=inputSender(()=>player?.token,()=>{
+  const [dx,dy]=formControls();
+  const attack=attackQueued,dash=dashQueued,skill=skillQueued;
+  attackQueued=false;dashQueued=false;skillQueued=false;
+  persistSequence(++seq);
+  return {seq,dx,dy,attack,dash,skill};
+},error=>{
+  joinState(null);
+  $('join-error').textContent=error.message;
+});
+
+function startLiveState(){
+  const query=duelToken?'?token='+encodeURIComponent(duelToken):'';
+  watchState('/api/live'+query,(next,first)=>{
+    if(first&&next.rev<revision){revision=0;poses.clear();predicted=null}
+    accept(next);
+    if(disconnected){disconnected=false;connectNotice('')}
+  },()=>{
+    disconnected=true;
+    connectNotice('连接暂时中断，正在重试。');
+  });
+}
+
+async function pollDuel(){
+  // 选角、结算和席位保活使用大厅接口，独立于按键与战场快照。
+  try{await handleDuelView(await request('/api/duel?token='+encodeURIComponent(duelToken)))}
+  catch{}
+  if(!duelReturning)setTimeout(pollDuel,250);
 }
 
 function persistSequence(next){
   // 刷新同一个标签页时沿用席位和递增编号。
-  if(next===1 || next%5===0){
-    try{sessionStorage.setItem('arena-class',JSON.stringify({...player,seq:next+5}))}catch{}
-  }
+  if(next===1 || next%5===0)persist(next+5);
 }
 
 function accept(next){
@@ -390,6 +374,7 @@ function buildDuelRoles(){
 
 async function handleDuelView(view){
   if(!view.valid){
+    duelReturning=true;
     $('duel-pick-msg').textContent='席位已失效，正在返回大厅…';
     setTimeout(()=>location.replace('/home'),1200);
     return;
@@ -430,12 +415,18 @@ async function handleDuelView(view){
     return;
   }
   if(view.phase==='fighting'&&!player){
-    // 战斗已开始：服务端已建立 Player 席位，接管并进入正常战斗轮询。
-    joinState({token:duelToken,id:view.id,name:view.name});
+    // 战斗已开始，接管席位。如果是刷新页面，继续使用递增的输入编号。
+    let resume=0;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(seatStorage())||'null');
+      if(saved?.token===duelToken)resume=Number(saved.seq)||0;
+    }catch{}
+    joinState({token:duelToken,id:view.id,name:view.name},resume);
     $('welcome').hidden=true;
     $('duel-pick').hidden=true;
     $('duel-hud').hidden=false;
     connectNotice('');
+    if(!duelLive){duelLive=true;startLiveState()}
   }
 }
 
@@ -488,7 +479,7 @@ function prefillIdentity(){
 }
 
 // 键盘监听必须与玩家初始化解耦：决斗模式走 initDuel，不会调用 initPlayer。
-let touchReady=false;
+let touchReady=false, duelLive=false;
 function initTouch(){
   const stick=$('touch-stick'),knob=$('touch-knob');
   if(touchReady||!stick||!knob)return;
@@ -516,10 +507,11 @@ function initTouch(){
     const k=Math.min(1,max/length);
     knob.style.transform='translate('+(dx*k).toFixed(1)+'px,'+(dy*k).toFixed(1)+'px)';
     const nx=dx/max,ny=dy/max,dead=.3;
-    touch.x=Math.abs(nx)>dead?Math.sign(nx):0;
-    touch.y=Math.abs(ny)>dead?Math.sign(ny):0;
+    const x=Math.abs(nx)>dead?Math.sign(nx):0;
+    const y=Math.abs(ny)>dead?Math.sign(ny):0;
+    if(touch.x!==x||touch.y!==y){touch.x=x;touch.y=y;sendInput()}
   };
-  const release=()=>{pointer=null;touch.x=touch.y=0;knob.style.transform=''};
+  const release=()=>{pointer=null;touch.x=touch.y=0;knob.style.transform='';sendInput()};
   stick.addEventListener('pointerdown',e=>{
     if(pointer!==null)return;
     pointer=e.pointerId;
@@ -539,6 +531,7 @@ function initTouch(){
     if(field==='attack')attackQueued=true;
     else if(field==='dash')dashQueued=true;
     else skillQueued=true;
+    sendInput();
   };
   $('touch-attack')?.addEventListener('pointerdown',press('attack'));
   $('touch-dash')?.addEventListener('pointerdown',press('dash'));
@@ -589,20 +582,25 @@ function bindControls(){
   // 微信/QQ 内置浏览器的工具条收起会改变 visualViewport，尺寸要跟着重算
   window.visualViewport?.addEventListener?.('resize', syncMobileLayout);
   window.addEventListener('blur',dropControls);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)dropControls()});
   window.addEventListener('keydown',e=>{
     if(!player||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
        ['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;
-    if(shortcuts[e.code]){e.preventDefault();keys.add(e.code)}
+    if(shortcuts[e.code]){
+      e.preventDefault();
+      if(!keys.has(e.code)){keys.add(e.code);sendInput()}
+    }
     if(e.code==='KeyJ'||e.code==='KeyK'||e.code==='KeyL'){
       e.preventDefault();
       if(!e.repeat&&['combat','training','match','duel'].includes(state?.mode)&&!state.finished){
         if(e.code==='KeyJ')attackQueued=true;
         else if(e.code==='KeyK')dashQueued=true;
         else skillQueued=true;
+        sendInput();
       }
     }
   });
-  window.addEventListener('keyup',e=>keys.delete(e.code));
+  window.addEventListener('keyup',e=>{if(keys.delete(e.code))sendInput()});
 }
 
 function initPlayer(){
@@ -1015,27 +1013,42 @@ async function initTeacher(){
      await request('/api/clear',{});$('http-log').textContent='';logRevision='';$('events').replaceChildren();
    }catch(e){$('http-log').textContent=e.message}
  };
- try{
-   const {urls}=await request('/api/room');
-   if(!urls.length){
-     $('invite-note').textContent='单机预演或尚未找到局域网地址。可先开两个玩家窗口。';
-   }else{
-     const select=$('lan-address');
-     urls.forEach((addr,i)=>{
-       const option=document.createElement('option');option.value=addr;option.textContent=addr;select.append(option);
-     });
-     const entry=$('join-address');
-     const tip=urls.length>1?'有多个地址时，选连接课堂路由器的网卡 IPv4。':'将此地址发给学生，在电脑浏览器输入。';
-     const update=()=>{entry.value=select.value;$('invite-note').textContent=tip};
-     select.hidden=urls.length===1;
-     select.onchange=update;update();
-     $('copy-address').onclick=async()=>{
-       try{await navigator.clipboard.writeText(entry.value);$('invite-note').textContent='已复制登录地址。'}
-       catch{entry.focus();entry.select();$('invite-note').textContent='地址已选中，按 Ctrl+C 复制。'}
-     };
-     $('invite').hidden=false;
-   }
- }catch(e){$('invite-note').textContent=e.message}
+ const select=$('lan-address'),entry=$('join-address'),note=$('invite-note');
+ const copy=$('copy-address'),refresh=$('refresh-address');
+ let chosen='';
+ const updateAddress=()=>{
+   entry.value=select.value;
+   copy.disabled=!entry.value;
+   note.textContent=entry.value
+     ?(select.options.length>1?'可以切换到学生网络能访问的网卡地址。':'将此地址发给学生。')
+     :'当前没有学生联机地址。正常开房并接入课堂网络后，可重新检测。';
+ };
+ select.onchange=()=>{chosen=select.value;updateAddress()};
+ async function refreshAddresses(){
+   refresh.disabled=true;
+   try{
+     const {urls}=await request('/api/room');
+     select.replaceChildren(...urls.map((url,i)=>{
+       const option=document.createElement('option');
+       option.value=url;option.textContent=i?url:'默认 '+url;
+       return option;
+     }));
+     if(urls.includes(chosen))select.value=chosen;
+     else chosen='';
+     select.hidden=urls.length<2;
+     updateAddress();
+   }catch(e){note.textContent=e.message}
+   finally{refresh.disabled=false}
+ }
+ refresh.onclick=refreshAddresses;
+ copy.onclick=async ()=>{
+   try{await navigator.clipboard.writeText(entry.value);note.textContent='已复制登录地址。'}
+   catch{entry.focus();entry.select();note.textContent='地址已选中，按 Ctrl+C 复制。'}
+ };
+ copy.disabled=true;
+ select.hidden=true;
+ $('invite').hidden=false;
+ await refreshAddresses();
  teacherLog();
  teacherMatches();
  $('teacher-logout').onclick=async()=>{
@@ -1071,5 +1084,6 @@ async function initTeacher(){
   if(location.pathname==='/screen')document.body.classList.add('clean');
  startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,showNames:()=>$('names').checked,onError:connectNotice,
    frame:()=>{predictPosition(performance.now());return {player,players,state,reached,predicted}}});
- poll();
+ if(duelToken)pollDuel();
+ else startLiveState();
 })();

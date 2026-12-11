@@ -1,4 +1,4 @@
-import {request} from './net.js';
+import {request, watchState} from './net.js';
 import {startRenderer} from './render.js';
 
 const $ = id => document.getElementById(id);
@@ -12,7 +12,10 @@ const sprites = Array.from({length:6}, (_, i) => {
 });
 let roles = [];
 let state = null, players = [], reached = 0;
-let matches = [], selected = '', selectedState = null;
+let matches = [], selected = '', liveMatch = '', stopStream = null;
+const score = document.createElement('li');
+score.className = 'rank';
+$('screen-score').append(score);
 
 function color(index){ return roles[index]?.[2] || '#8cccf7'; }
 
@@ -42,7 +45,7 @@ function renderTabs(){
     button.textContent = (match.custom ? '房间 ' + match.custom : '匹配 ' + match.id) +
                           ' · 第 ' + Math.min(match.round || 1, match.rounds || 7) + ' 回合';
     button.setAttribute('aria-pressed', String(match.id === selected));
-    button.onclick = () => { selected = match.id; selectedState = null; renderTabs(); };
+    button.onclick = () => { selected = match.id; renderTabs(); updateStream(); };
     tabs.append(button);
   }
 }
@@ -53,14 +56,24 @@ async function refreshMatches(){
     matches = data.matches || [];
     if(!matches.some(m => m.id === selected)) selected = matches[0]?.id || '';
     renderTabs();
+    updateStream();
     $('screen-count').textContent = matches.length;
   } catch {}
 }
 
-async function refreshState(){
-  if(!selected) { state = null; players = []; return; }
-  try {
-    const payload = await request('/api/state?match=' + encodeURIComponent(selected));
+function updateStream(){
+  if(liveMatch === selected)return;
+  stopStream?.();
+  stopStream = null;
+  liveMatch = selected;
+  state = null; players = []; poses.clear();
+  if(!selected){
+    $('screen-stage').textContent = '等待对局';
+    $('screen-round').textContent = '—';
+    score.textContent = '';
+    return;
+  }
+  stopStream = watchState('/api/live?match=' + encodeURIComponent(selected), payload => {
     state = payload; players = unpack(payload); reached = performance.now();
     const keys = new Set(players.map(p => p.id));
     for(const p of players){
@@ -70,13 +83,10 @@ async function refreshState(){
     for(const id of [...poses.keys()]) if(!keys.has(id)) poses.delete(id);
     const current = matches.find(m => m.id === selected);
     $('screen-stage').textContent = current?.custom ? ('自定义房间 ' + current.custom) : '快速匹配对局';
-    $('screen-round').textContent = current ? (current.round + ' / ' + current.rounds) : '—';
-    $('screen-score').textContent = '';
-    const score = document.createElement('li');
-    score.className = 'rank';
-    score.textContent = '红 ' + (current?.wins?.['1'] ?? 0) + ' : ' + (current?.wins?.['2'] ?? 0) + ' 蓝';
-    $('screen-score').append(score);
-  } catch {}
+    const duel = payload.duel || current;
+    $('screen-round').textContent = duel ? (duel.round + ' / ' + duel.rounds) : '—';
+    score.textContent = '红 ' + (duel?.wins?.['1'] ?? 0) + ' : ' + (duel?.wins?.['2'] ?? 0) + ' 蓝';
+  });
 }
 
 startRenderer({
@@ -88,7 +98,5 @@ startRenderer({
 (async () => {
   try { roles = (await request('/api/info')).roles || []; } catch {}
   await refreshMatches();
-  await refreshState();
   setInterval(refreshMatches, 1500);
-  setInterval(refreshState, 180);
 })();

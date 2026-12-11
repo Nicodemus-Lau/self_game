@@ -1,5 +1,5 @@
 """HTTP 路由、教师鉴权与多对局访问规则。"""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json, secrets, socket, time, unicodedata
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -11,6 +11,8 @@ from config import (ROLES, ROLE_STATS, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS,
                     SKILL_ENERGY_MAX, SKILL_GAIN_HIT, SKILL_GAIN_TAKEN, SKILL_GAIN_PER_SEC,
                     ITEM_ENERGY)
 from room import json_bytes
+from lan import valid_host_header
+from realtime import ArenaServer, stream_state
 from accounts import normalize
 from skills import info as skill_info
 ROOT = Path(__file__).resolve().parent
@@ -22,26 +24,6 @@ DUEL_INFO = {
     "roomDefaults": DUEL_ROOM_DEFAULTS,
     "botLevels": {key: value["label"] for key, value in DUEL_BOT_LEVELS.items()},
 }
-
-
-class ArenaServer(ThreadingHTTPServer):
-    request_queue_size = 128
-
-    def server_bind(self):
-        # Windows 的地址复用可能让两个进程同时监听一个端口。
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            self.allow_reuse_address = False
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
-
-
-def detect_ipv4():
-    try:
-        candidates = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-    except socket.gaierror:
-        return []
-    return sorted({item[4][0] for item in candidates
-                   if not item[4][0].startswith(("127.", "169.254."))})
 
 
 def handler_class(hub, addresses):
@@ -88,7 +70,6 @@ def handler_class(hub, addresses):
     static = {url: ((ROOT / relative).read_bytes(), mime)
               for url, (relative, mime) in files.items()
               if (ROOT / relative).exists()}
-    local_names = {"127.0.0.1", "localhost", *detect_ipv4(), *addresses}
     teachers_only = {"/api/log", "/api/mode", "/api/room", "/api/clear",
                      "/api/training", "/api/logout", "/api/admin/accounts",
                      "/api/admin/account/history", "/api/admin/account",
@@ -107,13 +88,9 @@ def handler_class(hub, addresses):
             pass
 
         def available(self, path):
-            host = self.headers.get("Host", "").lower()
-            port = self.server.server_port
-            accepted = {f"{name}:{port}" for name in local_names}
-            if port == 80:
-                accepted |= local_names
-            if host not in accepted:
-                self.reply(400, {"error": "请使用电脑打印的房间地址。"})
+            destination, port = self.connection.getsockname()
+            if not valid_host_header(self.headers.get("Host", ""), destination, port):
+                self.reply(400, {"error": "请使用教师台显示的联机地址和端口。"})
                 return False
             return True
 
@@ -159,17 +136,26 @@ def handler_class(hub, addresses):
                 return
             if path in static:
                 self.reply(200, *static[path])
-            elif path == "/api/state":
+            elif path in {"/api/state", "/api/live"}:
                 token = (query.get("token") or [""])[0]
                 match_id = (query.get("match") or [""])[0]
-                with hub.lock:
-                    self.reply(200, hub.state(token or None, match_id or None))
+
+                def snapshot():
+                    with hub.lock:
+                        return hub.state(token or None, match_id or None)
+
+                if path == "/api/live":
+                    stream_state(self, snapshot)
+                else:
+                    self.reply(200, snapshot())
             elif path == "/api/log":
                 with hub.lock:
-                    self.reply(200, {"events": hub.events()})
+                    events = hub.events()
+                self.reply(200, {"events": events})
             elif path == "/api/matches":
                 with hub.lock:
-                    self.reply(200, {"matches": hub.matches_view()})
+                    matches = hub.matches_view()
+                self.reply(200, {"matches": matches})
             elif path == "/api/info":
                 self.reply(200, {"roles": ROLES, "stats": ROLE_STATS, "skills": skill_info(),
                                  "limit": MAX_PLAYERS, "round": MATCH_SECONDS, "teams": TEAMS,
@@ -196,10 +182,9 @@ def handler_class(hub, addresses):
             elif path == "/api/duel":
                 token = (query.get("token") or [""])[0]
                 with hub.lock:
-                    if not token or not hub.valid_token(token):
-                        self.reply(200, {"valid": False})
-                    else:
-                        self.reply(200, hub.duel_view(token, time.monotonic()))
+                    view = (hub.duel_view(token, time.monotonic())
+                            if token and hub.valid_token(token) else {"valid": False})
+                self.reply(200, view)
             elif path == "/api/account":
                 atoken = (query.get("atoken") or [""])[0]
                 uid = hub.accounts.uid_for(atoken)
@@ -511,7 +496,7 @@ def handler_class(hub, addresses):
                                 or type(skill) is not bool):
                                 raise ValueError("输入编号或方向无效。")
                             hub.submit(token, seq, dx, dy, attack, now, dash=dash, skill=skill)
-                            status, payload = 200, hub.state(token)
+                            status, payload = 200, {"ok": True} if body.get("ack") is True else hub.state(token)
                 self.reply(status, payload)
             except (json.JSONDecodeError, UnicodeError):
                 self.reply(400, {"error": "请求不是有效的 UTF-8 JSON。"})

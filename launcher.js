@@ -12,6 +12,7 @@ async function api(path, body) {
 
 /* ---------- 状态与地址 ---------- */
 let status = null;
+let selectedAddress = '';
 
 function renderStatus(s) {
   status = s;
@@ -30,7 +31,6 @@ function renderStatus(s) {
 function renderAddresses(s) {
   const sel = $('address-select');
   const list = [...s.addresses, s.loopback];
-  const prev = sel.value;
   sel.replaceChildren();
   list.forEach((url, i) => {
     const opt = document.createElement('option');
@@ -38,9 +38,8 @@ function renderAddresses(s) {
     opt.textContent = i === list.length - 1 ? '本机 (127.0.0.1)' : new URL(url).hostname;
     sel.append(opt);
   });
-  // 优先保留用户上次选的网卡，否则默认第一个局域网地址。
-  if (list.includes(prev)) sel.value = prev;
-  else if (list.length > 1) sel.selectedIndex = 0;
+  // Keep an explicit selection. A temporary loopback fallback is not a choice.
+  sel.value = list.includes(selectedAddress) ? selectedAddress : (s.addresses[0] || s.loopback);
   sel.disabled = !list.length;
   $('btn-copy').disabled = !list.length;
   updateAddressText();
@@ -85,7 +84,10 @@ $('btn-stop').onclick = async () => {
 };
 
 /* ---------- 地址与复制 ---------- */
-$('address-select').onchange = () => { updateAddressText(); };
+$('address-select').onchange = () => {
+  selectedAddress = $('address-select').value;
+  updateAddressText();
+};
 $('btn-copy').onclick = async () => {
   const text = $('address-text').textContent;
   if (text === '—') return;

@@ -17,20 +17,12 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from lan import LanAddresses
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "launcher_data.json"      # 记住的昵称/角色/小组（明文存本机）
 ARENA_PORT = 8770                          # 擂台默认端口
 LAUNCHER_PORT = 8780                       # 登录器控制端口
-
-
-def detect_ipv4():
-    try:
-        candidates = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-    except socket.gaierror:
-        return []
-    return sorted({item[4][0] for item in candidates
-                   if not item[4][0].startswith(("127.", "169.254."))})
 
 
 def port_open(port, host="127.0.0.1"):
@@ -45,8 +37,9 @@ def port_open(port, host="127.0.0.1"):
 class ArenaProcess:
     """管理擂台子进程，记录启动时间与端口。"""
 
-    def __init__(self, port=ARENA_PORT):
+    def __init__(self, port=ARENA_PORT, lan_ip=None):
         self.port = port
+        self.addresses = LanAddresses(lan_ip)
         self.proc = None
         self.lock = threading.Lock()
         self.started_at = 0.0
@@ -60,7 +53,7 @@ class ArenaProcess:
             "managed": running,
             "port": self.port,
             "uptime": round(time.time() - self.started_at, 1) if running else 0,
-            "addresses": [f"http://{ip}:{self.port}/" for ip in detect_ipv4()],
+            "addresses": [f"http://{ip}:{self.port}/" for ip in self.addresses],
             "loopback": f"http://127.0.0.1:{self.port}/",
         }
 
@@ -73,10 +66,12 @@ class ArenaProcess:
             python = ROOT / "runtime" / "python.exe"
             if not python.exists():
                 return False, "找不到自带运行环境 runtime/python.exe。"
+            command = [str(python), "-X", "utf8", "-u", "server.py", "--port", str(self.port)]
+            if self.addresses.preferred:
+                command.extend(["--lan-ip", self.addresses.preferred])
             try:
                 self.proc = subprocess.Popen(
-                    [str(python), "-X", "utf8", "-u", "server.py",
-                     "--port", str(self.port)],
+                    command,
                     cwd=str(ROOT),
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                     stdin=subprocess.DEVNULL,
@@ -265,9 +260,13 @@ def main():
     cli = argparse.ArgumentParser(description="局域网擂台登录器")
     cli.add_argument("--port", type=int, default=LAUNCHER_PORT)
     cli.add_argument("--arena-port", type=int, default=ARENA_PORT)
+    cli.add_argument("--lan-ip", help="指定开房电脑已分配的 IPv4，留空自动选择")
     cli.add_argument("--no-browser", action="store_true", help="不自动打开登录器窗口")
     args = cli.parse_args()
-    arena = ArenaProcess(args.arena_port)
+    try:
+        arena = ArenaProcess(args.arena_port, args.lan_ip)
+    except ValueError as exc:
+        cli.error(str(exc))
     try:
         server = LauncherServer(("127.0.0.1", args.port),
                                 handler_class(arena, args.port))

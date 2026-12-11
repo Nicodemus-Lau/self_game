@@ -1,4 +1,6 @@
 /* 擂台大厅：快速匹配、自定义房间、人机补位、房主设置与跳转选角。 */
+import {watchState} from './net.js';
+
 const $ = id => document.getElementById(id);
 let token = null;
 let info = null;
@@ -15,6 +17,7 @@ let spectatorState = null;
 let spectatorPlayers = [];
 let spectatorPoses = new Map();
 let spectatorReached = 0;
+let spectatorLiveMatch = '', stopSpectator = null;
 const ATOKEN_KEY = 'arena-atoken';
 const CFG_KEYS = ['rounds', 'win_rounds', 'revives', 'pick_seconds',
                   'hp', 'damage', 'speed', 'energy', 'bot_level'];
@@ -880,7 +883,7 @@ function renderSpectatorTabs() {
     button.onclick = () => {
       spectatorSelected = match.id;
       renderSpectatorTabs();
-      refreshSpectatorState();
+      updateSpectatorStream();
     };
     tabs.append(button);
   }
@@ -895,18 +898,22 @@ async function refreshSpectatorMatches() {
       spectatorSelected = spectatorMatches[0]?.id || '';
     }
     renderSpectatorTabs();
+    updateSpectatorStream();
     $('spectate-count').textContent = spectatorMatches.length + ' 场进行中';
   } catch {}
 }
 
-async function refreshSpectatorState() {
-  if (!spectatorActive || !spectatorSelected) {
-    spectatorState = null;
-    spectatorPlayers = [];
-    return;
-  }
-  try {
-    const payload = await api('/api/state?match=' + encodeURIComponent(spectatorSelected));
+function updateSpectatorStream() {
+  const match = spectatorActive ? spectatorSelected : '';
+  if (spectatorLiveMatch === match) return;
+  stopSpectator?.();
+  stopSpectator = null;
+  spectatorLiveMatch = match;
+  spectatorPoses.clear();
+  spectatorState = null;
+  spectatorPlayers = [];
+  if (!match) return;
+  stopSpectator = watchState('/api/live?match=' + encodeURIComponent(match), payload => {
     spectatorState = payload;
     spectatorPlayers = unpackSpectator(payload);
     spectatorReached = performance.now();
@@ -923,10 +930,11 @@ async function refreshSpectatorState() {
     const current = spectatorMatches.find(m => m.id === spectatorSelected);
     $('spectate-stage').textContent = current?.custom ?
       ('自定义房间 ' + current.custom) : '快速匹配对局';
-    $('spectate-round').textContent = current ? (current.round + ' / ' + current.rounds) : '—';
-    $('spectate-score').textContent = '红 ' + (current?.wins?.['1'] ?? 0) +
-      ' : ' + (current?.wins?.['2'] ?? 0) + ' 蓝';
-  } catch {}
+    const duel = payload.duel || current;
+    $('spectate-round').textContent = duel ? (duel.round + ' / ' + duel.rounds) : '—';
+    $('spectate-score').textContent = '红 ' + (duel?.wins?.['1'] ?? 0) +
+      ' : ' + (duel?.wins?.['2'] ?? 0) + ' 蓝';
+  });
 }
 
 function openSpectator() {
@@ -935,11 +943,12 @@ function openSpectator() {
   show('spectate-view');
   ensureSpectatorRenderer().catch(() => {});
   refreshSpectatorMatches();
-  refreshSpectatorState();
+  updateSpectatorStream();
 }
 
 function closeSpectator() {
   spectatorActive = false;
+  updateSpectatorStream();
   show(spectatorReturn);
   if (token) refresh();
 }
@@ -1040,5 +1049,4 @@ $('btn-brawl-enter').onclick = () => {
   setInterval(loadAccount, 5000);
   setInterval(refreshBrawl, 3000);
   setInterval(refreshSpectatorMatches, 1500);
-  setInterval(refreshSpectatorState, 180);
 })();
