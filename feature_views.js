@@ -157,7 +157,27 @@ function weaponArt(ctx, art, tint, size) {
   ctx.restore();
 }
 
-function drawLoot(ctx, snapshot, glow) {
+// 武器矢量图缓存成小位图：30 人同场时每帧只 drawImage，不再重复跑几十条路径。
+const spriteCache = new Map();
+function weaponSprite(art, tint, size) {
+  const key = (art || '') + '|' + (tint || '');
+  let img = spriteCache.get(key);
+  if (!img) {
+    img = document.createElement('canvas');
+    img.width = 128; img.height = 128;
+    const c = img.getContext('2d');
+    c.translate(64, 64); c.scale(4, 4);
+    weaponArt(c, art || 'dart', tint || '#fff5cf', 16);
+    spriteCache.set(key, img);
+  }
+  return { img, k: size / 16 };
+}
+function drawWeaponSprite(ctx, art, tint, size) {
+  const { img, k } = weaponSprite(art, tint, size);
+  ctx.drawImage(img, -64 * k, -64 * k, 128 * k, 128 * k);
+}
+
+function drawLoot(ctx, snapshot, glow, low) {
   const next = Number(snapshot?.next ?? 0);
   // 补给倒计时圈：每 10 秒一把，地面先亮起一个倒计时圆环再落武器。
   for (const item of snapshot?.items || []) {
@@ -176,8 +196,10 @@ function drawLoot(ctx, snapshot, glow) {
     const bob = Math.sin(performance.now() / 260 + y) * 3;
     ctx.translate(x, y - 12 + bob);
     ctx.rotate(-.5 + Math.sin(performance.now() / 700 + x) * .15);
-    weaponArt(ctx, art || 'dart', tint || '#ffcf77', 12);
+    drawWeaponSprite(ctx, art || 'dart', tint || '#ffcf77', 12);
     ctx.restore();
+    // 名称与被动：低特效/流畅模式下不画字，减少每帧文字排版。
+    if (low) continue;
     // 名称与被动：只画给最近的一个，避免场上 6 把时字挤在一起。
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -237,7 +259,7 @@ function drawWeapons(ctx, snapshot, glow, staticTables) {
     ctx.translate(x, y);
     ctx.rotate(angle);
     glow(0, 0, 9, tint, .9);
-    weaponArt(ctx, skin.art || 'dart', tint, 9);
+    drawWeaponSprite(ctx, skin.art || 'dart', tint, 9);
     ctx.restore();
     if (slow || knock) {
       // 穿透/减速/击退的子弹加一圈状态色，便于区分普通飞镖。
@@ -253,13 +275,13 @@ function drawWeapons(ctx, snapshot, glow, staticTables) {
 // crates 是历史 key（现在只掉武器），保留注册名以免旧快照报错。
 const views = {loot: drawLoot, crates: drawLoot, weapons: drawWeapons};
 
-export function drawFeatures(ctx, snapshots, glow, staticTables) {
+export function drawFeatures(ctx, snapshots, glow, staticTables, low) {
   for (const [key, view] of Object.entries(views)) {
     if (!snapshots?.[key]) continue;
     ctx.save();
-    view(ctx, snapshots[key], glow, staticTables);
+    view(ctx, snapshots[key], glow, staticTables, low);
     ctx.restore();
   }
 }
 
-export { weaponArt, shade };
+export { weaponArt, shade, weaponSprite, drawWeaponSprite };

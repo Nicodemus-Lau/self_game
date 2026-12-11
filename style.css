@@ -113,3 +113,9 @@ body.clean .teacher-panel{display:none}body.clean .field{height:calc(100svh - 88
 .lo-skill.ready{border-color:var(--lo-color,#ffd275);box-shadow:0 0 10px #ffd27566}
 .lo-skill:disabled{cursor:default}
 @media(max-width:820px){.loadout{grid-template-columns:1fr;gap:5px;padding:5px 7px;left:5px;right:5px;bottom:5px}.lo-art{width:36px;height:36px;flex-basis:36px}.lo-pass small{max-width:110px}.lo-skill{min-width:0;flex:1}}
+
+/* F3 性能自检面板 */
+.perf-overlay{position:fixed;z-index:80;right:10px;top:96px;white-space:pre-line;padding:7px 10px;border-radius:8px;background:#040a14e6;border:1px solid #2c405e;color:#cfe4ff;font:12px/1.6 Consolas,"Microsoft YaHei",monospace;pointer-events:none}
+
+/* 版本标识：用来确认浏览器拿到的是新构建 */
+.build{display:inline-block;margin-top:2px;padding:0 6px;border-radius:999px;background:#1b2a41;color:#8fc7ff;font-size:10px;letter-spacing:.4px}

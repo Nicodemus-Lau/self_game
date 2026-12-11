@@ -1,22 +1,28 @@
-import {drawFeatures, weaponArt, shade} from './feature_views.js';
+import {drawFeatures, weaponArt, drawWeaponSprite, shade} from './feature_views.js';
 // Canvas only: accepts server state, draws it, never changes game rules.
 export function startRenderer({canvas, ctx, size, poses, ground, sprites, color, teacher,
-                               showNames, onError, frame, staticTables={}}){
+                               showNames, onError, frame, staticTables={}, onStats}){
  let player,players,state,reached,floats=[],selfPos=null,ownSwingAt=0,shake=0,clock=performance.now(),sourceError='';
  // 低端机自动降一次分辨率：连续慢帧就把像素比压到 1，避免高 DPI 屏上 3 倍像素量。
  let quality=1.25, degraded=false, slow=0, lowFx=false, frameAvg=16;
+ let smoothMode=false, smoothApplied=false, lastDraw=0, drawMs=0, effectiveLow=false;
+ let frameBudget=12.9;                       // 12.9ms≈73fps 上限；弱机自动放宽到 30fps
+ let fpsFrames=0, fpsSince=performance.now();
  const nameWidth=new Map();
  function changeResolution(){
-  const dpr=Math.min(devicePixelRatio||1,quality);
+  const cap=smoothMode?1:(players.length>12?1.1:quality);
+  const dpr=Math.min(devicePixelRatio||1,cap);
   const box=canvas.getBoundingClientRect();
   const w=Math.max(1,Math.round(box.width*dpr)), h=Math.max(1,Math.round(box.height*dpr));
   if(w!==canvas.width || h!==canvas.height){canvas.width=w;canvas.height=h}
 }
  function watchQuality(elapsed){
-  // 帧时间指数平滑；持续偏慢就降特效等级，再慢才降分辨率。
+  // 帧时间指数平滑；持续偏慢就降特效等级，再慢就降分辨率，最慢时只画 30fps。
   frameAvg=frameAvg*.9+elapsed*.1;
   if(!lowFx&&frameAvg>23){lowFx=true}
   else if(lowFx&&frameAvg<18){lowFx=false}
+  if(frameAvg>27)frameBudget=33.4;            // 约 30fps，直接把总绘制量砍一半
+  else if(frameAvg<19)frameBudget=12.9;
   if(degraded)return;
   if(elapsed>20){slow++;if(slow>=20){degraded=true;quality=1;changeResolution();}}
   else if(elapsed<=18)slow=Math.max(0,slow-1);
@@ -55,7 +61,7 @@ function handWeapon(now, skin, swing, w, h, walk){
     ctx.save();
     ctx.translate(w*.30-(active?(1-p)*7:0), -h*.52+walk*.25);
     ctx.rotate(-.12+Math.sin(now/260)*.03-(active?(1-p)*.16:0));
-    weaponArt(ctx,skin.art,skin.tint,14);
+    drawWeaponSprite(ctx,skin.art,skin.tint,14);
     if(active&&p<.5){                            // 枪口火光与硝烟
       ctx.globalAlpha=(.5-p)/.5;
       ctx.fillStyle='#fff3c4';
@@ -71,20 +77,20 @@ function handWeapon(now, skin, swing, w, h, walk){
   }
   const base=-.95;
   const rot=active?base-.55+p*1.55:base+Math.sin(now/210)*.06;
-  if(active){                                    // 挥击残影：两层低透明重影
+  if(active&&!effectiveLow){                      // 挥击残影：两层低透明重影
     for(const [k,a] of [[.5,.22],[1,.12]]){
       ctx.save();
       ctx.globalAlpha=a*(p<.6?1:0);
       ctx.translate(w*.30,-h*.52+walk*.25);
       ctx.rotate(rot-k*.45);
-      weaponArt(ctx,skin.art,skin.tint,15);
+      drawWeaponSprite(ctx,skin.art,skin.tint,15);
       ctx.restore();
     }
   }
   ctx.save();
   ctx.translate(w*.30,-h*.52+walk*.25);
   ctx.rotate(rot);
-  weaponArt(ctx,skin.art,skin.tint,15);
+  drawWeaponSprite(ctx,skin.art,skin.tint,15);
   ctx.restore();
   if(active&&p<.8){                              // 挥击弧线
     ctx.save();
@@ -121,7 +127,7 @@ function sprite(p, now, stacks, colors, glyphs, floats, arms, winfo){
   }
   // 被动光环：身上有 buff 时画一圈对应颜色的虚环，低特效档位下省略。
   const rows=buffMap.get(p.id)||[];
-  if(rows.length&&!lowFx){
+  if(rows.length&&!effectiveLow){
     const info=buffColors[rows[0][0]]||{};
     ctx.save();
     ctx.setLineDash([4,5]);
@@ -873,7 +879,17 @@ const EMPTY={stacks:new Map(),arms:new Map(),winfo:{names:{},mag:{},skins:{},pas
   sorted:[],swings:new Map(),colors:{},glyphs:{},fxColors:{},skillColors:{}};
 
 function animate(now){
-  ({player,players,state,reached,floats,selfPos,ownSwingAt,shake}=frame());
+  requestAnimationFrame(animate);
+  // 帧率上限：60Hz 屏约 60fps，高刷屏约 73fps，避免 144Hz 空转两倍多的 GPU/CPU。
+  if(now-lastDraw<frameBudget)return;
+  lastDraw=now;
+  const started=performance.now();
+  const view0=frame();
+  player=view0.player;players=view0.players;state=view0.state;
+  reached=view0.reached;floats=view0.floats;selfPos=view0.selfPos;
+  ownSwingAt=view0.ownSwingAt;shake=view0.shake;smoothMode=!!view0.smoothMode;
+  if(smoothMode!==smoothApplied){smoothApplied=smoothMode;changeResolution()}
+  effectiveLow=lowFx||smoothMode;
   if(state!==derivedFor){
     derivedFor=state;derived=state?derive(state,players):null;
     buffMap=derived?.buffs||new Map();buffColors=derived?.buffColors||{};
@@ -904,7 +920,7 @@ function animate(now){
     ctx.fillStyle='#282e39';ctx.fillRect(0,0,size.w,size.h);
     if(ground.complete&&!sourceError){sourceError='场地图加载失败';onError(sourceError);}
   }
-  drawFeatures(ctx,state?.features,glow,staticTables);
+  drawFeatures(ctx,state?.features,glow,staticTables,effectiveLow);
   for(const p of d.sorted)sprite(p,now,d.stacks,d.colors,d.glyphs,floats,d.arms,d.winfo);
   // 30 人同场时，别人的被动飘字会糊成一片：只保留自己附近的，教师台/小场全画。
   const verbose=players.length<=10||(teacher&&showNames());
@@ -916,10 +932,21 @@ function animate(now){
       const near=players.find(p=>p.id===player.id);
       if(near&&Math.hypot(effect[2]-near.x,effect[3]-near.y)>70)continue;
     }
+    // 流畅模式：普攻弧和被动特效只画自己附近的，画面立刻轻一大截。
+    if(effectiveLow&&(effect[0]==='attack'||effect[0]==='buff')){
+      const me=player?players.find(p=>p.id===player.id):null;
+      if(!me||Math.hypot(effect[2]-me.x,effect[3]-me.y)>240)continue;
+    }
     visual(effect,now,d.fxColors,d.skillColors,crowd);
   }
   drawFloats(now,floats||[]);
-  requestAnimationFrame(animate);
+  drawMs=performance.now()-started;
+  fpsFrames++;
+  if(now-fpsSince>500){
+    const value=fpsFrames*1000/(now-fpsSince);
+    fpsFrames=0;fpsSince=now;
+    if(onStats)onStats({fps:value,drawMs,lowFx:effectiveLow,players:players.length});
+  }
 }
 
 

@@ -4,6 +4,8 @@ import {weaponArt} from './feature_views.js';
 'use strict';
 
 const $ = id => document.getElementById(id);
+// 版本号直接显示在左上角：如果看不到 v7，说明还在跑旧的擂台窗口。
+const BUILD='v7 · 2026-12-11';
 const teacher = location.pathname === '/teacher';
 const playerPage = location.pathname === '/';
 const canvas = $('world');
@@ -89,11 +91,16 @@ let smoothRtt=0;
 // 手感相关：按住 J 连续普攻；本地预测自己的位置，按键立即有反应。
 let attackHeld=false, pendingSkill=null, pred=null, predSpeed=285, lastSelf=null;
 let shake=0, ownSwingAt=0, lastSwingAt=0;
+// 流畅模式（F2）：关掉他人特效、把像素比压到 1，弱机/多开时用。
+let smoothMode=false;
+try{smoothMode=localStorage.getItem('arena-smooth')==='1'}catch{}
+let perfOverlay=null, perfVisible=false, lastStats=null, smoothHintAt=0;
 function localPredict(){
   // 本地按服务端同一套方向输入推进自己的位置；accept() 再用服务器位置软校正。
   const own=players.find(p=>p.id===player?.id);
   if(!own)return null;
-  if(own.hp<=0)return pred={x:own.x,y:own.y};
+  const live=state&&['combat','match'].includes(state.mode)&&!state.finished;
+  if(!live||own.hp<=0){pred={x:own.x,y:own.y};localPredict.at=0;return pred}
   const [dx,dy]=formControls();
   pred=pred||{x:own.x,y:own.y};
   const magnitude=Math.max(1,Math.hypot(dx,dy));
@@ -104,23 +111,25 @@ function localPredict(){
     pred.x+=dx*predSpeed*dt/magnitude;
     pred.y+=dy*predSpeed*dt/magnitude;
     pred.x=Math.max(70,Math.min(1530,pred.x));
-    pred.y=Math.max(54,Math.min(762,pred.y));
+    pred.y=Math.max(54,Math.min(690,pred.y));
   } else localPredict.at=0;
   return pred;
 }
 function reconcileSelf(own, stamp){
   if(!own||own.hp<=0){pred={x:own?.x||0,y:own?.y||0};lastSelf=null;return}
   if(!pred){pred={x:own.x,y:own.y};lastSelf={x:own.x,y:own.y,t:stamp};return}
-  // 用服务器位移估算真实移速，让预测和强化/武器加成一致。
+  // 用服务器位移估算真实移速，让预测和强化/武器加成一致（原来把单位写错，预测会偏慢）。
   if(lastSelf&&own.hp>0){
     const dt=(stamp-lastSelf.t)/1000;
     const dist=Math.hypot(own.x-lastSelf.x,own.y-lastSelf.y);
-    if(dt>0.05&&dist>2)predSpeed=Math.max(150,Math.min(460,
-      predSpeed*.8+Math.min(1.2,dist/dt/.85)*.2));
+    if(dt>0.05&&dist>2){
+      const estimate=dist/dt;
+      if(estimate>40&&estimate<600)predSpeed=predSpeed*.85+estimate*.15;
+    }
   }
   lastSelf={x:own.x,y:own.y,t:stamp};
   const ex=own.x-pred.x, ey=own.y-pred.y, error=Math.hypot(ex,ey);
-  if(error>120){pred.x=own.x;pred.y=own.y}          // 被击退/重生：直接对齐
+  if(error>90){pred.x=own.x;pred.y=own.y}            // 被击退/重生：直接对齐
   else if(error>1){pred.x+=ex*.18;pred.y+=ey*.18}    // 否则每包软校正
 }
 async function poll(){
@@ -164,8 +173,9 @@ async function poll(){
   }finally{
     const spent=performance.now()-started;
     smoothRtt=smoothRtt?smoothRtt*.8+spent*.2:spent;
-    // 玩家 70ms 起步；弱网自动放宽，避免请求堆积把输入越压越晚。
-    const base=player?70:teacher?125:130;
+    // 帧率已经偏低时把轮询放宽，别让弱机同时扛渲染和请求（本地预测兜住移动手感）。
+    const lowFps=(lastStats?.fps||60)<42&&!smoothMode;
+    const base=player?(lowFps?100:70):teacher?(smoothMode?160:125):(lowFps?140:130);
     const gap=Math.min(160,base+Math.max(0,smoothRtt-base*.5));
     setTimeout(poll,Math.max(12,gap-spent));
   }
@@ -746,6 +756,40 @@ function closeCodex(){
   if(codexPanel&&!codexPanel.hidden)codexPanel.hidden=true;
 }
 
+// 性能自检：F3 显示帧率/绘制耗时/网络延迟，F2 切流畅模式（关他人特效、像素比 1）。
+function toggleSmooth(){
+  smoothMode=!smoothMode;
+  try{localStorage.setItem('arena-smooth',smoothMode?'1':'0')}catch{}
+  connectNotice(smoothMode?'已开启流畅模式：关闭他人特效并把分辨率降到 1 倍（F2 关闭）'
+    :'已关闭流畅模式（F2 重新开启）');
+  setTimeout(()=>connectNotice(''),2600);
+  updatePerf();
+}
+function ensurePerf(){
+  if(perfOverlay)return perfOverlay;
+  perfOverlay=document.createElement('div');
+  perfOverlay.className='perf-overlay';perfOverlay.hidden=true;
+  document.body.append(perfOverlay);
+  return perfOverlay;
+}
+function togglePerf(){
+  perfVisible=!perfVisible;
+  const box=ensurePerf();
+  box.hidden=!perfVisible;
+  updatePerf();
+}
+function updatePerf(){
+  if(!perfVisible)return;
+  const box=ensurePerf();
+  const stats=lastStats||{};
+  const ping=Math.round(smoothRtt||0);
+  const fps=Math.round(stats.fps||0);
+  const draw=(stats.drawMs||0).toFixed(1);
+  box.textContent=`${BUILD} · FPS ${fps} · 绘制 ${draw}ms · 延迟 ${ping}ms · ${players.length} 人`
+    +` · ${smoothMode?'流畅模式':'标准画质'}${stats.lowFx?' · 低特效':''}`
+    +`\nF2 流畅模式 / F3 关闭本面板`;
+}
+
 function initPlayer(){
   initCodex();
   try{
@@ -780,6 +824,8 @@ function initPlayer(){
   };
   window.addEventListener('blur',dropControls);
   window.addEventListener('keydown',e=>{
+    if(e.code==='F2'){e.preventDefault();toggleSmooth();return}
+    if(e.code==='F3'){e.preventDefault();togglePerf();return}
     if(e.code==='Escape')closeCodex();
     if(!player||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
     const active=document.activeElement;
@@ -939,6 +985,7 @@ async function initTeacher(){
 }
 
 (async()=>{
+ $('build').textContent=BUILD;
  try{
   const info=await request('/api/info');
   roles=info.roles;teams=info.teams;limit=info.limit;
@@ -958,7 +1005,17 @@ async function initTeacher(){
  startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,staticTables,
   showNames:()=>$('names').checked,onError:connectNotice,
   frame:()=>({player,players,state,reached,floats,selfPos:pred,
-    ownSwingAt,shake})});
+    ownSwingAt,shake,smoothMode}),
+  onStats:stats=>{
+    lastStats=stats;window.__dshStats=stats;
+    if(perfVisible)updatePerf();
+    // 连续低帧时提示一次，避免课堂里不知道可以开流畅模式。
+    if(stats.fps<45&&!smoothMode&&!smoothHintAt){
+      smoothHintAt=performance.now();
+      connectNotice('帧率偏低：按 F2 开启流畅模式，F3 查看帧率');
+    }
+    if(stats.fps>52&&performance.now()-smoothHintAt>12000)smoothHintAt=0;
+  }});
  // 自己的位置每帧本地推进，不等网络；服务端位置只在 accept() 里软校正。
  function predictLoop(){localPredict();requestAnimationFrame(predictLoop)}
  predictLoop();
