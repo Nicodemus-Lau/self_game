@@ -37,11 +37,11 @@
 
 ## 四课时 AI 游戏开发实训
 
-2026 年 12 月 11 日课程，共 4 节，每节 45 分钟。用局域网擂台学习游戏业务拆解、用 AI 实现机制、双端验收和 Git 协作。
+2026 年 12 月 11 日课程，共 4 节，每节 45 分钟。以 self_game 的一局比赛为例，依次讲服务器与联机、房间与对战规则、素材绑定与游戏绘制，再完成 AI 机制小样、双端验收和 Git 送审。
 
-- [投影课件 PPTX，44 页全章讲解版](./docs/classroom-2026-12-11/slides.pptx)
+- [投影课件 PPTX，44 页游戏业务版](./docs/classroom-2026-12-11/slides.pptx)
 - [学生工作单与 AI 提示词](./docs/classroom-2026-12-11/student-worksheet.md)
-- [完整教学包 ZIP，约 23 MB](./docs/classroom-2026-12-11/classroom-kit.zip)
+- [完整教学包 ZIP，约 25 MB](./docs/classroom-2026-12-11/classroom-kit.zip)
 
 课件和 ZIP 可在文件页点击 **Download raw file** 下载。完整解压教学包后，双击「先打开.html」。包内含教师讲稿、游戏原版与示范版、离线 Git 练习和测试记录。
 
