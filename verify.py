@@ -294,23 +294,27 @@ class Checks(unittest.TestCase):
                 req=Request(base+path,json.dumps(body).encode(),headers)
                 with build_opener(ProxyHandler({})).open(req,timeout=8) as r:
                     return r.read()
-            # 学生没有教师会话，不能自己开局
-            with self.assertRaises(HTTPError) as caught:
-                post("/api/mode",{"mode":"match"})
-            self.assertIn(caught.exception.code,(401,403))
-            login=Request(base+"/api/login",
-                          json.dumps({"username":"teacher","password":"123456"}).encode(),
-                          {"Content-Type":"application/json"})
-            with build_opener(ProxyHandler({})).open(login,timeout=8) as r:
-                cookie=r.headers.get("Set-Cookie","").split(";")[0]
-            payload=json.loads(post("/api/mode",{"mode":"match"},cookie))
-            self.assertEqual(payload["mode"],"match")
-            self.assertEqual(payload["seconds"],MATCH_SECONDS)
-            self.assertFalse(payload["finished"])
-            # 教师点「结束并回到等待」后，倒计时清空
-            payload=json.loads(post("/api/mode",{"mode":"join"},cookie))
-            self.assertEqual(payload["mode"],"join")
-            self.assertIsNone(payload["seconds"])
+            try:
+                # 学生没有教师会话，不能自己开局
+                with self.assertRaises(HTTPError) as caught:
+                    post("/api/mode",{"mode":"match"})
+                self.assertIn(caught.exception.code,(401,403))
+                login=Request(base+"/api/login",
+                              json.dumps({"username":"teacher","password":"123456"}).encode(),
+                              {"Content-Type":"application/json"})
+                with build_opener(ProxyHandler({})).open(login,timeout=8) as r:
+                    cookie=r.headers.get("Set-Cookie","").split(";")[0]
+                payload=json.loads(post("/api/mode",{"mode":"match"},cookie))
+                self.assertEqual(payload["mode"],"match")
+                self.assertEqual(payload["seconds"],MATCH_SECONDS)
+                self.assertFalse(payload["finished"])
+                # 教师点「结束并回到等待」后，倒计时清空
+                payload=json.loads(post("/api/mode",{"mode":"join"},cookie))
+                self.assertEqual(payload["mode"],"join")
+                self.assertIsNone(payload["seconds"])
+            finally:
+                server.shutdown()
+                t.join()
 
     def test_combo_reached_from_strike(self):
         a=Arena([ComboRule()])
@@ -2633,7 +2637,8 @@ class FrontendDuelChecks(unittest.TestCase):
 
     def test_duel_poll_still_checks_match_state(self):
         code = self.source
-        self.assertIn("if(duelToken){", code)
+        self.assertIn("if(duelToken)pollDuel();", code)
+        self.assertIn("setTimeout(pollDuel,250)", code)
         self.assertIn("handleDuelView(await request('/api/duel?token='", code)
         self.assertIn("'/api/duel_rematch'", code)
 
@@ -2840,7 +2845,7 @@ class FrontendDuelChecks(unittest.TestCase):
         # 复用渲染器与公开观战接口，观战时不被大厅轮询切走。
         self.assertIn("await import('/render.js')", home)
         self.assertIn("api('/api/matches')", home)
-        self.assertIn("api('/api/state?match='", home)
+        self.assertIn("watchState('/api/live?match='", home)
         self.assertIn("if (!token || spectatorActive) return;", home)
         self.assertIn("function openSpectator()", home)
         self.assertIn("function closeSpectator()", home)
@@ -2922,6 +2927,57 @@ class FrontendDuelChecks(unittest.TestCase):
                        "if(playerPage||teacher)bindControls();",
                        "sessionStorage.getItem('arena-teacher-test')"):
             self.assertIn(marker, game)
+
+
+class LiveNetworkChecks(unittest.TestCase):
+    def test_snapshot_stream_and_input_ack_are_independent(self):
+        from contextlib import closing
+        from http.client import HTTPConnection
+        import time
+
+        room = MultiArena()
+        arena = room.lobby
+        now = time.monotonic()
+        token, player_id = arena.join("测试", 0, now, 1)
+        arena.set_mode("move", now)
+
+        with ArenaServer(("127.0.0.1", 0), handler_class(room, [])) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                def connection():
+                    return HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+
+                with closing(connection()) as stream, closing(connection()) as controls:
+                    stream.request("GET", "/api/live")
+                    with stream.getresponse() as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertTrue(response.headers["Content-Type"].startswith("text/event-stream"))
+
+                        def read_position():
+                            for line in response:
+                                if line.startswith(b"data: "):
+                                    rows = json.loads(line[6:])["players"]
+                                    return next(row[3] for row in rows if row[0] == player_id)
+                            self.fail("实时连接在收到快照前关闭")
+
+                        start = read_position()
+                        command = {"token": token, "seq": 1, "dx": 1, "dy": 0,
+                                   "attack": False, "ack": True}
+                        headers = {"Content-Type": "application/json"}
+                        controls.request("POST", "/api/input", json.dumps(command), headers)
+                        with controls.getresponse() as acknowledged:
+                            self.assertEqual(acknowledged.status, 200)
+                            self.assertEqual(json.load(acknowledged), {"ok": True})
+
+                        with room.lock:
+                            room.step(time.monotonic(), .045)
+                        server.publish_frame()
+                        self.assertGreater(read_position(), start)
+            finally:
+                server.shutdown()
+                thread.join()
+
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

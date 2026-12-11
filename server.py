@@ -19,11 +19,14 @@ def main():
 
     def simulate():
         last = time.monotonic()
-        while not stopping.wait(.045):
+        next_tick = last + .045
+        while not stopping.wait(max(0, next_tick - time.monotonic())):
             now = time.monotonic()
             with hub.lock:
                 hub.step(now, min(.12, now-last))
+            server.publish_frame()
             last = now
+            next_tick = now + .045
 
     listen = "127.0.0.1" if args.loopback else "0.0.0.0"
     try:
