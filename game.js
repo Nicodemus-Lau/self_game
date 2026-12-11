@@ -7,6 +7,8 @@ const $ = id => document.getElementById(id);
 const weaponNames=['','短剑','长枪','重锤'];
 const weaponNamesByKey={sword:'短剑',spear:'长枪',hammer:'重锤'};
 const teacher = location.pathname === '/teacher';
+const matchDuration = teacher ? $('match-duration') : null;
+let matchDurationEdited = false;
 // 根路径现在是决斗大厅（web.py 路由），课堂练习页在 /play；也认 /game，方便旧链接。
 const playerPage = location.pathname === '/play' || location.pathname === '/game';
 const canvas = $('world');
@@ -17,7 +19,7 @@ const modes = {
   move:['同步移动','用 WASD 移动。攻击和闪避在此阶段关闭。'],
   combat:['命中练习','先在距离外攻击，再靠近测试扣血。'],
   training:['训练场','自由测试技能与数值：假人可调、能量常满、免冷却、实时倍率。'],
-  match:['全班对战','30 人大乱斗：限时 2 分钟，练习分清零。击倒得 1 分。']
+  match:['全班对战','30 人大乱斗按教师设定的时长进行，击倒得 1 分。']
 };
 let trainingDefaults = null;
 let duelToken = null, duelInfo = null, duelPickedRole = null, duelPhase = '', duelReturning = false;
@@ -225,19 +227,24 @@ function hud(){
     fill.style.width='0%';fill.classList.remove('ready');label.textContent='—';
   }
   const isDuel=state.mode==='duel';
+  const isMatch=state.mode==='match';
+  const seconds=state.seconds;
+  const finalSeconds=playerPage && !!own && !duelToken && isMatch && !state.finished && seconds>=1 && seconds<=10;
   $('count').textContent=players.filter(p=>p.team!==0).length+' / '+limit;
   $('stage-name').textContent=isDuel?'3v3 决斗':(modes[state.mode]?.[0]||'擂台');
-  $('clock').textContent=state.seconds===null?'—':formatSeconds(state.seconds);
-  $('timer-caption').textContent=isDuel?'回合制 · 先胜 4 回合':state.mode==='match'?(state.finished?'本轮已结束':'本轮剩余'):'课堂练习';
+  $('clock').textContent=seconds===null?'—':formatSeconds(seconds);
+  $('round-timer').classList.toggle('timer-final',finalSeconds);
+  const matchCaption=state.finished?'本轮已结束':(finalSeconds?'最后 10 秒':'本轮剩余');
+  $('timer-caption').textContent=isMatch?matchCaption:(isDuel?'回合制 · 先胜 4 回合':'课堂练习');
   // 教师台的乱斗面板：人数与倒计时跟着状态走，开局/结束都看这里
   const brawl=$('brawl-status');
   if(brawl){
-    const phase=state.mode==='match'
-      ?(state.finished?'本轮已结束 · 可再开一轮':'进行中 · 剩余 '+formatSeconds(state.seconds??0))
+    const phase=isMatch
+      ?(state.finished?'本轮已结束 · 可再开一轮':'进行中 · 剩余 '+formatSeconds(seconds??0))
       :(modes[state.mode]?.[0]||'未开始');
     brawl.textContent='场上 '+players.length+' / '+limit+' 人 · '+phase;
   }
-  $('rank-caption').textContent=isDuel?'红蓝比分':state.mode==='match'?'小组积分前三':'小组练习积分';
+  $('rank-caption').textContent=isDuel?'红蓝比分':isMatch?'小组积分前三':'小组练习积分';
   if(isDuel&&state.duel){
     const duel=state.duel;
     $('duel-hud').hidden=false;
@@ -306,6 +313,9 @@ function hud(){
   const duelShow=isDuel&&state.duel&&(state.duel.phase==='over'||state.duel.battle_phase==='round_break');
   $('message').hidden=duelShow?false:((!state.finished&&players.length>0)||(playerPage&&!player));
   if(teacher){
+    if(!matchDurationEdited && Number.isInteger(state.match_seconds) && matchDuration.valueAsNumber!==state.match_seconds){
+      matchDuration.value=state.match_seconds;
+    }
     for(const button of document.querySelectorAll('[data-mode]')){
       button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
     }
@@ -988,13 +998,28 @@ async function initTeacher(){
  $('teacher-panel').hidden=false;
  initAdmin();
  initTrainingControls();
+ matchDuration.oninput=()=>{matchDurationEdited=true};
  for(const button of document.querySelectorAll('[data-mode]')){
   button.onclick=async ()=>{
+   const mode=button.dataset.mode;
+   const settings={mode};
+   if(mode==='match'){
+     if(!matchDuration.reportValidity())return;
+     settings.match_seconds=matchDuration.valueAsNumber;
+   }
    const all=document.querySelectorAll('[data-mode]');
    all.forEach(b=>{b.disabled=true});
-   try{accept(await request('/api/mode',{mode:button.dataset.mode}));}
+   matchDuration.disabled=true;
+   try{
+     const next=await request('/api/mode',settings);
+     if(mode==='match')matchDurationEdited=false;
+     accept(next);
+   }
    catch(e){$('http-log').textContent=e.message;}
-   finally{all.forEach(b=>{b.disabled=false});}
+   finally{
+     all.forEach(b=>{b.disabled=false});
+     matchDuration.disabled=false;
+   }
   };
  }
  $('probe').onclick=async ()=>{
