@@ -1,238 +1,264 @@
-import json
-import os
-from pathlib import Path
-
 WIDTH, HEIGHT, MAX_PLAYERS = 1600, 806, 30
-# 节奏调慢：单局从 90s 拉到 120s，否则普攻变慢后一局打不完几套攻防。
-MATCH_SECONDS = 120
-MATCH_SECONDS_MIN, MATCH_SECONDS_MAX = 1, 3600
-PLAYER_TIMEOUT = 8.0
-PLAYER_SPEED, ATTACK_RADIUS, DAMAGE = 255, 82, 28
-ATTACK_COOLDOWN, REJOIN_DELAY, SPAWN_SHIELD = .66, 2.6, 1.4
-DASH_DISTANCE, DASH_COOLDOWN = 95, 1.45
+MATCH_SECONDS = 90
+# 超时分两段：8s 标记离线（保留席位），25s 才真正释放。
+# 课堂上学生起身、切窗口很容易超过 8s，直接踢席位太激进。
+PLAYER_AWAY_SECONDS = 8.0
+PLAYER_REMOVE_SECONDS = 25.0
+# [PLACEHOLDER] 同类异常 5 秒内只记一条，防止 60 条事件日志被刷屏。
+ERROR_THROTTLE_SEC = 5.0
+PLAYER_SPEED, ATTACK_RADIUS, DAMAGE = 285, 82, 34
+ATTACK_COOLDOWN, REJOIN_DELAY, SPAWN_SHIELD = .55, 2.2, 1.15
+DASH_DISTANCE, DASH_COOLDOWN = 105, 1.2
+
+# [PLACEHOLDER] 手感调校常量。数值来源与验证路径见 proposal-手感派.md 第 4 节。
+# 顿帧只作用于客户端表现，服务端模拟不暂停；70ms 是猜测值，40-110ms 待实测。
+HITSTOP_VISUAL_MS = 70
+# 击退必须 < ATTACK_RADIUS(82)，否则目标脱离交战。42 是猜测值，验证 20 次命中间距。
+KNOCKBACK = 42
+# 闪避免伤窗口。冷却 1.2s 下占 17%；验证每场跳过次数（目标 2-15 次）。
+IFRAME_SEC = 0.20
+# 硬直刻意 < ATTACK_COOLDOWN(0.55s)，30 人房间里不能用处决级硬直。
+HITSTUN_SEC = 0.25
+# 硬直期间移动倍率。0 = 站桩等死，1 = 无代价；0.5 待验证。
+HITSTUN_MOVE_FACTOR = 0.5
+
+# [PLACEHOLDER] 地形带：加速带纯机动，减速带边走边充能（站着不动不充，防龟缩）。
+# 格式 (x, y, w, h, 移速倍率, 类型, 标签)；中心减速带是能量争夺点。
+ZONES = [
+    (180, 180, 200, 90, 1.35, "boost", "加速带"),
+    (1220, 180, 200, 90, 1.35, "boost", "加速带"),
+    (180, 600, 200, 90, 1.35, "boost", "加速带"),
+    (1220, 600, 200, 90, 1.35, "boost", "加速带"),
+    (700, 358, 200, 90, 0.7, "charge", "充能带"),
+]
+SPEED_FLOOR = 0.5            # [PLACEHOLDER] 移速倍率下限，防止减速带×burst 站桩
+# 大招释放：计时制，Q 只放大招，取消小技能。
+# ULT_COOLDOWN=20s 是用户明确要求——90 秒局保底 4 个大招，不再看运气攒能量。
+# 能量球/充能带保留为「加速」：每获得 1 格，当前大招冷却提前 ENERGY_CD_REDUCE 秒，
+# 最低压到 ULT_MIN_CD 秒，防止叠满资源瞬间连放。
+ULT_COOLDOWN = 20.0
+ULT_MIN_CD = 8.0             # [PLACEHOLDER] 冷却缩减下限，验证最快连放间隔
+ENERGY_CD_REDUCE = 1.5       # [PLACEHOLDER] 每格能量减 1.5s 冷却；5 格满减 7.5s
+ENERGY_MAX = 5               # 能量上限，满格不再触发释放，只用于显示
+ENERGY_START = 0             # 开局 0 格
+ENERGY_DROP_RATE = 0.25      # 箱子额外掉能量球概率
+ENERGY_PICKUP = 3            # 每颗球价值 3 格 = 减 7.5s 冷却
+ZONE_CHARGE_INTERVAL = 2.8  # 秒/格
+ZONE_CHARGE_MAX = 3         # 每局充能带最多供 3 格，防蹲中心无限刷
+# 团队钩子：每 5 次成功充能给小组 +1 分。
+# 校准：每 2 次 → 14 分/局，压过击倒（13/局）；每 5 次约 6 分/局，是辅助而非主角。
+ZONE_TEAM_POINT_EVERY = 5
+# [PLACEHOLDER] 全员准备后的开赛倒计时：给最后准备的人 3 秒站回位置。
+READY_COUNTDOWN = 3.0
+
+# 缩圈四阶段（和平精英内核压缩到 90 秒）。时间单位为回合开始后的秒数。
+# announce=预告圈出现 / start=开始收缩 / end=收缩完成 / scale=目标占比 / dps=圈外每秒伤害。
+# 收缩时长 18→16→13→10s 递减，伤害 3→6→10→15 递增，复刻"越往后越急越疼"。
+# 校准结果：缩圈致死占比 0.0%，数值温和——真人实机若出现站桩被毒死再上调 dps。
+# 最终圈 16% 矩形为 234×113，完整包住充能带(200×90)——缩圈即催大招。
+ZONE_PHASES = [
+    {"announce": 6,  "start": 8,  "end": 26, "scale": .70, "dps": 3},
+    {"announce": 26, "start": 32, "end": 48, "scale": .48, "dps": 6},
+    {"announce": 48, "start": 53, "end": 66, "scale": .30, "dps": 10},
+    {"announce": 66, "start": 70, "end": 80, "scale": .16, "dps": 15},
+]
+SHRINK_FINAL_SCALE = .16  # 决赛圈占比，80s 起锁定到回合结束
+
 SPAWNS = [(175 + 245 * col + (row % 2) * 12, 112 + 145 * row)
           for row in range(5) for col in range(6)]
-MODE_LABELS = {"join": "进退房间", "move": "同步移动",
-               "combat": "命中练习", "match": "全班对战", "training": "训练场",
-               "duel": "3v3 决斗"}
-
-# 3v3 决斗规则
-DUEL_TEAM_SIZE = 3            # 每队人数
-DUEL_TOTAL = DUEL_TEAM_SIZE * 2
-# 自定义房间的最低开局人数：2 人即可（红蓝各 1），不必凑满 6 席。
-# 人数不足时由 duel._balance_sides 把人挪匀（两边相差不超过 1），
-# 3 人就是 2v1、4 人 2v2、5 人 3v2，全员到齐才是 3v3。
-DUEL_MIN_SEATS = 2
-DUEL_ROUNDS = 7               # 总回合数
-DUEL_WIN_ROUNDS = 4           # 先赢 4 回合获胜
-DUEL_REVIVES_PER_ROUND = 1    # 每回合每人复活机会
-DUEL_REVIVE_DELAY = 1.5       # 复活等待秒数
-DUEL_PICK_SECONDS = 60        # 选角超时秒数
-DUEL_ROUND_BREAK = 2.5        # 回合间展示秒数
-DUEL_LOBBY_TIMEOUT = 20.0     # 大厅玩家离线超时
-DUEL_SQUAD_CODE_LEN = 4       # 组队邀请码长度
-DUEL_ROOM_CODE_LEN = 6        # 自定义房间邀请码长度
-# 自定义房间默认值：房主可在线调整，开局时写入 match.config。
-DUEL_ROOM_DEFAULTS = dict(rounds=7, win_rounds=4, revives=1, pick_seconds=60,
-                          hp=1.0, damage=1.0, speed=1.0, energy=1.0,
-                          bot_level="normal")
-DUEL_BOT_LEVELS = {
-    "easy":   dict(label="新手", reaction=.30, accuracy=.58, skill_chance=.18, dodge=.06),
-    "normal": dict(label="标准", reaction=.18, accuracy=.80, skill_chance=.38, dodge=.20),
-    "hard":   dict(label="高手", reaction=.10, accuracy=.96, skill_chance=.65, dodge=.38),
-}
-BOT_NAMES = ("木人·小岚", "木人·阿迪", "木人·杰登", "木人·露娜",
-             "木人·火面", "木人·娜琳")
-
-# 教师后台账号：可用环境变量覆盖，避免把密码写死在部署里。
-TEACHER_USER = os.environ.get("ARENA_TEACHER_USER", "teacher")
-TEACHER_PASSWORD = os.environ.get("ARENA_TEACHER_PASSWORD", "123456")
-# 红队站地图左边，蓝队站右边；每队 3 个站位。
-DUEL_SPAWNS = {
-    1: [(220, 250), (220, 403), (220, 556)],
-    2: [(1380, 250), (1380, 403), (1380, 556)],
-}
-DUEL_TEAM_NAMES = {1: "红队", 2: "蓝队"}
-DUEL_TEAM_COLORS = {1: "#ff6b6b", 2: "#5b9dff"}
-# 训练场默认值：教师可在教师台实时调整，不写回 ROLE_STATS。
-# no_cooldown 默认关闭——训练也要守节奏，否则学生会养成"无冷却连打"的手感。
-TRAINING_DEFAULTS = dict(dummy_role=4, dummy_hp=400, dummy_move=False,
-                         dummy_attack=False, infinite_energy=True, no_cooldown=False,
-                         hp=1.0, damage=1.0, speed=1.0, cooldown=1.0)
+MODE_LABELS = {"join": "进退房间", "move": "同步移动", "combat": "命中练习",
+               "ready": "等待全员准备", "match": "全班对战"}
+# 角色配置：前 3 项保持原样（名字/流派/颜色），第 4 项为武器与技能参数。
+# 前 6 人沿用旧 4 种技能原语 + 6 种大招方案；后 10 人使用独立 passive/kind 字段，
+# 机制全部由 rules/hero_abilities.py 结算，与旧 6 人不共用技能池。
+# 所有技能数值均为 [PLACEHOLDER]，验证路径见 hero-weapon-skill-list.md 第 4 节。
+# weapon 偏移：radius/damage/cooldown 为加法，speed/knockback 为乘数。
+# skill 原语：guard 免伤并蓄反击 / reach 放大攻击半径 / rapid 降冷却降伤害 / burst 增伤改移速。
+# 大招方案 A（全 [PLACEHOLDER]，见 ultimate-option-matrix.md）：
+#   六个大招按「决策类型」区分，不再全是「选方向→冲」。
+#   scheme: reflect=招架反伤 / trail=路径留痕 / charge=蓄力破甲 /
+#           roll=多段翻滚 / throw=抓人投掷 / mark=命中标记。
+#   方向由玩家当前 WASD 输入决定，无输入则用 last_direction。服务端权威结算。
 ROLES = [
-    ("梁小岚", "中国功夫", "#62baff"),
-    ("阿迪", "印度·Kalari", "#ff8c79"),
-    ("杰登", "美国·拳击", "#ffd275"),
-    ("露娜", "巴西·卡波耶拉", "#6ee0ae"),
-    ("火面", "墨西哥·摔角", "#c69cff"),
-    ("娜琳", "泰国·泰拳", "#43dce8"),
+    ("梁小岚", "中国功夫", "#62baff", {
+        "weapon": {"name": "长棍", "radius": 10, "damage": -2, "cooldown": 0, "speed": 1.0, "knockback": 1.0},
+        "skill": {"kind": "guard", "name": "金钟罩", "desc": "0.4s 免伤，挡下后反击 +18",
+                  "cooldown": 5.0, "duration": 0.4, "value": 18,
+                  "ultimate": {"name": "金钟罩·反弹", "desc": "1.2s 招架，被击中时弹开对手并反伤",
+                               "duration": 1.2, "value": 35, "scheme": "reflect",
+                               "reflect_push": 2.0}},
+    }),
+    ("阿迪", "印度·Kalari", "#ff8c79", {
+        "weapon": {"name": "双刀", "radius": 25, "damage": 0, "cooldown": 0.05, "speed": 1.0, "knockback": 1.0},
+        "skill": {"kind": "reach", "name": "蛇形步", "desc": "1.5s 内攻击距离大幅延长",
+                  "cooldown": 6.0, "duration": 1.5, "value": 23,
+                  "ultimate": {"name": "刀阵·留痕", "desc": "突进并在路径留下刀痕，踩中者受伤",
+                               "duration": 2.5, "value": 60, "scheme": "trail",
+                               "dash_dist": 260, "dash_reach": 30, "dash_mode": "through",
+                               "trail_life": 2.0, "trail_damage": 45, "trail_tick": .5}},
+    }),
+    ("杰登", "美国·拳击", "#ffd275", {
+        "weapon": {"name": "铁指虎", "radius": -8, "damage": 0, "cooldown": -0.08, "speed": 1.0, "knockback": 1.0},
+        "skill": {"kind": "rapid", "name": "连打", "desc": "2s 内出拳更快，单发伤害降低",
+                  "cooldown": 8.0, "duration": 2.0, "value": 0.28, "penalty": -8,
+                  "ultimate": {"name": "重拳·破甲", "desc": "原地蓄力 0.8s，伤害随蓄力增长并破防",
+                               "duration": 2.5, "value": 0.18, "penalty": 0, "lock": True,
+                               "scheme": "charge", "charge_full": .8,
+                               "charge_min": 60, "charge_max": 140}},
+    }),
+    ("露娜", "巴西·卡波耶拉", "#6ee0ae", {
+        "weapon": {"name": "短鞭", "radius": 0, "damage": -4, "cooldown": 0, "speed": 1.04, "knockback": 1.0},
+        "skill": {"kind": "burst", "name": "回旋踢", "desc": "1.2s 内伤害与移速提升",
+                  "cooldown": 6.0, "duration": 1.2, "value": 14, "speed": 1.3,
+                  "ultimate": {"name": "翻滚·连踢", "desc": "三次翻滚，每次按 WASD 改方向，踢中路径对手",
+                               "duration": 2.0, "value": 30, "speed": 1.2, "scheme": "roll",
+                               "roll_count": 3, "roll_dist": 95, "roll_gap": .22,
+                               "roll_reach": 30, "roll_damage": 26}},
+    }),
+    ("火面", "墨西哥·摔角", "#c69cff", {
+        "weapon": {"name": "链锤", "radius": 0, "damage": -3, "cooldown": 0, "speed": 1.0, "knockback": 1.4},
+        "skill": {"kind": "burst", "name": "冲撞", "desc": "1s 内击退翻倍，移速下降",
+                  "cooldown": 6.0, "duration": 1.0, "value": 6, "speed": 0.8, "knockback": 2.0,
+                  "ultimate": {"name": "抱摔·投掷", "desc": "抓住最近对手，扔向另一名对手，两人同伤",
+                               "duration": 1.5, "value": 15, "speed": 0.9, "knockback": 3.0,
+                               "scheme": "throw", "grab_range": 75, "throw_range": 240,
+                               "throw_damage": 45, "grab_time": .6}},
+    }),
+    ("娜琳", "泰国·泰拳", "#43dce8", {
+        "weapon": {"name": "短匕", "radius": -12, "damage": 8, "cooldown": 0, "speed": 1.0, "knockback": 1.0},
+        "skill": {"kind": "burst", "name": "肘击", "desc": "1.5s 内伤害提升，移速下降",
+                  "cooldown": 7.0, "duration": 1.5, "value": 20, "speed": 0.7,
+                  "ultimate": {"name": "肘击·标记", "desc": "冲膝命中挂标记，标记期间受伤 +50%",
+                               "duration": 2.0, "value": 40, "speed": 0.85, "pierce_def": True,
+                               "scheme": "mark", "dash_dist": 160, "dash_reach": 30,
+                               "dash_mode": "through", "mark_life": 3.0, "mark_bonus": 1.5}},
+    }),
+    # ---- 新增 10 人：每人一套全新「触发式被动 + 全新 Q 大招」，与原 6 人机制不同。----
+    # passive 与 ultimate 用独立字段，避免和旧版 kind/scheme 冲突；全部服务端权威结算。
+    ("健太郎", "日本·空手道", "#dceaff", {
+        "weapon": {"name": "木刀", "radius": -6, "damage": 6, "cooldown": 0, "speed": 1.0, "knockback": 1.0},
+        "skill": {
+            "passive": {"kind": "riposte", "name": "闪身反击", "desc": "闪避后 1.2s 内下次攻击破防并 +18",
+                        "duration": 1.2, "bonus": 18},
+            "ultimate": {"name": "止息·定身", "desc": "半径 140 内敌人定身 1.4s，不造成伤害",
+                         "kind": "freeze", "duration": 1.4, "radius": 140, "stun": 1.4},
+        },
+    }),
+    ("敏智", "韩国·跆拳道", "#ff8fd0", {
+        "weapon": {"name": "铁扇", "radius": 14, "damage": -2, "cooldown": 0.03, "speed": 1.02, "knockback": 1.0},
+        "skill": {
+            "passive": {"kind": "momentum", "name": "助跑势能", "desc": "持续移动积攒伤害，最多 +20，停下即衰减",
+                        "max": 20, "rate": 12},
+            "ultimate": {"name": "瞬影踢", "desc": "闪到最近敌人身后并立即踢击，造成 45 伤害",
+                         "kind": "blink", "duration": 0.8, "range": 280, "back": 62, "damage": 45},
+        },
+    }),
+    ("阿列克谢", "俄罗斯·桑博", "#ff6b5b", {
+        "weapon": {"name": "抓钩", "radius": -10, "damage": 4, "cooldown": 0, "speed": 0.98, "knockback": 1.2},
+        "skill": {
+            "passive": {"kind": "pull", "name": "擒抱拉拽", "desc": "命中时把目标拉近而非击退，打断其后撤",
+                        "pull": 1.0},
+            "ultimate": {"name": "漩涡摔", "desc": "把 220 内敌人拉到身边，短硬直并各受 20 伤害",
+                         "kind": "vortex", "duration": 1.2, "radius": 220, "damage": 20,
+                         "stun": .5, "keep": 54},
+        },
+    }),
+    ("阿米尔", "土耳其·油摔", "#ffae57", {
+        "weapon": {"name": "油摔带", "radius": -8, "damage": 2, "cooldown": 0, "speed": 0.96, "knockback": 1.6},
+        "skill": {
+            "passive": {"kind": "lifesteal", "name": "以战养战", "desc": "每次命中回复 7 HP，上限 100",
+                        "heal": 7},
+            "ultimate": {"name": "油摔震地", "desc": "半径 120 内敌人受 40 伤害并被强力击退",
+                         "kind": "quake", "duration": 1.0, "radius": 120, "damage": 40,
+                         "push": 3.0, "stun": .6},
+        },
+    }),
+    ("玛丽亚", "法国·萨瓦特", "#8fa9ff", {
+        "weapon": {"name": "手杖", "radius": 8, "damage": -2, "cooldown": 0, "speed": 1.06, "knockback": 1.0},
+        "skill": {
+            "passive": {"kind": "combo", "name": "三连踢", "desc": "1.5s 内连续命中同一目标 3 次，第三下 +16",
+                        "threshold": 3, "bonus": 16, "window": 1.5},
+            "ultimate": {"name": "萨瓦特狂攻", "desc": "3s 内攻速 ×0.5、移速 ×1.25，命中回 6 HP",
+                         "kind": "frenzy", "duration": 3.0, "heal": 6,
+                         "cd_factor": .5, "speed": 1.25},
+        },
+    }),
+    ("巴图", "蒙古·搏克", "#d4a05b", {
+        "weapon": {"name": "骨柄短刀", "radius": -14, "damage": 10, "cooldown": 0.04, "speed": 0.94, "knockback": 1.3},
+        "skill": {
+            "passive": {"kind": "shockwave", "name": "震地靠", "desc": "每第 3 次命中溅射周围 90 内敌人 12 伤害",
+                        "threshold": 3, "radius": 90, "damage": 12},
+            "ultimate": {"name": "绊摔陷阱", "desc": "脚下放置陷阱 2.5s，踩中者受 30 伤害并定身 1s",
+                         "kind": "trap", "duration": 2.5, "life": 2.5, "radius": 42,
+                         "damage": 30, "stun": 1.0},
+        },
+    }),
+    ("卡利", "菲律宾·Arnis", "#ff9f68", {
+        "weapon": {"name": "短棍", "radius": 18, "damage": -4, "cooldown": 0, "speed": 1.0, "knockback": 1.0},
+        "skill": {
+            "passive": {"kind": "backstab", "name": "绕后棍扫", "desc": "从目标背后攻击时额外造成 14 伤害",
+                        "bonus": 14},
+            "ultimate": {"name": "棍影连锁", "desc": "依次弹射命中最多 3 名敌人，各受 34 伤害",
+                         "kind": "chain", "duration": 1.2, "range": 260, "jumps": 3,
+                         "damage": 34},
+        },
+    }),
+    ("阿尤", "印尼·班卡西拉", "#ff6fa8", {
+        "weapon": {"name": "克里斯短剑", "radius": -10, "damage": 7, "cooldown": -0.02, "speed": 1.0, "knockback": 1.0},
+        "skill": {
+            "passive": {"kind": "slow", "name": "缠肘锁速", "desc": "命中使目标 1.2s 内移速 ×0.6",
+                        "duration": 1.2, "factor": 0.6},
+            "ultimate": {"name": "影分身", "desc": "2.5s 内下一次针对你的攻击必定落空",
+                         "kind": "clone", "duration": 2.5},
+        },
+    }),
+    ("丹妮尔", "以色列·Krav Maga", "#a3d36b", {
+        "weapon": {"name": "战术匕首", "radius": -4, "damage": 3, "cooldown": -0.03, "speed": 1.08, "knockback": 1.0},
+        "skill": {
+            "passive": {"kind": "desperation", "name": "绝境反击", "desc": "HP 低于 40 时伤害 +25%、移速 ×1.15",
+                        "threshold": 40, "bonus": 0.25, "speed": 1.15},
+            "ultimate": {"name": "夺能压制", "desc": "最近敌人受 25 伤害，你偷取其能量并缩短 Q 冷却 6s",
+                         "kind": "steal", "duration": 1.2, "range": 240, "damage": 25,
+                         "energy": 2, "cd_reduce": 6.0},
+        },
+    }),
+    ("陈小梅", "中国·咏春", "#ff5f8d", {
+        "weapon": {"name": "八斩刀", "radius": -12, "damage": 9, "cooldown": -0.06, "speed": 1.0, "knockback": 0.9},
+        "skill": {
+            "passive": {"kind": "chain", "name": "黏手连打", "desc": "命中后 1s 内下次攻击自动溅射另一名敌人 18 伤害",
+                        "damage": 18, "range": 130, "window": 1.0},
+            "ultimate": {"name": "群战之心", "desc": "治疗自己与 150 内队友 25 HP，并给队友 1s 护盾",
+                         "kind": "rally", "duration": 1.2, "radius": 150,
+                         "heal": 25, "shield": 1.0},
+        },
+    }),
 ]
 
-# 按 ROLES 同索引：六个角色的战斗属性。DPS 大致相当，强弱项互补。
-# 节奏调慢统一口径：伤害 ×0.80、冷却 ×1.15、移速 ×0.90、突进 ×0.92、突进冷却 ×1.15。
-# range 一个都不动 —— 普攻光效的末端是按 range/EFFECT_REACH 标定的，动它就要全部重测。
-ROLE_STATS = (
-    dict(hp=200, damage=26, range=82, cooldown=.60, speed=270, dash=104, dash_cooldown=1.38),
-    dict(hp=220, damage=34, range=74, cooldown=.83, speed=240, dash=85,  dash_cooldown=1.67),
-    dict(hp=180, damage=21, range=76, cooldown=.44, speed=266, dash=92,  dash_cooldown=1.21),
-    dict(hp=190, damage=24, range=98, cooldown=.71, speed=275, dash=110, dash_cooldown=1.32),
-    dict(hp=260, damage=31, range=78, cooldown=.86, speed=225, dash=78,  dash_cooldown=1.84),
-    dict(hp=200, damage=31, range=92, cooldown=.78, speed=245, dash=83,  dash_cooldown=1.50),
-)
-
-# 教师台可调整角色基础属性；覆盖值落盘，重启后仍生效。
-# 原地修改 ROLE_STATS 中的字典，让所有 from config import ROLE_STATS 的模块同步看到新值。
-ROLE_STATS_FILE = Path(__file__).resolve().parent / "role_stats.json"
-ROLE_STAT_KEYS = ("hp", "damage", "range", "cooldown", "speed", "dash", "dash_cooldown")
-ROLE_STAT_LIMITS = {
-    "hp": (1, 5000), "damage": (1, 1000), "range": (1, 500),
-    "cooldown": (.05, 10), "speed": (1, 2000), "dash": (1, 1000),
-    "dash_cooldown": (.05, 10),
+# 新 10 人的手持武器贴图（下标 6–15，顺序与 ROLES 一一对应）。
+# ax / ay：256×256 原图中的握把锚点，绘制时该点落在角色手上。
+# size：绘制到画布上的整张贴图尺寸（像素）；rot：握持时的额外旋转（弧度）。
+# 铁扇原图扇面向上，旋转 +90° 后指向右手前方。
+WEAPON_ART = {
+    6:  {"name": "木刀",     "ax": 60,  "ay": 128, "size": 54, "rot": 0},
+    7:  {"name": "铁扇",     "ax": 130, "ay": 175, "size": 44, "rot": 1.5708},
+    8:  {"name": "抓钩",     "ax": 150, "ay": 128, "size": 50, "rot": -1.5708},
+    9:  {"name": "油摔带",   "ax": 115, "ay": 105, "size": 48, "rot": -1.5708},
+    10: {"name": "手杖",     "ax": 70,  "ay": 128, "size": 54, "rot": 0},
+    11: {"name": "骨柄短刀", "ax": 85,  "ay": 128, "size": 50, "rot": 0},
+    12: {"name": "短棍",     "ax": 110, "ay": 128, "size": 48, "rot": 0},
+    13: {"name": "克里斯短剑", "ax": 70, "ay": 128, "size": 50, "rot": 0},
+    14: {"name": "战术匕首", "ax": 75,  "ay": 128, "size": 48, "rot": 0},
+    15: {"name": "八斩刀",   "ax": 70,  "ay": 128, "size": 48, "rot": 0},
 }
-DEFAULT_ROLE_STATS = tuple(dict(row) for row in ROLE_STATS)
 
-
-def clean_role_stats(rows):
-    if not isinstance(rows, list) or len(rows) != len(ROLE_STATS):
-        raise ValueError("角色数据必须包含全部六个角色。")
-    result = []
-    for row in rows:
-        if not isinstance(row, dict):
-            raise ValueError("角色数据格式无效。")
-        item = {}
-        for key in ROLE_STAT_KEYS:
-            value = row.get(key)
-            if type(value) not in (int, float) or value != value or value in (float("inf"), float("-inf")):
-                raise ValueError("角色属性必须是有效数字。")
-            low, high = ROLE_STAT_LIMITS[key]
-            if not low <= value <= high:
-                raise ValueError("角色属性超出允许范围：" + key)
-            item[key] = value
-        result.append(item)
-    return result
-
-
-def apply_role_stats(rows, persist=True):
-    clean = clean_role_stats(rows)
-    if persist:
-        ROLE_STATS_FILE.write_text(
-            json.dumps({"stats": clean}, ensure_ascii=False, separators=(",", ":")), "utf-8")
-    for target, value in zip(ROLE_STATS, clean):
-        target.update(value)
-    return [dict(row) for row in ROLE_STATS]
-
-
-def load_role_stats():
-    try:
-        data = json.loads(ROLE_STATS_FILE.read_text("utf-8"))
-    except (OSError, ValueError):
-        return
-    rows = data.get("stats") if isinstance(data, dict) else None
-    if not isinstance(rows, list):
-        return
-    try:
-        clean = clean_role_stats(rows)
-    except ValueError:
-        return
-    for target, value in zip(ROLE_STATS, clean):
-        target.update(value)
-
-
-load_role_stats()
-
+# 立绘默认朝向基准，和 ROLES 一一对应（下标 0–15）。
+# 素材是混着画的：多数角色原图朝右，但 #2/#7/#10/#11/#12/#13/#14 原图朝左。
+# 渲染时用 scale(facing * baseFacing) 让所有人统一跟随操作方向：
+#   baseFacing = +1 → 原图已朝右，facing=1(右移) 不翻转即朝右；
+#   baseFacing = -1 → 原图朝左，facing=1(右移) 水平翻转后才朝右。
+# 武器挂点同理乘 baseFacing，保证武器始终落在面朝方向那只手上。
+BASE_FACING = [1, 1, -1, 1, 1, 1, 1, -1, 1, 1, -1, -1, -1, -1, -1, 1]
 
 
 TEAMS = {i: f"第 {i} 组" for i in range(1,7)}
 TEAM_CAPACITY = 5
-
-# 主动技能能量：命中与受击积攒，也可自然缓慢回复，满值按 L 释放。
-# 技能要成为胜负手，就必须让能量来自"打起来 / 抢到道具"而不是"站着等条"：
-# 自然回复砍到 0.6/s（挂机 167 秒才满，一整局都攒不出来），命中 8、受击 5，
-# 三种道具各给一大截 —— 抢一次道具 ≈ 打三十秒，道具争夺直接换算成大招。
-SKILL_ENERGY_MAX = 100
-SKILL_GAIN_HIT = 8
-SKILL_GAIN_TAKEN = 5
-SKILL_GAIN_PER_SEC = .6
-ITEM_ENERGY = dict(weapon=32, supply=26, boost=22)
-
-# 道具刷新与收益：密度提高、单件更值钱，让每个十几秒都有一处值得争的地方。
-# 全部集中在这里，改节奏不用翻规则文件。
-CRATE_INTERVAL, CRATE_LIMIT, CRATE_FIRST = 2.2, 6, 1.0
-CRATE_HP = 2
-CRATE_WEAPON_BONUS, CRATE_WEAPON_LIFE = 20, 20
-
-# 武器分档（g00 三档武器 + 耐久）。箱子破开后随机掉一档：
-#   damage —— 加到角色伤害上的增量（与 CRATE_WEAPON_BONUS 同一口径，原版固定 20）
-#   reach  —— 加到攻击距离上的增量，逻辑单位
-#   speed  —— 移动速度的绝对增减，逻辑单位/秒（负数是拖慢）
-#   uses   —— 可用出手次数，出手即扣，用完立刻销毁
-# 三档伤害都不低于原版固定值，保证"两击击倒"的节奏不被削弱。
-WEAPONS = {
-    "sword":  dict(name="短剑", damage=20, reach=6, speed=0, uses=4),
-    "spear":  dict(name="长枪", damage=20, reach=34, speed=-15, uses=2),
-    "hammer": dict(name="重锤", damage=28, reach=-10, speed=-45, uses=2),
-}
-WEAPON_ORDER = ("sword", "spear", "hammer")
-SUPPLY_INTERVAL, SUPPLY_LIMIT, SUPPLY_FIRST = 6.0, 4, 2.0
-SUPPLY_HEAL, SUPPLY_RADIUS = 30, 38
-BOOST_INTERVAL, BOOST_LIMIT, BOOST_FIRST = 7.5, 3, 4.0
-BOOST_LIFETIME, BOOST_DURATION, BOOST_MULTIPLIER, BOOST_RADIUS = 14.0, 3.5, 1.35, 42
-
-# 生命回复（rules/regen.py）：沿用 develop 上同学已合并的实现——
-# 每 10 秒判定一次、50% 概率回 2 点。数值搬到这里只是为了让"改节奏不用翻规则文件"，
-# 判定节奏与概率一律不改，避免动到同学已经验证过的手感。
-# 上限在规则里取 p.max_hp（原版是写死的 100，本版每角色 180~260）。
-REGEN_INTERVAL, REGEN_CHANCE, REGEN_HEAL = 10.0, .5, 2
-
-# 按 ROLES / ROLE_STATS 同索引：每个角色的被动与主动技能参数。
-# 六个主动分别绑定独有判定维度：多段位移 / 场地机关 / 多重打击 / 持续范围 / 护盾反伤 / 多目标穿刺。
-# 主动技能是"攒满 100 能量才放一次"的大招，所以数值按"一次技能 ≈ 2.5~3 次普攻"来定，
-# 每个技能再各自带一条专属机制（崩/减速+加重/重拳/旋劲/连锁/破甲），否则六个技能只是伤害不同的同一个东西。
-SKILL_TUNING = (
-    dict(passive="以柔克刚", passive_desc="闪避后 3 秒下次攻击 +30% 伤害，命中回 8 能量",
-         active="三段寸劲",
-         active_desc="三段突进各 26/33/42 伤害，每段独立结算并把人往前顶 34px；三段全落在同一人身上追加「崩」：34 伤害＋眩晕 0.55 秒",
-         guard_bonus=.30, guard_window=3.0, guard_energy=8,
-         # burst_knockback 是"往前顶"的距离，必须小于 burst_step（46）：
-         # 顶得比追得快，人就被推出 84 判定圈，第二、三段必然落空 —— 这是上一版打不满 135 的根因之一。
-         burst_step=46, burst_interval=.16, burst_damage=(26, 33, 42), burst_knockback=34,
-         burst_radius=84, burst_finish=34, burst_finish_stun=.55, burst_finish_knock=80),
-    dict(passive="蓄势", passive_desc="静止 3 秒蓄满，下次攻击 +50% 伤害并击退 40px，走位不打断",
-         active="震地",
-         active_desc="留下 3.2 秒震波区，每 0.38 秒 10 伤害且逐次加重（最多 +45%）；首次进入眩晕 0.6 秒，区内减速 40%",
-         charge_time=3.0, charge_bonus=.50, charge_knockback=40,
-         stomp_radius=132, stomp_damage=10, stomp_stun=.6,
-         zone_duration=3.2, stomp_interval=.38,
-         stomp_slow=.40, stomp_slow_duration=.6, zone_ramp=.15, zone_ramp_max=3),
-    dict(passive="连打", passive_desc="连续命中同一目标每层 +10% 伤害、冷却 -5%，换目标清零",
-         active="组合拳",
-         active_desc="5.5 秒攻速爆发，每次攻击追加 65% 连击；每累计 4 次命中打出「重拳」：伤害翻倍并击退 55px",
-         streak_step=.10, streak_max=3, streak_cdr=.05,
-         rush_duration=5.5, rush_cooldown=.16, rush_damage=.95,
-         rush_extra_hits=1, rush_second_ratio=.65,
-         rush_finisher=4, rush_finisher_scale=2.0, rush_finisher_knock=55),
-    dict(passive="回旋", passive_desc="未命中每层 +15% 范围、+8% 移速，命中清零",
-         active="旋风踢",
-         active_desc="连转三圈，每圈一次范围判定（半径 132），同一目标最多挨 3 次；每圈 +15%，第三圈收势把圈内敌人甩开 84px",
-         miss_step=.15, miss_speed=.08, miss_max=3,
-         # 三圈＝三个独立回合：每圈 0.5 秒、每圈结算一次，转完正好 1.5 秒。
-         # spin_duration 必须等于 spin_whirls*spin_interval，否则"三圈"会变成三圈半或两圈半。
-         spin_whirls=3, spin_duration=1.5, spin_interval=.5,
-         spin_radius=132, spin_squash=.55,
-         spin_damage=30, spin_max_hits=3, spin_stack=.15, spin_stack_max=3,
-         spin_release=84),
-    dict(passive="坚韧", passive_desc="生命低于 40% 时减伤 25%，并反弹 20% 承伤给攻击者",
-         active="角力冲撞",
-         active_desc="突进 210px 眩晕 1.5 秒；释放即获 20 护盾，每撞一人 +25（上限 95）；连续撞人伤害每次 +40%",
-         tough_threshold=.40, tough_reduction=.25, tough_reflect=.20,
-         charge_distance=210, charge_damage=34, charge_stun=1.5, charge_knockback=110,
-         base_shield=20, charge_shield=25, shield_max=95, shield_duration=5.0,
-         charge_chain=.40, charge_chain_max=2),
-    dict(passive="扫腿", passive_desc="边缘命中 +25% 伤害，并使目标减速 2.2 秒",
-         active="铁膝",
-         active_desc="5.5 秒范围 +45%、冷却 -55%，正面直线可同时命中 3 个目标；命中使目标破甲：2.5 秒内受到伤害 +18%",
-         edge_ratio=.70, edge_bonus=.25, slow_duration=2.2, slow_factor=.65,
-         knee_duration=5.5, knee_range=1.45, knee_cooldown=.45,
-         knee_targets=3, knee_extra_ratio=.80,
-         knee_vuln=.18, knee_vuln_duration=2.5),
-)
