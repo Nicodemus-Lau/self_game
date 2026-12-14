@@ -1,40 +1,45 @@
 """启动局域网擂台，Python 3.11+，仅标准库。"""
-import argparse, errno, threading, time, webbrowser
-from lan import LanAddresses
-from hub import MultiArena
-from web import ArenaServer, handler_class
+import argparse, errno, ipaddress, threading, time, webbrowser
+from room import Arena
+from web import ArenaServer, detect_ipv4, handler_class
 from rules.features import make_features
+from rules.errors import ErrorThrottle
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--port", type=int, default=8770)
-    cli.add_argument("--lan-ip", help="指定开房电脑已分配的 IPv4，留空自动选择")
+    cli.add_argument("--lan-ip", type=ipaddress.IPv4Address, help="指定教师电脑连接路由器的网卡 IPv4")
     cli.add_argument("--loopback", action="store_true", help="单机双窗口预演")
     cli.add_argument("--open", action="store_true", help="打开教师台")
     cli.add_argument("--no-crates", action="store_true", help="关闭箱子示例，留给学生实现")
     args = cli.parse_args()
     if not 1 <= args.port <= 65535:
         cli.error("端口须在 1 到 65535 之间。")
-    try:
-        addresses = LanAddresses(args.lan_ip, loopback=args.loopback)
-    except ValueError as exc:
-        cli.error(str(exc))
-    hub, stopping = MultiArena(make_features(args.no_crates)), threading.Event()
+    addresses = [] if args.loopback else ([str(args.lan_ip)] if args.lan_ip else detect_ipv4())
+    arena, stopping = Arena(make_features(args.no_crates)), threading.Event()
 
     def simulate():
         last = time.monotonic()
-        next_tick = last + .045
-        while not stopping.wait(max(0, next_tick - time.monotonic())):
+        throttle = ErrorThrottle()
+        while not stopping.wait(.045):
             now = time.monotonic()
-            with hub.lock:
-                hub.step(now, min(.12, now-last))
-            server.publish_frame()
+            # 单个 tick 的异常不能杀死模拟线程——否则全班的游戏世界永久冻结，
+            # 表现为"按键卡住、缩圈不动"，而 HTTP 还在响应，最难排查。
+            try:
+                with arena.lock:
+                    arena.step(now, min(.12, now-last))
+            except Exception as exc:
+                # 同类异常 5 秒内只记一条，否则 60 条事件日志 2.7 秒被冲满，
+                # 真出问题反而看不见——防御机制自己变成噪音源。
+                report = throttle.record(str(exc), now)
+                if report:
+                    with arena.lock:
+                        arena.event("server_error", error=report[0], count=report[1])
             last = now
-            next_tick = now + .045
 
     listen = "127.0.0.1" if args.loopback else "0.0.0.0"
     try:
-        handler = handler_class(hub, addresses)
+        handler = handler_class(arena, addresses)
         try:
             server = ArenaServer((listen,args.port),handler)
         except OSError as exc:
@@ -46,14 +51,10 @@ def main():
             url = f"http://127.0.0.1:{server.server_port}/teacher"
             print(f"教师台 {url}", flush=True)
             print(f"单机玩家 http://127.0.0.1:{server.server_port}/", flush=True)
-            available = list(addresses)
-            for index, ip in enumerate(available):
-                label = "备用学生地址" if index else "学生联机地址"
-                print(f"{label} http://{ip}:{server.server_port}/", flush=True)
-            if args.loopback:
-                print("已启用本机预演。需要学生联机时，请用普通开房方式启动。", flush=True)
-            elif not available:
-                print("当前无可用网卡地址。连接课堂网络后，在教师台重新检测。", flush=True)
+            for ip in addresses:
+                print(f"路由器局域网学生地址 http://{ip}:{server.server_port}/", flush=True)
+            if not addresses:
+                print("当前无已选局域网地址。可先双窗口预演，实际联网可用 --lan-ip 指定。", flush=True)
             print("按 Ctrl+C 结束。",flush=True)
             threading.Thread(target=simulate,daemon=True).start()
             if args.open:
