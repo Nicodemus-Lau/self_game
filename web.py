@@ -4,8 +4,10 @@ import gzip, hashlib, json, socket, time, unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 from config import (ROLES, MAX_PLAYERS, MATCH_SECONDS, MODE_LABELS, TEAMS,
-                    TEAM_CAPACITY, PASSIVES, PASSIVE_COLORS)
+                    TEAM_CAPACITY, PASSIVES, PASSIVE_COLORS, ROLE_ATTACKS,
+                    ROLE_LINKS, ENERGY_REGEN)
 from rules.buffs import BUFFS
+from rules.flow import ROLE_FLOW
 from rules.skills import SKILLS, SKILL_COLORS, FX_COLORS, SKILL_INFO, ULTIMATES, ULT_INFO, ULT_COLORS
 from rules.weapons import WEAPONS, SKINS, PASSIVES as WEAPON_PASSIVES
 from rules.upgrades import COLORS, GLYPHS
@@ -39,6 +41,7 @@ def handler_class(arena, addresses):
         "/screen": ("game.html", "text/html; charset=utf-8"),
         "/feature_views.js": ("feature_views.js", "text/javascript; charset=utf-8"),
         "/net.js": ("net.js", "text/javascript; charset=utf-8"),
+        "/audio.js": ("audio.js", "text/javascript; charset=utf-8"),
         "/render.js": ("render.js", "text/javascript; charset=utf-8"),
         "/style.css": ("style.css", "text/css; charset=utf-8"),
         "/game.js": ("game.js", "text/javascript; charset=utf-8"),
@@ -101,10 +104,17 @@ def handler_class(arena, addresses):
         def reply(self, status, data, media="application/json; charset=utf-8",
                   cache="no-store", etag=None):
             payload = data if isinstance(data, bytes) else json_bytes(data)
-            # 课堂 WiFi 上 30 个客户端每 70ms 拉一份状态：gzip 把 2.7KB 压到 1KB 以内。
+            # 课堂 WiFi 上 30 个客户端会反复拉同一版状态：按 payload 对象缓存 gzip，每版只压一次。
             extra = []
-            if len(payload) > 900 and "gzip" in self.headers.get("Accept-Encoding", "").lower():
-                payload = gzip.compress(payload, 1)
+            compressible = media.startswith("application/json") or media.startswith("text/")
+            if compressible and len(payload) > 900 and "gzip" in self.headers.get("Accept-Encoding", "").lower():
+                raw = payload
+                cached = getattr(self.server, "_gzip_pair", None)
+                if cached and cached[0] is raw:
+                    payload = cached[1]
+                else:
+                    payload = gzip.compress(raw, 1)
+                    self.server._gzip_pair = (raw, payload)
                 extra.append(("Content-Encoding", "gzip"))
                 extra.append(("Vary", "Accept-Encoding"))
             try:
@@ -154,6 +164,9 @@ def handler_class(arena, addresses):
                                  "passives": passives, "passiveColors": PASSIVE_COLORS,
                                  "skills": skills, "buffs": BUFFS,
                                  "skillColors": SKILL_COLORS, "weaponCount": len(WEAPONS),
+                                 "roleAttacks": ROLE_ATTACKS, "roleLinks": ROLE_LINKS,
+                                 "roleFlow": ROLE_FLOW,
+                                 "energyRegen": ENERGY_REGEN,
                                  "static": static_tables})
             elif path == "/api/room":
                 self.reply(200, {"urls":[f"http://{ip}:{self.server.server_port}/" for ip in addresses]})

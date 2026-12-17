@@ -21,6 +21,7 @@ BUFFS = {
     "lightfoot": {"name": "轻巧", "color": "#8fe3c0", "kind": "武器"},
     "shuriken_h": {"name": "疾风步", "color": "#62baff", "kind": "武器"},
     "sunder":    {"name": "碎石", "color": "#a8e06a", "kind": "武器"},
+    "last_throw": {"name": "重投", "color": "#ff8c79", "kind": "武器"},
     # ── 技能被动 ──
     "gale":      {"name": "疾风", "color": "#ff8c79", "kind": "技能"},
     "soften":    {"name": "化劲", "color": "#7fd7ff", "kind": "技能"},
@@ -34,6 +35,13 @@ BUFFS = {
     "suppress":  {"name": "压制", "color": "#a8e06a", "kind": "技能"},
     "stagger":   {"name": "硬直", "color": "#ff6b6b", "kind": "技能"},
     "lowcut":    {"name": "低扫", "color": "#ffa36b", "kind": "技能"},
+    "resonance": {"name": "共鸣", "color": "#ffd275", "kind": "技能"},
+    # ── 战斗节奏 / 事件 ──
+    "combo":   {"name": "连击", "color": "#ffd275", "kind": "战斗"},
+    "streak":  {"name": "连胜", "color": "#ff9c5c", "kind": "战斗"},
+    "perfect": {"name": "见切", "color": "#43dce8", "kind": "战斗"},
+    "charged": {"name": "聚能", "color": "#ffd275", "kind": "战斗"},
+    "flow":    {"name": "流派", "color": "#ffe9a9", "kind": "流派"},
 }
 # key → 中文名，服务端发事件、前端画飘字都从这里取。
 BUFF_NAMES = {key: item["name"] for key, item in BUFFS.items()}

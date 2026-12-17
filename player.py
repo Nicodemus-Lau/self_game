@@ -2,7 +2,8 @@ import math
 import random
 from dataclasses import dataclass, field
 from config import (SPAWNS, SPAWN_SHIELD, DAMAGE, PLAYER_SPEED, ATTACK_RADIUS,
-                    ATTACK_COOLDOWN, DASH_DISTANCE, DASH_COOLDOWN, PASSIVES)
+                    ATTACK_COOLDOWN, DASH_DISTANCE, DASH_COOLDOWN, PASSIVES,
+                    ROLE_ATTACKS)
 from rules.weapons import WEAPONS
 from rules.buffs import BUFF_NAMES
 
@@ -31,12 +32,16 @@ class Player:
     hp: int = 100
     score: int = 0
     facing: int = 1
+    aim_angle: float = 0.0
     dx: int = 0
     dy: int = 0
     seq: int = 0
     attack: bool = False
     dash: bool = False
     cooldown: float = 0
+    attack_step: int = 0                              # 普攻三连段：0/1/2 循环
+    last_attack_at: float = 0.0
+    attack_buffer_until: float = 0.0                  # 冷却还差一点时缓冲的普攻
     dash_ready_at: float = 0
     last_direction: tuple = (1, 0)
     revive_at: float = 0
@@ -110,7 +115,7 @@ class Player:
     def buff_float(self, arena, now, key, text=None):
         # 被动触发：角色身上闪一圈 + 头顶「被动 · 名字」，教师台也留一条事件。
         # effect 的 label 发 key，前端据此画每个被动专属的特效与颜色。
-        arena.effect("buff", now, self.x, self.y - 22, self.role, 0, key)
+        arena.effect("buff", now, self.x, self.y - 22, self.role, 0, key, pid=self.id)
         arena.event("passive", player=self.name, name=BUFF_NAMES.get(key, key))
 
     # ── 唯一公式来源：战斗、房间、技能与投射物都调用下面几个方法 ──
@@ -126,6 +131,10 @@ class Player:
         spec = self.weapon_spec()
         return (spec or {}).get("extra") or {}
 
+    def role_attack(self):
+        """空手普攻表；持近战武器时由武器覆盖，不读这张表。"""
+        return ROLE_ATTACKS[self.role]
+
     def has_passive(self, key):
         return key in ROLE_PASSIVES[self.role]
 
@@ -136,7 +145,8 @@ class Player:
         if kind is None:
             kind = spec["kind"] if spec and (spec["kind"] == "melee" or self.ammo > 0) \
                 else "melee"
-        armed = spec and spec["kind"] == kind and (kind == "melee" or self.ammo > 0)
+        # 耐久统一走 ammo：近战 3 次、远程 6 发，用完就回到空手伤害。
+        armed = spec and spec["kind"] == kind and self.ammo > 0
         base = spec["damage"] if armed else DAMAGE
         value = float(base + self.bonus_damage + self.upgrade_damage)
         if kind == "melee" and self.up.get("edge"):
@@ -152,8 +162,8 @@ class Player:
             # 铁剑「连斩」：同一目标连续命中，每次 +7%，最多 3 层。
             value *= 1 + passive["combo"] * min(passive["max"], max(0, self.combo_count))
         # ── 武器附加被动 ──
-        if kind == "melee" and extra.get("key") == "unarmed" and not self.ammo:
-            value += extra["flat"]                          # 标枪：弹尽近战更重
+        if kind == "melee" and self.buff_on("last_throw", now):
+            value += 8                                            # 标枪：武器用尽后 3 秒空手 +8
         if kind == "ranged" and extra.get("key") == "moving" and moving:
             value *= 1 + extra["bonus"]                     # 飞镖：轻巧
         if kind == "ranged" and extra.get("key") == "locked" and target is not None:
@@ -202,7 +212,7 @@ class Player:
     def attack_radius(self):
         result = ATTACK_RADIUS + self.upgrade_reach
         spec = self.weapon_spec()
-        if spec and spec["kind"] == "melee":
+        if spec and spec["kind"] == "melee" and self.ammo > 0:
             result *= spec["radius"]
             result *= 1 + self.weapon_passive().get("reach", 0)      # 长枪：长驱
         return int(round(result))
@@ -230,8 +240,13 @@ class Player:
 
     def attack_cooldown(self, now=0.0):
         spec = self.weapon_spec()
-        base = spec["cooldown"] if spec and (spec["kind"] == "melee" or self.ammo > 0) \
-            else ATTACK_COOLDOWN
+        if spec and spec["kind"] == "melee" and self.ammo > 0:
+            base = spec["cooldown"]
+        elif spec and spec["kind"] == "ranged" and self.ammo > 0:
+            base = spec["cooldown"]
+        else:
+            # 空手：每个角色普攻节奏不同（寸拳快、铁山靠慢）。
+            base = ATTACK_COOLDOWN * self.role_attack().get("cd", 1.0)
         base *= 1 - self.weapon_passive().get("haste", 0)            # 匕首：迅捷
         if self.buff_on("flurry", now):                              # 组合拳：连击
             base /= 1.25
@@ -250,6 +265,8 @@ class Player:
             speed *= 1.18                                            # 连环腿：疾风
         if self.buff_on("shuriken_h", now):
             speed *= 1 + .06 * self.buff_stacks("shuriken_h", now)   # 手里剑：疾风步
+        if self.buff_on("charged", now):
+            speed *= 1.08                                            # 能量核心：聚能
         if now < self.swift_until:
             speed *= 1.25
         if now < self.slow_until:
@@ -320,6 +337,7 @@ class Player:
             if self.chain_count % 3 == 0:
                 target.slow_ratio = max(target.slow_ratio, .20)
                 target.slow_until = max(target.slow_until, now + 1.5)
+                self.grant("clinch", now, 3.0)
                 self.buff_float(arena, now, "clinch", "缠斗")
         if self.has_passive("riposte") and self.consume("riposte", now):
             target.slow_ratio = max(target.slow_ratio, .25)
@@ -336,17 +354,21 @@ class Player:
         if extra.get("key") == "still" and not (self.dx or self.dy):
             self.grant("stillair", now, 1.4)            # 长弓：静气准备
 
-    def on_skill_cast(self, arena, now, spec):
+    def on_skill_cast(self, arena, now, spec, link=None):
         self.cast_at = now
         if self.has_passive("finisher"):
             self.grant("finisher", now, 2.0)
             self.buff_float(arena, now, "finisher")
         buff = spec.get("buff")
         if buff:
-            self.grant(buff["key"], now, buff["duration"])
+            # 共鸣时技能被动延长 1 秒；流派层数每层再延长 0.15 秒。
+            extra = .15 * self.buff_stacks("flow", now) if getattr(arena, "flow", False) else 0
+            duration = buff["duration"] + (1.0 if link else 0) + extra
+            self.grant(buff["key"], now, duration)
             self.buff_float(arena, now, buff["key"])
         if buff and buff["key"] == "regen":
-            self.regen_left = buff["duration"]
+            extra = .15 * self.buff_stacks("flow", now) if getattr(arena, "flow", False) else 0
+            self.regen_left = buff["duration"] + (1.0 if link else 0) + extra
 
     def on_skill_hit(self, arena, now, target, dealt, spec):
         if self.has_passive("afterglow"):
@@ -406,6 +428,9 @@ class Player:
         self.skill = None
         self.skill_name = ""
         self.combo_target = self.combo_count = 0
+        self.attack_step = 0
+        self.last_attack_at = 0
+        self.attack_buffer_until = 0
         self.buffs.clear()
         self.chain_target = self.chain_count = 0
         self.regen_left = 0
@@ -420,11 +445,15 @@ class Player:
         self.bonus_damage = 0
         self.weapon, self.ammo = "", 0                 # 武器不属于强化，重生清空
         self.combo_target = self.combo_count = 0       # 借力重新计数
+        self.attack_step = 0
+        self.last_attack_at = 0
+        self.attack_buffer_until = 0
         self.stun_until = self.slow_until = self.slow_ratio = 0
         self.swift_until = 0
         self.cooldown = now
         self.dash_ready_at = now
         self.facing, self.last_direction = 1, (1, 0)
+        self.aim_angle = 0.0
         self.shield_until = now + SPAWN_SHIELD + .4 * min(2, self.up.get("aegis", 0))
         self.invuln_until = 0
         self.buffs.clear()

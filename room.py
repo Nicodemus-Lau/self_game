@@ -2,9 +2,12 @@
 from collections import deque
 import json, math, secrets, threading, time
 from config import (WIDTH, HEIGHT, MAX_PLAYERS, TEAM_CAPACITY, TEAMS, ROLES, MODE_LABELS,
-    MATCH_SECONDS, PLAYER_TIMEOUT, PLAYER_SPEED, DASH_DISTANCE, DASH_COOLDOWN, DODGE_IFRAME)
+    MATCH_SECONDS, PLAYER_TIMEOUT, PLAYER_SPEED, DASH_DISTANCE, DASH_COOLDOWN,
+    DODGE_IFRAME, ENERGY_REGEN)
 from player import Player
 from rules.combat import strike
+from rules.core import EnergyCore
+from rules.flow import flow_for
 
 def json_bytes(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -12,8 +15,10 @@ def json_bytes(value):
 
 class Arena:
     """在持有 lock 时读取和更新状态。测试可传入固定时钟。"""
-    def __init__(self, features=()):
+    def __init__(self, features=(), core=False, flow=False):
         self.features = tuple(features)
+        self.core = EnergyCore() if core else None
+        self.flow = bool(flow)
         self.team_scores = {}
         self.lock = threading.Lock()
         self.players = {}
@@ -31,10 +36,12 @@ class Arena:
         self.event_id += 1
         self.log.appendleft({"id": self.event_id, "kind": kind, **data})
 
-    def effect(self, kind, now, x, y, role, angle=0, label="", damage=0):
-        # fx 前 6 项与旧协议一致；label/damage 供技能命中飘字使用，缺省为空。
+    def effect(self, kind, now, x, y, role, angle=0, label="", damage=0, pid=0):
+        # fx 前 6 项与旧协议一致；label/damage 供技能命中飘字使用；
+        # 第 9 项 pid 让前端把「挥击弧 / 施法特效 / 被动光环」钉在当前角色身上，
+        # 角色移动后特效跟着走，不会留在原地。
         self.effects.append((kind, now, round(x), round(y), role,
-                             round(angle, 2), label, damage))
+                             round(angle, 2), label, damage, int(pid or 0)))
 
     def expire(self, now):
         for token, participant in list(self.players.items()):
@@ -61,7 +68,7 @@ class Arena:
         if not self.finished:
             self.team_scores.setdefault(team, 0)
         self.players[token] = p
-        self.effect("spawn", now, p.x, p.y, role)
+        self.effect("spawn", now, p.x, p.y, role, 0, ROLES[role][0], pid=p.id)
         self.event("join", player=name, player_id=p.id, role=ROLES[role][0], team=team)
         self.publish(now)
         return token, p.id
@@ -73,7 +80,7 @@ class Arena:
             if hook:
                 hook(p.id)
         if p.hp:
-            self.effect("leave", now, p.x, p.y, p.role)
+            self.effect("leave", now, p.x, p.y, p.role, pid=p.id)
         self.event("leave", player=p.name, player_id=p.id, reason=reason)
         self.publish(now)
 
@@ -109,13 +116,16 @@ class Arena:
             self.team_scores = {p.team: 0 for p in self.players.values()}
         for rule in self.features:
             rule.reset(now)
+        if self.core:
+            self.core.reset(now)
         for p in self.players.values():
             p.dx, p.dy, p.attack, p.dash = 0, 0, False, False
             p.clear_modes()
             if mode in {"combat", "match"}:
                 p.score = 0
                 p.spawn(now)
-                self.effect("spawn", now, p.x, p.y, p.role)
+                self.effect("spawn", now, p.x, p.y, p.role, 0, ROLES[p.role][0],
+                            pid=p.id)
         self.event("mode", label=MODE_LABELS[mode],
                    seconds=None if self.ends_at is None else round(self.ends_at-now))
         self.publish(now)
@@ -145,7 +155,8 @@ class Arena:
                     p.attack = p.dash = False
                     continue
                 p.spawn(now)
-                self.effect("spawn", now, p.x, p.y, p.role)
+                self.effect("spawn", now, p.x, p.y, p.role, 0, ROLES[p.role][0],
+                            pid=p.id)
             dx, dy = (p.dx, p.dy) if now - p.seen < .65 else (0, 0)
             if now < p.stun_until:
                 dx = dy = 0                      # 昏迷/定身：不能移动
@@ -167,10 +178,15 @@ class Arena:
                 p.dash_ready_at = now + p.dash_cooldown(now)
                 # 闪避给一小段无敌窗口：锁定弹飞到时按 K 可躲开。
                 p.invuln_until = max(p.invuln_until, now + DODGE_IFRAME)
-                self.effect("dash", now, p.x, p.y-12, p.role, math.atan2(dash_y, dash_x))
+                self.effect("dash", now, p.x, p.y-12, p.role,
+                            math.atan2(dash_y, dash_x), pid=p.id)
                 self.event("dash", player=p.name, dx=dash_x, dy=dash_y,
                            dodge=round(DODGE_IFRAME, 2))
                 p.on_dash(self, now)
+                for rule in self.features:
+                    hook = getattr(rule, "on_dash", None)
+                    if hook:
+                        hook(self, p, now)
             p.x = max(70, min(WIDTH - 70, p.x + shift_x))
             p.y = max(54, min(HEIGHT - 44, p.y + shift_y))
             p.tick_buffs(self, now, dt)
@@ -192,8 +208,13 @@ class Arena:
                         break
         for p in players:
             pressed, p.attack = p.attack, False
-            if pressed and p.hp and combat and now >= p.cooldown and now >= p.stun_until:
+            if pressed:
+                # 普攻也做 0.22 秒预输入：冷却差一点时按键不会白按。
+                p.attack_buffer_until = now + .22
+            if p.hp and combat and now >= p.cooldown and now >= p.stun_until \
+                    and (pressed or now <= p.attack_buffer_until):
                 strike(self, p, players, now)
+                p.attack_buffer_until = 0
         for p in players:
             ultimate, p.ult = p.ult, False
             if ultimate and p.hp and combat:
@@ -203,8 +224,14 @@ class Arena:
                         hook(self, p, now)
                         break
         if combat:
+            # 大招能量：打人/挨打会充能；不打架时也慢慢自动回复（约 60 秒满）。
+            for p in players:
+                if p.hp:
+                    p.energy = min(100.0, p.energy + ENERGY_REGEN * max(0.0, dt))
             for rule in self.features:
                 rule.tick(self, now, dt)
+            if self.core:
+                self.core.tick(self, now, dt)
         self.publish(now)
 
     def publish(self, now):
@@ -213,13 +240,20 @@ class Arena:
         roster = [[p.id, p.name, p.role, round(p.x), round(p.y), p.hp, p.score,
                    p.facing, int(now < p.shield_until), p.team, p.bonus_damage,
                    p.attack_damage(), p.max_hp] for p in self.players.values()]
-        effects = [[kind, round(now-stamp,3), x, y, role, angle, label, damage]
-                   for kind, stamp, x, y, role, angle, label, damage in self.effects]
+        effects = [[kind, round(now-stamp,3), x, y, role, angle, label, damage, pid]
+                   for kind, stamp, x, y, role, angle, label, damage, pid in self.effects]
         for rule in self.features:
             bind = getattr(rule, "bind", None)
             if bind:
                 bind(list(self.players.values()))
         features = {rule.key: rule.snapshot() for rule in self.features}
+        if self.core:
+            features["core"] = self.core.snapshot(now)
+        if self.flow:
+            features["flow"] = [[p.id, p.buff_stacks("flow", now),
+                                 flow_for(p.role)["key"], flow_for(p.role)["name"]]
+                                for p in self.players.values()
+                                if p.buff_stacks("flow", now) > 0]
         # 被动状态：只发剩余秒数与层数，名称/颜色走 /api/info 的静态表。
         features["buffs"] = [[p.id, p.buff_snapshot(now)]
                              for p in self.players.values() if p.buffs]

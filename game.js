@@ -1,13 +1,14 @@
 import {request} from './net.js';
 import {startRenderer} from './render.js';
 import {weaponArt} from './feature_views.js';
+import {AudioFX} from './audio.js';
 'use strict';
 
 const $ = id => document.getElementById(id);
-// 版本号直接显示在左上角：如果看不到 v7，说明还在跑旧的擂台窗口。
-const BUILD='v7 · 2026-12-11';
 const teacher = location.pathname === '/teacher';
 const playerPage = location.pathname === '/';
+const isTouch = matchMedia('(pointer:coarse)').matches;
+if (isTouch) document.body.classList.add('mobile');
 const canvas = $('world');
 const ctx = canvas.getContext('2d', {alpha:false});
 const size = {w:1600, h:806};
@@ -29,6 +30,8 @@ const keys = new Set();
 const poses = new Map();
 let roles = [], teams = {}, passives = [], skillBook = [], players = [], state = null, reached = 0;
 let player = null, revision = 0, generation = 0, seq = 0;
+// 自己按键后的施法动作：本地立刻播，不等下一包；其他人从服务端特效里的 pid 取。
+let localCast = null;
 // 输入按发生顺序排队，一次轮询发一个动作：130ms 内连按 Q+E、J+J 不再互相覆盖。
 const inputQueue = [];
 let prevCastSeq = 0;
@@ -59,17 +62,21 @@ function persist(){
 function queueInput(action){
   // 队列上限防止页面卡住时按键无限堆积；满了就丢最新的，保留先按的动作。
   if(inputQueue.length<8)inputQueue.push(action);
+  if(action.attack||action.dash||action.skill!==undefined||action.ult)kickPoll();
 }
 function dropControls(){
   keys.clear();inputQueue.length=0;
   attackHeld=false;pendingSkill=null;
+  touchVec.x=touchVec.y=0;touchStickId=null;
+  const knob=$('touch-knob');
+  if(knob)knob.style.transform='';
 }
 function joinState(identity, resume=0){
   generation++;
   player=identity;
   seq=resume;
   dropControls();
-  floats=[];prevStacks=new Map();prevCastSeq=0;
+  floats=[];prevStacks=new Map();prevCastSeq=0;localCast=null;
   pred=null;lastSelf=null;renderBuffs.signature='';
   $('welcome').hidden=!playerPage||!!player;
   $('player-controls').hidden=!playerPage||!player;
@@ -77,24 +84,48 @@ function joinState(identity, resume=0){
   document.body.classList.toggle('playing',!!player);
   $('you').textContent=identity?.name || '';
   if(player)document.activeElement?.blur();
+  renderTouchControls();
   persist();
 }
 function formControls(){
  const active=dir=>[...keys].some(code=>shortcuts[code]===dir);
  const x=Number(active('right'))-Number(active('left'));
  const y=Number(active('down'))-Number(active('up'));
- return [x,y];
+ if(x||y)return [x,y];
+ // 摇杆只取 8 个方向，服务器输入仍是 -1/0/1，拖动幅度小也不会误走。
+ const tx=Math.abs(touchVec.x)>.24?Math.sign(touchVec.x):0;
+ const ty=Math.abs(touchVec.y)>.24?Math.sign(touchVec.y):0;
+ return [tx,ty];
 }
 
 const EMPTY_ACTION={attack:false,dash:false,skill:null,ult:false};
+// 输入优先：按键后如果轮询正在等下一拍，立刻提前发一次，攻击/闪避/技能不用等 60ms。
+let pollTimer=0, pollRunning=false, pollKick=false;
+function kickPoll(){
+  if(!player)return;
+  if(pollRunning){pollKick=true;return}
+  clearTimeout(pollTimer);pollTimer=setTimeout(poll,0);
+}
+// 音效：浏览器要求先有一次用户操作，首次点击/按键时解锁；右上按钮可静音。
+const soundButton=$('sound-toggle');
+function syncSoundButton(){
+  if(!soundButton)return;
+  soundButton.textContent=AudioFX.muted?'音效 关':'音效 开';
+  soundButton.setAttribute('aria-pressed',String(!AudioFX.muted));
+}
+soundButton?.addEventListener('click',()=>{AudioFX.toggle();syncSoundButton()});
+for(const evt of ['pointerdown','keydown','touchstart']){
+  window.addEventListener(evt,()=>AudioFX.ensure(),{passive:true});
+}
+syncSoundButton();
 let smoothRtt=0;
 // 手感相关：按住 J 连续普攻；本地预测自己的位置，按键立即有反应。
 let attackHeld=false, pendingSkill=null, pred=null, predSpeed=285, lastSelf=null;
-let shake=0, ownSwingAt=0, lastSwingAt=0;
-// 流畅模式（F2）：关掉他人特效、把像素比压到 1，弱机/多开时用。
-let smoothMode=false;
-try{smoothMode=localStorage.getItem('arena-smooth')==='1'}catch{}
-let perfOverlay=null, perfVisible=false, lastStats=null, smoothHintAt=0;
+let shake=0, ownSwingAt=0, lastSwingAt=0, lastAttackFxAt=0, lastEndSound=false;
+// 触屏摇杆方向，和键盘方向合并成同一套服务器输入。
+const touchVec={x:0,y:0};
+let touchStickId=null;
+let lastStats=null;
 function localPredict(){
   // 本地按服务端同一套方向输入推进自己的位置；accept() 再用服务器位置软校正。
   const own=players.find(p=>p.id===player?.id);
@@ -133,6 +164,7 @@ function reconcileSelf(own, stamp){
   else if(error>1){pred.x+=ex*.18;pred.y+=ey*.18}    // 否则每包软校正
 }
 async function poll(){
+  pollRunning=true;pollTimer=0;
   const epoch=generation;
   const started=performance.now();
   let sent=null;
@@ -144,6 +176,7 @@ async function poll(){
       // 按住 J 时本地也按约 450ms 甩一次武器，不等服务器特效回来才有挥击感。
       if((attackHeld||sent.attack)&&performance.now()-lastSwingAt>450){
         lastSwingAt=performance.now();ownSwingAt=lastSwingAt;
+        AudioFX.swing();
       }
       persistSequence(++seq);
       packet=await request('/api/input',{token:player.token,seq,dx,dy,
@@ -173,11 +206,13 @@ async function poll(){
   }finally{
     const spent=performance.now()-started;
     smoothRtt=smoothRtt?smoothRtt*.8+spent*.2:spent;
-    // 帧率已经偏低时把轮询放宽，别让弱机同时扛渲染和请求（本地预测兜住移动手感）。
-    const lowFps=(lastStats?.fps||60)<42&&!smoothMode;
-    const base=player?(lowFps?100:70):teacher?(smoothMode?160:125):(lowFps?140:130);
+    pollRunning=false;
+    // 输入请求不再被低帧率拖慢：低帧时最多 75ms 一拍；按键会通过 kickPoll 立即插队。
+    const lowFps=(lastStats?.fps||60)<42;
+    const base=player?(lowFps?75:60):teacher?125:(lowFps?140:125);
     const gap=Math.min(160,base+Math.max(0,smoothRtt-base*.5));
-    setTimeout(poll,Math.max(12,gap-spent));
+    if(pollKick){pollKick=false;pollTimer=setTimeout(poll,0)}
+    else pollTimer=setTimeout(poll,Math.max(12,gap-spent));
   }
 }
 
@@ -204,13 +239,43 @@ function accept(next){
   // 技能命中由特效画带技能名的飘字，普通掉血才用 -N，避免同一次命中两个数字。
   const skillHits=(next.fx||[]).filter(e=>e[0]==='skill_hit')
     .map(e=>({x:e[2],y:e[3]+25}));
+  // 普攻手感：每一段新挥击给一点镜头冲击，第三段更重。
+  if(player){
+    const atk=(next.fx||[]).filter(e=>e[0]==='attack'&&e[8]===player.id)
+      .sort((a,b)=>a[1]-b[1])[0];
+    if(atk){
+      const at=stamp-atk[1]*1000;
+      if(at>lastAttackFxAt){
+        lastAttackFxAt=at;
+        shake=Math.max(shake,.9+(Number(atk[7])||0)*.8);
+      }
+    }
+    if((next.fx||[]).some(e=>e[0]==='flow'&&e[8]===player.id))shake=Math.max(shake,2.5);
+  }
   // 同一次轮询内的多次命中合并成一个飘字；血量上升是重生，不推。
   for(const p of players){
     const old=before.get(p.id);
     if(old&&old.hp>0&&p.hp<old.hp){
+      const amount=old.hp-p.hp;
+      if(p.id===player?.id)AudioFX.hurt();
+      else{
+        const ownBefore=before.get(player?.id);
+        if(ownBefore&&Math.hypot(old.x-ownBefore.x,old.y-ownBefore.y)<520)
+          AudioFX.hit(amount>=45);
+      }
       if(skillHits.some(s=>Math.abs(s.x-old.x)<40&&Math.abs(s.y-old.y)<40))continue;
       floats.push({kind:'hit',x:old.x,y:old.y,
         amount:old.hp-p.hp,t:stamp,color:p.id===player?.id?'#ff8c79':'#ffe9a9'});
+    }
+  }
+  // 击杀播报：用积分变化推断最近一次击倒，名单很短不抢画面。
+  for(const p of players){
+    const old=before.get(p.id);
+    if(old&&p.score>old.score){
+      const victim=[...before.values()].find(v=>v.id!==p.id&&v.team!==p.team&&v.hp>0
+        &&!players.some(live=>live.id===v.id&&live.hp>0));
+      addKillFeed(p.name,victim?.name||'对手');
+      if(p.id===player?.id)AudioFX.kill();
     }
   }
   const upgrade=next.features?.upgrades;
@@ -224,17 +289,18 @@ function accept(next){
       if(delta>0&&own)floats.push({kind:'buff',x:own.x,y:own.y,
         text:(upgradeLabels[key]||key)+' +'+delta,
         color:(staticTables.upgrades?.colors||{})[key]||'#78e8f1',t:stamp,pid:player.id});
+      if(delta>0)AudioFX.pickup(true);
     }
   }
   prevStacks=nowStacks;
-  // 施法提示：自己与观战页显示技能名，同时让该角色光环闪一下。
+  // 施法提示：技能名与动作由服务端特效的 pid 驱动，画面里已有独立标签，不再叠一层飘字。
   const cast=next.features?.skills?.cast;
   if(cast&&cast[2]>prevCastSeq){
     prevCastSeq=cast[2];
-    const actor=players.find(p=>p.id===cast[0]);
-    if(actor&&(player?.id===cast[0]||location.pathname==='/screen')){
-      floats.push({kind:'buff',x:actor.x,y:actor.y,text:cast[1],
-        color:'#78e8f1',t:stamp,pid:cast[0]});
+    // 施法手感：自己放技能来一点屏幕震动，终极技更重。
+    if(player?.id===cast[0]){
+      const ultimate=(staticTables.ults||[]).some(item=>item.name===cast[1]);
+      shake=Math.max(shake,ultimate?10:5.5);
     }
   }
   floats=floats.filter(f=>stamp-f.t<1300);
@@ -262,6 +328,31 @@ function accept(next){
   }
   for(const id of poses.keys())if(!keys.has(id))poses.delete(id);
   hud();
+}
+
+function addKillFeed(killer,victim){
+  const feed=$('kill-feed');
+  if(!feed)return;
+  const li=document.createElement('li');
+  const who=document.createElement('b');who.textContent=killer;
+  li.append(who,document.createTextNode(' 击倒 '+victim));
+  feed.append(li);
+  while(feed.children.length>4)feed.firstChild.remove();
+  setTimeout(()=>li.remove(),4000);
+}
+
+function renderCombo(){
+  const banner=$('combo-banner'), count=$('combo-count');
+  if(!banner||!count)return;
+  const rows=(state?.features?.buffs||[]).find(([id])=>id===player?.id)?.[1]||[];
+  const combo=rows.find(row=>row[0]==='combo')?.[2]||0;
+  banner.hidden=combo<2;
+  if(combo<2){renderCombo.last=0;return}
+  count.textContent=combo;
+  if(combo!==renderCombo.last){
+    renderCombo.last=combo;
+    banner.classList.remove('pop');void banner.offsetWidth;banner.classList.add('pop');
+  }
 }
 
 function buffLayer(){
@@ -296,11 +387,12 @@ function renderBuffs(){
   layer.hidden=false;
   for(const [i,[key,remain,stacks]] of rows.entries()){
     const chip=layer.children[i];if(!chip)continue;
-    chip.lastChild.textContent=remain.toFixed(1)+'s'+(stacks>1?' ×'+stacks:'');
+    const timeText=remain>999?'常驻'+(stacks>1?' ×'+stacks:''):remain.toFixed(1)+'s'+(stacks>1?' ×'+stacks:'');
+    chip.lastChild.textContent=timeText;
   }
 }
 
-// 底部装备栏：武器建模 + 两条武器被动、三条角色被动、Q/E/R 技能与技能被动、能量条。
+// 底部装备栏：武器建模 + 两条武器被动、三条角色被动、Q/E/C 技能与技能被动、能量条。
 // 只用一次建 DOM，之后每次轮询只改文字与样式，避免重建导致点击丢失。
 let loadout=null, loadoutSig='';
 const CONSTANT_PASSIVES=new Set(['borrow','serpent','chin','rhythm','thick','steel','snakeeye']);
@@ -313,13 +405,14 @@ function ensureLoadout(){
       <canvas class="lo-art" width="96" height="96"></canvas>
       <div class="lo-winfo"><b class="lo-wname">空手</b>
         <small class="lo-wstats">伤害 34</small>
-        <em class="lo-wpass">无武器被动</em></div>
+        <em class="lo-wpass">无武器被动</em>
+        <div class="lo-vitals"><span class="lo-hp"><i></i><b>100</b></span><span class="lo-energy">能量 0%</span></div></div>
     </div>
     <div class="lo-passlist"></div>
     <div class="lo-skills">
       <button type="button" class="lo-skill" data-slot="0"><i>Q</i><b>技能</b><small>被动</small><u></u></button>
       <button type="button" class="lo-skill" data-slot="1"><i>E</i><b>技能</b><small>被动</small><u></u></button>
-      <button type="button" class="lo-skill lo-ult" data-slot="ult"><i>R</i><b>终极</b><small>能量 0%</small><u></u></button>
+      <button type="button" class="lo-skill lo-ult" data-slot="ult"><i>C</i><b>终极</b><small>能量 0%</small><u></u></button>
     </div>`;
   $('field').append(loadout);
   loadout.querySelector('[data-slot="0"]').onclick=e=>{castSkill(0);e.currentTarget.blur()};
@@ -340,9 +433,12 @@ function buildLoadout(own, weaponKey, ammo){
     c.arc(0,-6,6,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(0,0);c.lineTo(0,12);c.stroke();
   }
   c.restore();
-  panel.querySelector('.lo-wname').textContent=skin?skin.name+(skin.ammo?' '+ammo+'/'+skin.ammo:''):'空手';
+  const limit=Math.max(skin?.ammo||0,ammo);
+  panel.querySelector('.lo-wname').textContent=skin
+    ?skin.name+(limit?' '+ammo+'/'+limit:''):'空手';
   panel.querySelector('.lo-wstats').textContent=skin
-    ?(skin.kind==='ranged'?'远程':'近战')+(skin.ammo?' · 余弹 '+ammo:' · 无弹药消耗')
+    ?(skin.kind==='ranged'?'远程 · 余弹 '+ammo+'/'+limit
+                           :'近战 · 耐久 '+ammo+'/'+limit+' 次')
     :'空手伤害 34';
   panel.querySelector('.lo-wpass').textContent=pass
     ?pass.name+(pass.extra_name?' + '+pass.extra_name:'')
@@ -359,7 +455,7 @@ function buildLoadout(own, weaponKey, ammo){
     const state=document.createElement('small');state.textContent=item.hint;
     body.append(name,state);chip.append(icon,body);list.append(chip);
   }
-  // Q/E/R 名称与技能被动
+  // Q/E/C 名称与技能被动
   const names=staticTables.skills?.names?.[own.role]||['Q','E'];
   const info=staticTables.skills?.info||{};
   for(const slot of [0,1]){
@@ -374,9 +470,9 @@ function buildLoadout(own, weaponKey, ammo){
   if(ult){
     ultBtn.querySelector('b').textContent=ult.name;
     ultBtn.style.setProperty('--lo-color',ult.color||'#ffd275');
-    ultBtn.title='终极技能 · '+ult.name+'：'+ult.hint;
+    ultBtn.title='C 大招 · '+ult.name+'：'+ult.hint;
   }
-  loadoutSig=[weaponKey,own.role,ammo>0?1:0].join('|');
+  loadoutSig=[weaponKey,own.role,ammo].join('|');
 }
 function passivesOf(role){
   const rows=passives[role];
@@ -390,7 +486,8 @@ function renderLoadout(){
   if(!active){if(loadout)loadout.hidden=true;return}
   const arm=(state.features?.weapons?.self||[]).find(([id])=>id===own.id);
   const weaponKey=arm?.[1]||'', ammo=arm?.[2]||0;
-  const sig=[weaponKey,own.role,ammo>0?1:0].join('|');
+  // 耐久/弹药每掉一点都要重建装备栏，否则栏里会一直显示拾取时的满耐久。
+  const sig=[weaponKey,own.role,ammo].join('|');
   if(sig!==loadoutSig)buildLoadout(own,weaponKey,ammo);
   const panel=ensureLoadout();
   panel.hidden=false;
@@ -410,6 +507,13 @@ function renderLoadout(){
   }
   const ultBtn=panel.querySelector('[data-slot="ult"]');
   const readyUlt=energy>=100;
+  // 手机端在武器槽里补一条自己的血条与能量，头顶数字被 HUD 挡住也能看。
+  const hpFill=panel.querySelector('.lo-hp i');
+  const hpText=panel.querySelector('.lo-hp b');
+  if(hpFill)hpFill.style.width=Math.max(0,Math.min(100,own.hp/own.maxHp*100))+'%';
+  if(hpText)hpText.textContent=own.hp+'/'+own.maxHp;
+  const energyText=panel.querySelector('.lo-energy');
+  if(energyText)energyText.textContent='能量 '+Math.round(energy)+'%';
   ultBtn.classList.toggle('ready',readyUlt);
   ultBtn.disabled=!readyUlt;
   ultBtn.querySelector('small').textContent='能量 '+Math.round(energy)+'%';
@@ -424,7 +528,8 @@ function renderLoadout(){
     const constant=CONSTANT_PASSIVES.has(key);
     chip.classList.toggle('on',!!row);
     chip.classList.toggle('always',constant&&!row);
-    if(row)chip.querySelector('small').textContent=row[1].toFixed(1)+'s'+(row[2]>1?' ×'+row[2]:'');
+    if(row)chip.querySelector('small').textContent=(row[1]>999?'常驻':row[1].toFixed(1)+'s')
+      +(row[2]>1?' ×'+row[2]:'');
     else{
       const def=passivesOf(own.role).find(item=>item.key===key);
       chip.querySelector('small').textContent=def?def.hint:'';
@@ -443,7 +548,8 @@ function hud(){
     if(weaponKey){
       const label=staticTables.weapons?.names?.[weaponKey]||weaponKey;
       const passive=staticTables.weapons?.passives?.[weaponKey];
-      status.push(label+(passive?' · '+passive.name:''));
+      const mag=staticTables.weapons?.skins?.[weaponKey]?.ammo||0;
+      status.push(label+(mag?' '+mineArm[2]+'/'+mag:'')+(passive?' · '+passive.name:''));
       if(passive)$('you').title=label+' 被动 · '+passive.name+'：'+passive.hint;
     }else $('you').title='';
     const levels=new Map((state.features?.upgrades?.stacks||[])
@@ -497,18 +603,12 @@ function hud(){
     $('mode-help').textContent=modes[state.mode]?.[1]||'';
   }
   renderLoadout();
+  renderBuffs();
+  renderCombo();
   renderUpgrade();
-}
-
-function skillLayer(){
-  let layer=$('field').querySelector('.skill-hud');
-  if(!layer){
-    layer=document.createElement('div');
-    layer.className='skill-hud';layer.hidden=true;
-    layer.setAttribute('role','group');layer.setAttribute('aria-label','技能冷却');
-    $('field').append(layer);
-  }
-  return layer;
+  renderTouchControls();
+  if(state.finished&&!lastEndSound){lastEndSound=true;AudioFX.win()}
+  else if(!state.finished)lastEndSound=false;
 }
 
 // 技能施放：冷却只差一点时先记住，冷却好立刻补发（服务端也有同样的缓冲）。
@@ -516,44 +616,24 @@ function castSkill(slot){
   if(!player||!state||state.finished||!['combat','match'].includes(state.mode))return;
   const cd=(state.features?.skills?.cd||[]).find(([id])=>id===player.id)?.[1]||[0,0];
   if(cd[slot]>.35)return;
+  AudioFX.cast(false);
   if(cd[slot]>0){pendingSkill={slot,expire:performance.now()+500};return}
+  // 本地先播施法动作，服务器回包后由特效里的 pid 接手，按键到画面 0 延迟。
+  const name=(staticTables.skills?.names?.[player.role]||[])[slot];
+  const fx=(staticTables.skills?.info||{})[name]?.fx;
+  if(fx)localCast={id:player.id,fx,at:performance.now(),label:name};
   queueInput({skill:slot});
 }
-// 终极技能：能量满 100 才能放，按 R 或点底部 R 键。
+// 终极技能：能量满 100 才能放，按 C 或点底部 C 键。
 function castUlt(){
   if(!player||!state||state.finished||!['combat','match'].includes(state.mode))return;
   const own=players.find(p=>p.id===player.id);
   const energy=(state.features?.skills?.energy||[]).find(([id])=>id===player.id)?.[1]||0;
   if(energy<100||!own?.hp)return;
+  AudioFX.cast(true);
+  const ult=(staticTables.ults||[])[own.role];
+  if(ult?.fx)localCast={id:player.id,fx:ult.fx,at:performance.now(),label:ult.name};
   queueInput({ult:true});
-}
-
-function renderSkills(){
-  const layer=skillLayer();
-  if(!playerPage||!player||!state||!['combat','match'].includes(state.mode)||state.finished){
-    if(!layer.hidden){layer.hidden=true;layer.replaceChildren()}
-    return;
-  }
-  const cd=(state.features?.skills?.cd||[]).find(([id])=>id===player.id)?.[1]||[0,0];
-  const names=staticTables.skills?.names?.[player.role]||['Q 技能','E 技能'];
-  // 按钮只建一次，轮询只更新文字：避免点击途中按钮被重建导致 click 丢失，
-  // 也避免焦点反复落在被移除的 BUTTON 上吞掉键盘。
-  if(layer.querySelectorAll('.skill-button').length!==2){
-    layer.replaceChildren();
-    for(const i of [0,1]){
-      const button=document.createElement('button');
-      button.type='button';button.className='skill-button';
-      // 点完按钮立刻失焦，否则焦点留在 BUTTON 上会吞掉后续 WASD/Q/E 键盘操作。
-      button.onclick=()=>{castSkill(i);button.blur()};
-      layer.append(button);
-    }
-  }
-  for(const [i,button] of [...layer.querySelectorAll('.skill-button')].entries()){
-    button.classList.toggle('cooling',cd[i]>0);
-    button.textContent=(i?'E ':'Q ')+names[i]+(cd[i]>0?' '+cd[i].toFixed(1)+'s':'');
-    button.disabled=cd[i]>0;
-  }
-  layer.hidden=false;
 }
 
 function upgradeLayer(){
@@ -672,7 +752,7 @@ function initCodex(){
   close.textContent='关闭';close.onclick=closeCodex;
   head.append(title,close);
   const tip=document.createElement('p');tip.className='quiet';
-  tip.textContent='场上每 10 秒在随机位置掉落一把随机武器，走上去自动拾取；远程武器出手会锁定最近敌人，被锁的人按 K 闪避可以躲开。';
+  tip.textContent='场上每 10 秒在随机位置掉落一把随机武器，走上去自动拾取；近战武器只能挥 3 次，远程武器只能射 6 发，用完就碎裂/空仓回到空手。每 14 秒还会刷新回血包，受伤时走上去恢复 25 生命。远程武器出手会锁定最近敌人，被锁的人按 K 闪避可以躲开。';
   codexPanel.append(head,tip);
   const weapons=staticTables.weapons||{};
   if(weapons.skins){
@@ -686,7 +766,7 @@ function initCodex(){
       const body=document.createElement('div');
       const name=document.createElement('b');name.textContent=skin.name;
       const kindTag=document.createElement('small');
-      const mag=skin.ammo?(' · '+skin.ammo+' 发'):'';
+      const mag=skin.ammo?(skin.kind==='ranged'?' · '+skin.ammo+' 发':' · '+skin.ammo+' 次'):'';
       kindTag.textContent=(skin.kind==='ranged'?'远程':'近战')+mag;
       const passive=weapons.passives?.[key]||{};
       const pn=document.createElement('span');pn.className='codex-passive';
@@ -748,6 +828,50 @@ function initCodex(){
     }
     codexPanel.append(h,table);
   }
+  if(staticTables.roleAttacks?.length){
+    const h=document.createElement('h3');h.textContent='6 种空手普攻 · 每个角色的范围和节奏都不同';
+    const table=document.createElement('div');table.className='codex-skills';
+    for(const [i,attack] of staticTables.roleAttacks.entries()){
+      const line=document.createElement('div');line.className='codex-role';
+      const who=document.createElement('b');who.textContent=roles[i]?.[0]||('角色 '+(i+1));
+      who.style.color=color(i);
+      const item=document.createElement('span');item.className='codex-skill';
+      const dot=document.createElement('i');dot.style.background=color(i);
+      const text=document.createElement('span');
+      const shape=attack.shape==='cone'?'扇形':attack.shape==='circle'?'周身环形':'直拳+余波';
+      text.textContent=attack.name+' · '+shape+' · 最多 '+attack.max+' 人 · '+attack.hint;
+      item.append(dot,text);line.append(who,item);
+      table.append(line);
+    }
+    codexPanel.append(h,table);
+  }
+  if(staticTables.roleFlow?.length){
+    const h=document.createElement('h3');h.textContent='6 种角色流派 · 被动、适配武器、普攻与技能共用流派层数';
+    const table=document.createElement('div');table.className='codex-skills';
+    for(const [i,flow] of staticTables.roleFlow.entries()){
+      const line=document.createElement('div');line.className='codex-role';
+      const who=document.createElement('b');who.textContent=roles[i]?.[0]||('角色 '+(i+1));
+      const info=document.createElement('span');info.textContent=flow.hint||'';
+      line.append(who,info);table.append(line);
+    }
+    codexPanel.append(h,table);
+  }
+  if(staticTables.roleLinks?.length){
+    const h=document.createElement('h3');h.textContent='6 组技能共鸣 · 角色被动在身上时放技能会强化';
+    const table=document.createElement('div');table.className='codex-skills';
+    for(const [i,link] of staticTables.roleLinks.entries()){
+      const line=document.createElement('div');line.className='codex-role';
+      const who=document.createElement('b');who.textContent=roles[i]?.[0]||('角色 '+(i+1));
+      who.style.color=color(i);
+      const item=document.createElement('span');item.className='codex-skill';
+      const dot=document.createElement('i');dot.style.background='#ffd275';
+      const text=document.createElement('span');
+      text.textContent='共鸣 · '+link.name+'：'+link.hint;
+      item.append(dot,text);line.append(who,item);
+      table.append(line);
+    }
+    codexPanel.append(h,table);
+  }
   document.body.append(codexPanel);
   open.onclick=()=>{codexPanel.hidden=false;open.blur()};
   codexPanel.addEventListener('click',event=>{if(event.target===codexPanel)closeCodex()});
@@ -756,42 +880,110 @@ function closeCodex(){
   if(codexPanel&&!codexPanel.hidden)codexPanel.hidden=true;
 }
 
-// 性能自检：F3 显示帧率/绘制耗时/网络延迟，F2 切流畅模式（关他人特效、像素比 1）。
-function toggleSmooth(){
-  smoothMode=!smoothMode;
-  try{localStorage.setItem('arena-smooth',smoothMode?'1':'0')}catch{}
-  connectNotice(smoothMode?'已开启流畅模式：关闭他人特效并把分辨率降到 1 倍（F2 关闭）'
-    :'已关闭流畅模式（F2 重新开启）');
-  setTimeout(()=>connectNotice(''),2600);
-  updatePerf();
+// 触屏：左侧虚拟摇杆 + 右侧攻击/闪避/技能/大招。所有输入仍走同一条服务器协议。
+let touchLockTried=false;
+function tryLockLandscape(){
+  if(!isTouch||touchLockTried)return;
+  touchLockTried=true;
+  const root=document.documentElement;
+  try{
+    if(!document.fullscreenElement&&root.requestFullscreen){
+      const pending=root.requestFullscreen();
+      if(pending?.catch)pending.catch(()=>{});
+    }
+  }catch{}
+  try{
+    if(screen.orientation?.lock){
+      const pending=screen.orientation.lock('landscape');
+      if(pending?.catch)pending.catch(()=>{});
+    }
+  }catch{}
 }
-function ensurePerf(){
-  if(perfOverlay)return perfOverlay;
-  perfOverlay=document.createElement('div');
-  perfOverlay.className='perf-overlay';perfOverlay.hidden=true;
-  document.body.append(perfOverlay);
-  return perfOverlay;
+function setupTouchControls(){
+  const stick=$('touch-stick'),knob=$('touch-knob');
+  if(!stick||!knob)return;
+  let stickId=null;
+  const move=e=>{
+    const box=stick.getBoundingClientRect();
+    const max=box.width*.34;
+    let dx=e.clientX-(box.left+box.width/2),dy=e.clientY-(box.top+box.height/2);
+    const len=Math.hypot(dx,dy);
+    if(len>max){dx*=max/len;dy*=max/len}
+    touchVec.x=dx/max;touchVec.y=dy/max;
+    knob.style.transform=`translate(${dx}px,${dy}px)`;
+  };
+  const end=e=>{
+    if(stickId!==null&&e.pointerId!==stickId)return;
+    stickId=null;touchVec.x=touchVec.y=0;knob.style.transform='';
+  };
+  stick.addEventListener('pointerdown',e=>{
+    e.preventDefault();stickId=e.pointerId;
+    try{stick.setPointerCapture(e.pointerId)}catch{}
+    move(e);tryLockLandscape();
+  });
+  stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)move(e)});
+  stick.addEventListener('pointerup',end);
+  stick.addEventListener('pointercancel',end);
+  stick.addEventListener('lostpointercapture',end);
+
+  const attack=document.querySelector('[data-touch="attack"]');
+  const release=e=>{if(e)e.preventDefault();attackHeld=false;attack?.classList.remove('pressed')};
+  attack?.addEventListener('pointerdown',e=>{
+    e.preventDefault();attackHeld=true;queueInput({attack:true});
+    attack.classList.add('pressed');tryLockLandscape();
+  });
+  attack?.addEventListener('pointerup',release);
+  attack?.addEventListener('pointercancel',release);
+  attack?.addEventListener('pointerleave',release);
+
+  const dash=document.querySelector('[data-touch="dash"]');
+  dash?.addEventListener('pointerdown',e=>{
+    e.preventDefault();queueInput({dash:true});tryLockLandscape();
+  });
+  for(const button of document.querySelectorAll('[data-touch]')){
+    button.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  document.querySelector('[data-touch="q"]')?.addEventListener('pointerdown',e=>{
+    e.preventDefault();castSkill(0);tryLockLandscape();
+  });
+  document.querySelector('[data-touch="e"]')?.addEventListener('pointerdown',e=>{
+    e.preventDefault();castSkill(1);
+  });
+  document.querySelector('[data-touch="ult"]')?.addEventListener('pointerdown',e=>{
+    e.preventDefault();castUlt();
+  });
 }
-function togglePerf(){
-  perfVisible=!perfVisible;
-  const box=ensurePerf();
-  box.hidden=!perfVisible;
-  updatePerf();
-}
-function updatePerf(){
-  if(!perfVisible)return;
-  const box=ensurePerf();
-  const stats=lastStats||{};
-  const ping=Math.round(smoothRtt||0);
-  const fps=Math.round(stats.fps||0);
-  const draw=(stats.drawMs||0).toFixed(1);
-  box.textContent=`${BUILD} · FPS ${fps} · 绘制 ${draw}ms · 延迟 ${ping}ms · ${players.length} 人`
-    +` · ${smoothMode?'流畅模式':'标准画质'}${stats.lowFx?' · 低特效':''}`
-    +`\nF2 流畅模式 / F3 关闭本面板`;
+
+// 触屏按钮上的技能名、冷却和能量每包更新一次，和底部装备栏读同一份服务端数据。
+function renderTouchControls(){
+  const box=$('touch-controls');
+  if(!box)return;
+  const own=players.find(p=>p.id===player?.id);
+  const active=playerPage&&!!player&&!!own&&!!state&&!state.finished
+    &&['combat','match'].includes(state.mode)&&own.hp>0;
+  box.hidden=!active;
+  if(!active)return;
+  const cd=(state.features?.skills?.cd||[]).find(([id])=>id===player.id)?.[1]||[0,0];
+  const names=staticTables.skills?.names?.[own.role]||['Q','E'];
+  for(const [slot,key] of [[0,'q'],[1,'e']]){
+    const button=box.querySelector(`[data-touch="${key}"]`);
+    if(!button)continue;
+    const ready=cd[slot]<=0;
+    button.classList.toggle('cooling',!ready);
+    button.querySelector('small').textContent=ready?(names[slot]||'技能'):cd[slot].toFixed(1)+'s';
+  }
+  const energy=(state.features?.skills?.energy||[]).find(([id])=>id===player.id)?.[1]||0;
+  const ult=box.querySelector('[data-touch="ult"]');
+  if(ult){
+    ult.classList.toggle('ready',energy>=100);
+    ult.querySelector('small').textContent=energy>=100?'大招 就绪':'大招 '+Math.round(energy)+'%';
+  }
 }
 
 function initPlayer(){
   initCodex();
+  setupTouchControls();
+  if(isTouch){$('codex-open').textContent='图鉴';$('leave').textContent='退出';}
   try{
     const saved=JSON.parse(sessionStorage.getItem('arena-class')||'null');
     if(saved?.token)joinState(saved,Number(saved.seq)||0);
@@ -800,6 +992,7 @@ function initPlayer(){
   $('join').disabled=!roles.length;
   $('join-form').addEventListener('submit',async event=>{
     event.preventDefault();
+    tryLockLandscape();
     $('join').disabled=true;
     try{
       const selection=new FormData(event.currentTarget).get('role');
@@ -824,8 +1017,6 @@ function initPlayer(){
   };
   window.addEventListener('blur',dropControls);
   window.addEventListener('keydown',e=>{
-    if(e.code==='F2'){e.preventDefault();toggleSmooth();return}
-    if(e.code==='F3'){e.preventDefault();togglePerf();return}
     if(e.code==='Escape')closeCodex();
     if(!player||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
     const active=document.activeElement;
@@ -847,7 +1038,7 @@ function initPlayer(){
       e.preventDefault();
       if(!e.repeat)castSkill(e.code==='KeyQ'?0:1);
     }
-    if(e.code==='KeyR'){
+    if(e.code==='KeyC'){
       e.preventDefault();
       if(!e.repeat)castUlt();
     }
@@ -868,12 +1059,22 @@ function eventText(e){
   if(e.kind==='leave')return e.player+' 离场 · '+e.reason;
   if(e.kind==='move')return e.player+' 发来方向 {dx:'+e.dx+', dy:'+e.dy+'} · 输入 #'+e.seq;
   if(e.kind==='loot')return '补给掉落 '+e.weapon+' · 被动 '+e.passive;
+  if(e.kind==='heal_drop')return '场上刷新回血包 · 拾取恢复 '+e.amount+' 生命';
+  if(e.kind==='heal')return e.player+' 拾取回血包，恢复 '+e.amount+' 生命（当前 '+e.hp+'）';
   if(e.kind==='pickup')return e.player+' 拾取 '+e.weapon+(e.ammo?'（'+e.ammo+' 发）':'')
     +' · 被动 '+e.passive+(e.hint?'：'+e.hint:'');
   if(e.kind==='recover')return e.player+' 的 '+e.weapon+' 触发回收，未消耗弹药（剩 '+e.ammo+'）';
   if(e.kind==='bonebreak')return e.player+' 的碎骨命中 '+e.target+' · 减速 '+e.slow+'%';
   if(e.kind==='dash')return e.player+' 闪避位移 {dx:'+e.dx+', dy:'+e.dy+'} · 无敌 '+e.dodge+' 秒';
-  if(e.kind==='skill')return e.player+' 施放 '+e.name+' · 冷却 '+e.cd+' 秒';
+  if(e.kind==='perfect_dodge')return e.player+' 见切！完美闪避，能量 +8，闪避冷却缩短';
+  if(e.kind==='flow')return e.player+' 触发流派 '+e.name+' ×'+e.stacks;
+  if(e.kind==='combo')return e.player+' 打出 '+e.count+' 连击';
+  if(e.kind==='streak')return e.player+' 取得 '+e.count+' 连胜';
+  if(e.kind==='bounty')return e.player+' 终结了 '+e.target+' 的 '+e.streak+' 连胜 · 赏金 +10 能量';
+  if(e.kind==='core_spawn')return '能量核心出现！站进中央金圈回复大招能量';
+  if(e.kind==='core_end')return '能量核心消失，等待下一次';
+  if(e.kind==='skill')return e.player+' 施放 '+e.name+' · 冷却 '+e.cd+' 秒'+(e.resonance?' · 共鸣':'');
+  if(e.kind==='resonance')return e.player+' 触发被动共鸣 · '+e.name;
   if(e.kind==='skill_hit')return e.player+' 的 '+e.name+' 命中 '+e.target+'，造成 '+e.damage+' 伤害';
   if(e.kind==='skill_wait')return e.player+' 的 '+['Q','E'][e.slot]+' 技能还需 '+e.remain+' 秒';
   if(e.kind==='skill_blocked')return e.player+' 昏迷，无法施法';
@@ -882,6 +1083,8 @@ function eventText(e){
     +(e.locked?' · 锁定 '+e.locked:' · 未找到目标，直射')
     +(e.passive?' · 被动 '+e.passive:'');
   if(e.kind==='empty')return e.player+' 的 '+e.weapon+' 没有弹药，改为空手攻击';
+  if(e.kind==='depleted')return e.player+' 的 '+e.weapon+' 弹药耗尽，武器消失，回到空手';
+  if(e.kind==='broken')return e.player+' 的 '+e.weapon+' 耐久耗尽（'+e.max_uses+' 次）碎裂，回到空手';
   if(e.kind==='hit')return e.player+' 命中 '+e.target+' · 距离 '+e.distance+' · 对方生命值 '+e.hp+' · 当前 '+e.score+' 分';
   if(e.kind==='ult')return e.player+' 释放终极技 '+e.name;
   if(e.kind==='ult_wait')return e.player+' 能量不足（'+e.energy+'/100）';
@@ -985,13 +1188,16 @@ async function initTeacher(){
 }
 
 (async()=>{
- $('build').textContent=BUILD;
  try{
   const info=await request('/api/info');
   roles=info.roles;teams=info.teams;limit=info.limit;
   staticTables=info.static||staticTables;
   staticTables.buffs=info.buffs||{};
   staticTables.passiveColors=info.passiveColors||{};
+  staticTables.roleAttacks=info.roleAttacks||[];
+  staticTables.roleLinks=info.roleLinks||[];
+  staticTables.roleFlow=info.roleFlow||[];
+  staticTables.energyRegen=info.energyRegen||0;
   passives=info.passives||[];skillBook=info.skills||[];buildRoles();
   for(const [id,name] of Object.entries(teams)){
     const option=document.createElement('option');option.value=id;option.textContent=name;$('team').append(option);
@@ -1005,16 +1211,9 @@ async function initTeacher(){
  startRenderer({canvas,ctx,size,poses,ground,sprites,color,teacher,staticTables,
   showNames:()=>$('names').checked,onError:connectNotice,
   frame:()=>({player,players,state,reached,floats,selfPos:pred,
-    ownSwingAt,shake,smoothMode}),
+    ownSwingAt,shake,localCast}),
   onStats:stats=>{
     lastStats=stats;window.__dshStats=stats;
-    if(perfVisible)updatePerf();
-    // 连续低帧时提示一次，避免课堂里不知道可以开流畅模式。
-    if(stats.fps<45&&!smoothMode&&!smoothHintAt){
-      smoothHintAt=performance.now();
-      connectNotice('帧率偏低：按 F2 开启流畅模式，F3 查看帧率');
-    }
-    if(stats.fps>52&&performance.now()-smoothHintAt>12000)smoothHintAt=0;
   }});
  // 自己的位置每帧本地推进，不等网络；服务端位置只在 accept() 里软校正。
  function predictLoop(){localPredict();requestAnimationFrame(predictLoop)}

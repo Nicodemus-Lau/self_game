@@ -2,7 +2,7 @@
 import math
 from types import SimpleNamespace
 
-from config import WIDTH, HEIGHT, DAMAGE
+from config import WIDTH, HEIGHT, DAMAGE, ROLE_LINKS
 from rules.combat import apply_damage
 
 # 每个技能一种独立施法动画（12 个互不重复），颜色只在服务端定义一次，
@@ -161,22 +161,30 @@ class SkillsRule:
         spec = SKILLS[player.role]["qe"[slot]]
         player.skill_ready[slot] = now + self.cooldown(player, slot)
         player.skill_name = spec["name"]
-        direction = math.pi if player.facing < 0 else 0.0
+        link = self._link(player, now)
+        bonus = self._bonus(player) + (8 if link else 0)
+        aim = self._aim(arena, player, spec)
+        direction = aim
+        player.aim_angle = aim
+        player.facing = 1 if math.cos(aim) >= 0 else -1
         # 每个技能发一种独特的施法动画，kind 带上类别，label 带中文技能名。
         arena.effect("skill_" + spec["fx"], now, player.x, player.y - 20,
-                     player.role, direction, spec["name"], 0)
+                     player.role, direction, spec["name"], 0, pid=player.id)
         arena.event("skill", player=player.name, name=spec["name"], slot=slot,
-                    cd=round(self.cooldown(player, slot), 1), fx=spec["fx"])
+                    cd=round(self.cooldown(player, slot), 1), fx=spec["fx"],
+                    resonance=bool(link))
         self.cast_seq += 1
         self.last_cast = [player.id, spec["name"], self.cast_seq]
-        player.on_skill_cast(arena, now, spec)
-        self._run(arena, player, spec["ops"], now, self._bonus(player), None,
+        player.on_skill_cast(arena, now, spec, link=link)
+        if link:
+            self._resonate(arena, player, now, link)
+        self._run(arena, player, spec["ops"], now, bonus, None,
                   spec["name"], spec)
         repeats = spec.get("repeat", 1)
         for step in range(1, repeats):
             self.pending.append({"at": now + step * spec.get("interval", .12),
                                  "pid": player.id, "ops": spec["ops"],
-                                 "bonus": self._bonus(player), "role": player.role,
+                                 "bonus": bonus, "role": player.role,
                                  "label": spec["name"], "spec": spec})
         return True
 
@@ -194,25 +202,70 @@ class SkillsRule:
         spec = ULTIMATES[player.role]
         player.energy = 0.0
         player.skill_name = spec["name"]
-        direction = math.pi if player.facing < 0 else 0.0
+        link = self._link(player, now)
+        bonus = self._bonus(player) + (8 if link else 0)
+        aim = self._aim(arena, player, spec)
+        direction = aim
+        player.aim_angle = aim
+        player.facing = 1 if math.cos(aim) >= 0 else -1
         arena.effect("skill_" + spec["fx"], now, player.x, player.y - 20,
-                     player.role, direction, spec["name"], 0)
-        arena.event("ult", player=player.name, name=spec["name"])
+                     player.role, direction, spec["name"], 0, pid=player.id)
+        arena.event("ult", player=player.name, name=spec["name"],
+                    resonance=bool(link))
         self.cast_seq += 1
         self.last_cast = [player.id, spec["name"], self.cast_seq]
-        player.on_skill_cast(arena, now, spec)
-        self._run(arena, player, spec["ops"], now, self._bonus(player), None,
+        player.on_skill_cast(arena, now, spec, link=link)
+        if link:
+            self._resonate(arena, player, now, link)
+        self._run(arena, player, spec["ops"], now, bonus, None,
                   spec["name"], spec)
         for step in range(1, spec.get("repeat", 1)):
             self.pending.append({"at": now + step * spec.get("interval", .1),
                                  "pid": player.id, "ops": spec["ops"],
-                                 "bonus": self._bonus(player), "role": player.role,
+                                 "bonus": bonus, "role": player.role,
                                  "label": spec["name"], "spec": spec})
         return True
 
     def _bonus(self, player):
         # 秘技 +12% / 层与攻击强化共同加到技能表伤害上，武器不参与技能伤害。
         return player.attack_damage(kind="skill") - DAMAGE
+
+    def _aim(self, arena, player, spec):
+        """技能方向：伤害技能自动瞄准最近敌人；位移/防御技能优先用摇杆方向。"""
+        ops = spec.get("ops", ())
+        mobility = spec.get("damage", 0) == 0 and any(
+            str(op).startswith("dash") for op in ops)
+        if mobility:
+            if player.dx or player.dy:
+                return math.atan2(player.dy, player.dx)
+            return 0.0 if player.facing >= 0 else math.pi
+        # 伤害/控制技能：最近敌人优先，避免“明明贴着人却朝反方向放”。
+        best, bd = None, 560 ** 2
+        for other in arena.players.values():
+            if other.team == player.team or not other.hp:
+                continue
+            d2 = (other.x - player.x) ** 2 + (other.y - player.y) ** 2
+            if d2 <= bd:
+                best, bd = other, d2
+        if best is not None:
+            return math.atan2(best.y - player.y, best.x - player.x)
+        if player.dx or player.dy:
+            return math.atan2(player.dy, player.dx)
+        return 0.0 if player.facing >= 0 else math.pi
+
+    def _link(self, player, now):
+        """技能与角色被动共鸣：对应被动还在身上时，这一发技能得到强化。"""
+        link = ROLE_LINKS[player.role]
+        return link if player.buff_on(link["key"], now) else None
+
+    def _resonate(self, arena, player, now, link):
+        # 共鸣本身给一点能量和 1.2 秒「共鸣」徽章，HUD 与飘字都能看见。
+        player.energy = min(100.0, player.energy + 6)
+        player.grant("resonance", now, 1.2)
+        arena.effect("resonance", now, player.x, player.y - 20, player.role,
+                     0, link["name"], 0, pid=player.id)
+        arena.event("resonance", player=player.name, name=link["name"],
+                    passive=link["key"])
 
     def _run(self, arena, actor, ops, now, bonus, targets, label="", spec=None):
         context = {"targets": targets or []}
@@ -242,7 +295,8 @@ class SkillsRule:
                 actor.hp = min(actor.max_hp, actor.hp + int(args[0]))
             elif name == "shield":
                 actor.invuln_until = max(actor.invuln_until, now + args[0])
-                arena.effect("shield", now, actor.x, actor.y - 16, actor.role)
+                arena.effect("shield", now, actor.x, actor.y - 16, actor.role,
+                             pid=actor.id)
             elif name == "slow":
                 for target in context["targets"]:
                     target.slow_ratio = max(target.slow_ratio, args[0])
@@ -256,7 +310,9 @@ class SkillsRule:
         return context["targets"]
 
     def _dash(self, arena, actor, distance):
-        actor.x = max(70, min(WIDTH - 70, actor.x + actor.facing * distance))
+        angle = float(getattr(actor, 'aim_angle', 0.0))
+        actor.x = max(70, min(WIDTH - 70, actor.x + math.cos(angle) * distance))
+        actor.y = max(54, min(742 - 44, actor.y + math.sin(angle) * distance))
 
     def _hit(self, arena, actor, radius, damage, now, bonus, kind, angle=360, label="",
              replace=False, spec=None):
@@ -266,11 +322,14 @@ class SkillsRule:
                 continue  # 同组免伤，统一走 apply_damage
             dx, dy = target.x - actor.x, target.y - actor.y
             dist = math.hypot(dx, dy)
-            if dist > radius:
+            # 目标不再是一个点：贴身/擦边也能命中，判定更符合技能特效大小。
+            if dist > radius + 16:
                 continue
             if kind == "cone":
-                direction = dx * (1 if actor.facing > 0 else -1)
-                if direction < 0 or math.degrees(math.atan2(abs(dy), max(.001, direction))) > angle / 2:
+                delta = (math.atan2(dy, dx) - float(getattr(actor, 'aim_angle', 0.0))
+                         + math.pi) % (2 * math.pi) - math.pi
+                body_angle = math.degrees(math.atan2(18, max(1.0, dist)))
+                if abs(delta) > math.radians(angle) / 2 + math.radians(body_angle):
                     continue
             raw = max(4, int(round(damage + bonus)))
             dealt = apply_damage(arena, actor, target, raw, now, kind="skill",
@@ -284,7 +343,8 @@ class SkillsRule:
     def _bolt(self, arena, actor, args, now, bonus):
         rule = next((r for r in arena.features if getattr(r, "key", None) == "weapons"), None)
         if rule is not None:
-            rule.bolt(actor, now, max(4, int(round(args[0] + bonus))), args[1], args[2])
+            rule.bolt(actor, now, max(4, int(round(args[0] + bonus))), args[1], args[2],
+                      angle=float(getattr(actor, 'aim_angle', 0.0)))
 
     def _buff(self, actor, args, now):
         field = args[0]

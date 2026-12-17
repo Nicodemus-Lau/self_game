@@ -16,7 +16,7 @@ def main():
     if not 1 <= args.port <= 65535:
         cli.error("端口须在 1 到 65535 之间。")
     addresses = [] if args.loopback else ([str(args.lan_ip)] if args.lan_ip else detect_ipv4())
-    arena, stopping = Arena(make_features(args.no_loot)), threading.Event()
+    arena, stopping = Arena(make_features(args.no_loot), core=True, flow=True), threading.Event()
 
     def simulate():
         last = time.monotonic()

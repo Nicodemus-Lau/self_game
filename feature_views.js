@@ -151,6 +151,25 @@ function weaponArt(ctx, art, tint, size) {
     ctx.lineTo(-s * .5, s * .1); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = shade(t, .6); ctx.lineWidth = Math.max(1, s * .05);
     ctx.beginPath(); ctx.moveTo(-s * .2, s * .02); ctx.lineTo(-s * .14, s * .02); ctx.stroke();
+  } else if (art === 'arrow') {
+    // 弩/弓发射的是箭，不是把弩本身扔出去。
+    line(-s * .55, 0, s * .55, 0, Math.max(1, s * .055), '#d9e6f2');
+    ctx.fillStyle = t;
+    ctx.beginPath(); ctx.moveTo(s * .68, 0); ctx.lineTo(s * .46, -s * .11);
+    ctx.lineTo(s * .46, s * .11); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(t, .85);
+    ctx.beginPath(); ctx.moveTo(-s * .5, 0); ctx.lineTo(-s * .72, -s * .13);
+    ctx.lineTo(-s * .56, 0); ctx.lineTo(-s * .72, s * .13); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(t, .7); ctx.lineWidth = Math.max(1, s * .04);
+    ctx.beginPath(); ctx.moveTo(-s * .42, -s * .06); ctx.lineTo(-s * .55, -s * .14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s * .42, s * .06); ctx.lineTo(-s * .55, s * .14); ctx.stroke();
+  } else if (art === 'stone') {
+    ctx.fillStyle = t;
+    ctx.beginPath(); ctx.arc(0, 0, s * .34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shade('#ffffff', .35);
+    ctx.beginPath(); ctx.arc(-s * .1, -s * .1, s * .1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = shade(t, .65); ctx.lineWidth = Math.max(1, s * .04);
+    ctx.beginPath(); ctx.arc(0, 0, s * .34, 0, Math.PI * 2); ctx.stroke();
   } else {                                                              // 未知 art 兜底：短棒
     line(-s * .5, 0, s * .5, 0, s * .14);
   }
@@ -177,39 +196,72 @@ function drawWeaponSprite(ctx, art, tint, size) {
   ctx.drawImage(img, -64 * k, -64 * k, 128 * k, 128 * k);
 }
 
+function drawHealKit(ctx, x, y, pulse) {
+  // 回血包：绿色光柱 + 白绿色医疗箱 + 红十字，和武器一眼分得开。
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#8fe3c0'; ctx.fillStyle = '#8fe3c0';
+  ctx.globalAlpha = .16 + pulse * .12;
+  ctx.fillRect(-10, -46, 20, 46);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#e9fff6';
+  ctx.strokeStyle = '#4fd3a0';
+  ctx.lineWidth = 1.6;
+  if (ctx.roundRect) {
+    ctx.beginPath(); ctx.roundRect(-11, -9, 22, 17, 4); ctx.fill(); ctx.stroke();
+  } else { ctx.fillRect(-11, -9, 22, 17); ctx.strokeRect(-11, -9, 22, 17); }
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fillRect(-2, -6, 4, 11);
+  ctx.fillRect(-5.5, -2.5, 11, 4);
+  ctx.globalAlpha = .45;
+  ctx.strokeStyle = '#8fe3c0'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(0, 0, 17 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 function drawLoot(ctx, snapshot, glow, low) {
   const next = Number(snapshot?.next ?? 0);
   // 补给倒计时圈：每 10 秒一把，地面先亮起一个倒计时圆环再落武器。
   for (const item of snapshot?.items || []) {
-    const { x, y, tint, art, name, passive } = item;
-    const pulse = .5 + .5 * Math.sin(performance.now() / 220 + x * .01);
+    const isHeal = item.type === 'heal';
+    const tint = isHeal ? '#8fe3c0' : (item.tint || '#ffcf77');
+    const pulse = .5 + .5 * Math.sin(performance.now() / 220 + item.x * .01);
     ctx.save();
-    ctx.strokeStyle = shade(tint || '#ffcf77', .55);
+    ctx.strokeStyle = shade(tint, .55);
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(x, y + 6, 20 + pulse * 3, (20 + pulse * 3) * .38, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(item.x, item.y + 6, 20 + pulse * 3, (20 + pulse * 3) * .38, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([3, 5]);
-    ctx.strokeStyle = shade(tint || '#ffcf77', .32);
-    ctx.beginPath(); ctx.ellipse(x, y + 6, 28, 28 * .38, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = shade(tint, .32);
+    ctx.beginPath(); ctx.ellipse(item.x, item.y + 6, 28, 28 * .38, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
-    glow(x, y - 2, 19, tint || '#ffcf77', .75);
-    // 掉落物上下浮动 + 缓慢旋转，像被光柱托着。
-    const bob = Math.sin(performance.now() / 260 + y) * 3;
-    ctx.translate(x, y - 12 + bob);
-    ctx.rotate(-.5 + Math.sin(performance.now() / 700 + x) * .15);
-    drawWeaponSprite(ctx, art || 'dart', tint || '#ffcf77', 12);
+    glow(item.x, item.y - 2, isHeal ? 16 : 19, tint, .75);
+    const bob = Math.sin(performance.now() / 260 + item.y) * 3;
+    if (isHeal) {
+      drawHealKit(ctx, item.x, item.y - 12 + bob, pulse);
+    } else {
+      // 掉落物上下浮动 + 缓慢旋转；最后 2 秒闪烁提示「要消失了」。
+      const expiring = Number(item.remain) <= 2;
+      if (expiring) ctx.globalAlpha = .48 + .38 * (0.5 + 0.5 * Math.sin(performance.now() / 80));
+      ctx.translate(item.x, item.y - 10 + bob);
+      ctx.rotate(-.5 + Math.sin(performance.now() / 700 + item.x) * .15);
+      drawWeaponSprite(ctx, item.art || 'dart', tint, 8);
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
     // 名称与被动：低特效/流畅模式下不画字，减少每帧文字排版。
     if (low) continue;
-    // 名称与被动：只画给最近的一个，避免场上 6 把时字挤在一起。
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.font = '700 11px "Microsoft YaHei",sans-serif';
     ctx.fillStyle = '#0b1220cc';
-    const label = (name || '') + '·' + (passive || '');
+    const remain = Number(item.remain);
+    const countdown = !isHeal && remain <= 3 ? (' · ' + Math.max(1, Math.ceil(remain)) + 's') : '';
+    const label = isHeal ? ('回血 +' + (item.amount || 25))
+      : ((item.name || '') + '·' + (item.passive || '') + countdown);
     const wide = ctx.measureText(label).width + 8;
-    ctx.fillRect(x - wide / 2, y + 12, wide, 15);
-    ctx.fillStyle = tint || '#ffcf77';
-    ctx.fillText(label, x, y + 26);
+    ctx.fillRect(item.x - wide / 2, item.y + 12, wide, 15);
+    ctx.fillStyle = tint;
+    ctx.fillText(label, item.x, item.y + 26);
     ctx.restore();
   }
   if (next >= 0 && snapshot?.items?.length !== undefined) {
@@ -248,32 +300,86 @@ function drawWeapons(ctx, snapshot, glow, staticTables) {
   }
   for (const [x, y, angle, weapon, pierce, slow, knock] of snapshot?.shots || []) {
     const skin = skins[weapon] || {}, tint = skin.tint || '#fff5cf';
+    const shot = skin.shot || {};
     ctx.save();
     // 拖尾：越靠近发射点越淡，看得到子弹是「飞过去」而不是瞬移。
     ctx.globalAlpha = .35;
-    ctx.strokeStyle = tint; ctx.lineWidth = pierce ? 3.5 : 2;
+    ctx.strokeStyle = tint; ctx.lineWidth = pierce ? 3 : 1.8;
     ctx.beginPath();
-    ctx.moveTo(x - Math.cos(angle) * 34, y - Math.sin(angle) * 34);
+    ctx.moveTo(x - Math.cos(angle) * (shot.art === 'arrow' ? 30 : 24),
+               y - Math.sin(angle) * (shot.art === 'arrow' ? 30 : 24));
     ctx.lineTo(x, y); ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.translate(x, y);
     ctx.rotate(angle);
-    glow(0, 0, 9, tint, .9);
-    drawWeaponSprite(ctx, skin.art || 'dart', tint, 9);
+    glow(0, 0, shot.art === 'stone' ? 5 : 7, tint, .9);
+    if (shot.spin) ctx.rotate(performance.now() / 55);
+    drawWeaponSprite(ctx, shot.art || skin.art || 'dart', tint, shot.size || 5.5);
     ctx.restore();
     if (slow || knock) {
       // 穿透/减速/击退的子弹加一圈状态色，便于区分普通飞镖。
       ctx.save();
       ctx.strokeStyle = slow ? '#8fe3c0' : '#ff8c79';
       ctx.lineWidth = 1.4; ctx.globalAlpha = .8;
-      ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
   }
 }
 
+// 能量核心：中央金色据点，站进去回能量；不造成伤害。
+function drawCore(ctx, snapshot, glow, staticTables, low) {
+  if (!snapshot?.active) return;
+  const [x, y, radius] = [snapshot.x, snapshot.y, snapshot.radius || 92];
+  const now = performance.now();
+  ctx.save();
+  ctx.translate(x, y);
+  glow(0, 0, radius * 1.12, '#ffd275', .5);
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, radius);
+  g.addColorStop(0, 'rgba(255,245,190,.34)');
+  g.addColorStop(.55, 'rgba(255,190,80,.16)');
+  g.addColorStop(1, 'rgba(255,150,40,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * .46, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffd275';
+  ctx.globalAlpha = .9;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * .46, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = .5;
+  ctx.setLineDash([8, 8]);
+  ctx.lineDashOffset = -now / 90;
+  ctx.beginPath(); ctx.ellipse(0, 0, radius * .72, radius * .33, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  // 八方向符文 + 上升光点
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4 + now / 1700;
+    const px = Math.cos(a) * radius * .78, py = Math.sin(a) * radius * .36;
+    ctx.globalAlpha = .55;
+    ctx.fillStyle = i % 2 ? '#fff3c4' : '#ffd275';
+    ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+  if (!low) {
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI * 2 / 10 + now / 900;
+      const rr = radius * (.2 + (i % 4) * .16);
+      ctx.globalAlpha = .35;
+      ctx.fillStyle = i % 2 ? '#fff3c4' : '#ffbe4d';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * rr, -12 - (i % 5) * 9 + Math.sin(now / 220 + i) * 3, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = .9;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 13px "Microsoft YaHei",sans-serif';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#0b1220';
+  ctx.strokeText('能量核心', 0, -radius * .58);
+  ctx.fillStyle = '#ffe9a9'; ctx.fillText('能量核心', 0, -radius * .58);
+  ctx.restore();
+}
+
 // crates 是历史 key（现在只掉武器），保留注册名以免旧快照报错。
-const views = {loot: drawLoot, crates: drawLoot, weapons: drawWeapons};
+const views = {loot: drawLoot, crates: drawLoot, weapons: drawWeapons, core: drawCore};
 
 export function drawFeatures(ctx, snapshots, glow, staticTables, low) {
   for (const [key, view] of Object.entries(views)) {

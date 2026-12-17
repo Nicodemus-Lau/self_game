@@ -10,8 +10,9 @@
 - drop_player(player_id)：玩家离场时清理该玩家的待处理状态。
 - snapshot()：发布到 state.features[key] 的只读画面数据。
 
-画面约定：arena.effect(kind, now, x, y, role, angle, label, damage) 的特效前 6 项与旧协议一致，
+画面约定：arena.effect(kind, now, x, y, role, angle, label, damage, pid) 的特效前 6 项与旧协议一致，
 label 携带中文技能名/武器被动名、damage 携带命中伤害，供前端画独立动画与伤害飘字；
+pid 是特效归属的玩家编号（0 表示无归属），前端据此让挥击弧与施法动画跟随当前角色位置；
 feature_views.js 从 features.<key> 快照读取该机制的只读数据。
 """
 from rules.loot import LootRule

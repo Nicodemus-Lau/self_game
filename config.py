@@ -6,6 +6,7 @@ PLAYER_SPEED, ATTACK_RADIUS, DAMAGE = 285, 82, 34
 ATTACK_COOLDOWN, REJOIN_DELAY, SPAWN_SHIELD = .48, 2.2, 1.15
 DASH_DISTANCE, DASH_COOLDOWN = 105, 1.2
 DODGE_IFRAME = .35        # 秒：按 K 闪避后的短暂无敌窗口，用来躲开锁定弹
+ENERGY_REGEN = 1.6        # 点/秒：大招能量自动回复，约 60 秒攒满；打人另有伤害充能
 SPAWNS = [(175 + 245 * col + (row % 2) * 12, 112 + 145 * row)
           for row in range(5) for col in range(6)]
 MODE_LABELS = {"join": "进退房间", "move": "同步移动",
@@ -17,6 +18,37 @@ ROLES = [
     ("露娜", "巴西·卡波耶拉", "#6ee0ae"),
     ("火面", "墨西哥·摔角", "#c69cff"),
     ("娜琳", "泰国·泰拳", "#43dce8"),
+]
+# 每个角色的空手普攻：形状、距离、最多命中人数与范围余波都不一样。
+# 持近战武器时改用武器本身的造型与攻击轨迹；这里只影响空手/远程弹尽的角色。
+ROLE_ATTACKS = [
+    {"name": "寸拳", "shape": "single", "reach": 1.0, "max": 2,
+     "splash": 34, "ratio": .45, "cd": .92, "knock": 0,
+     "hint": "快速直拳，命中点带小范围余波"},
+    {"name": "掌刀", "shape": "cone", "angle": 110, "reach": 1.22, "max": 3,
+     "splash": 0, "ratio": .70, "cd": 1.06, "knock": 0,
+     "hint": "前方大扇形，最多同时扫到 3 人"},
+    {"name": "双刺拳", "shape": "single", "reach": 1.0, "max": 2,
+     "splash": 46, "ratio": .50, "cd": .88, "knock": 0,
+     "hint": "两记快拳，第二下带小范围"},
+    {"name": "月轮扫", "shape": "circle", "reach": 1.15, "max": 3,
+     "splash": 0, "ratio": .65, "cd": 1.10, "knock": 0,
+     "hint": "周身扫腿一圈，最多命中 3 人"},
+    {"name": "铁山靠", "shape": "circle", "reach": 1.05, "max": 3,
+     "splash": 0, "ratio": .75, "cd": 1.18, "knock": 30,
+     "hint": "近身震荡，最多 3 人并被击退"},
+    {"name": "肘膝连击", "shape": "cone", "angle": 95, "reach": 1.10, "max": 2,
+     "splash": 0, "ratio": .75, "cd": .96, "knock": 0,
+     "hint": "前方短扇形，最多同时打 2 人"},
+]
+# 技能与角色被动的「共鸣」：身上有对应被动时放技能，伤害与技能被动都加强。
+ROLE_LINKS = [
+    {"key": "momentum", "name": "势如破竹", "hint": "带「势头」放技能：伤害 +8、技能被动 +1 秒、回 6 能量"},
+    {"key": "riposte", "name": "回身连击", "hint": "带「回身」放技能：伤害 +8、技能被动 +1 秒、回 6 能量"},
+    {"key": "guard", "name": "铁壁架势", "hint": "带「抱架」放技能：伤害 +8、技能被动 +1 秒、回 6 能量"},
+    {"key": "afterglow", "name": "余韵共鸣", "hint": "带「余韵」放技能：伤害 +8、技能被动 +1 秒、回 6 能量"},
+    {"key": "unyielding", "name": "不屈斗志", "hint": "带「不屈」放技能：伤害 +8、技能被动 +1 秒、回 6 能量"},
+    {"key": "clinch", "name": "缠斗压制", "hint": "带「缠斗」放技能：伤害 +8、技能被动 +1 秒、回 6 能量"},
 ]
 # 每个角色 3 条被动：一条数值常驻、一条连招/姿态、一条残血或受击触发。
 # 数值由 Player 的方法统一读取；触发时会发 buff 特效与「被动 · 名字」飘字。
