@@ -1,11 +1,12 @@
 <div align="center">
 
-# ⚔️ 局域网擂台
+# ⚔️ 经典擂台与雾境战旗
 
-### 把一间教室，变成一场可共同开发的 2D 团队赛
+### 在同一个大厅选择局域网对战或像素风游击战
 
 <p>
-  <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载共创版 ZIP</a> ·
+  <a href="#版本选择">版本选择</a> ·
+  <a href="https://github.com/Nicodemus-Lau/self_game/archive/refs/heads/main.zip">下载 main 正式版</a> ·
   <a href="./开课与共创指南.md">教师开课指南</a> ·
   <a href="https://github.com/Nicodemus-Lau/self_game/tree/develop">学生提交分支</a> ·
   <a href="#游戏机制与认领">游戏机制清单</a> ·
@@ -22,7 +23,30 @@
 
 </div>
 
-教师电脑运行 Python 服务，同一局域网里的学生用浏览器进房、选组和选角色。项目面向已掌握 Python 基础的学生，适合作为网络编程、多人状态同步和小组共创的课堂项目。
+## 版本选择
+
+解压包含本次更新的完整项目，双击 `启动登录器.bat`，启动服务，在「快速打开 → 游戏版本」选择入口。右侧会显示玩法和实机图。复制「学生访问地址」可把对应页面发给同一局域网内的同学。直接访问服务根地址也能在大厅顶部切换。
+
+| 入口 | 访问路径 | 可以做什么 |
+| --- | --- | --- |
+| 经典擂台（默认） | `/home` | 组队参加 3v3 决斗，在教师台组织最多 30 人的局域网乱斗，或从大厅进入课堂练习。 |
+| 雾境战旗（新版） | `/realm/` | 免登录，控制多支队伍与电脑进行 1v1 游击战。每台设备独立运行，成绩不写入经典账号。 |
+| 战术地图 | `/realm/atlas.html` | 查看 1v1、3v3、5v1 布阵，测算行军时间。可用同一种子开始 1v1 人机对战。3v3 和 5v1 仅供预览。 |
+
+### 雾境战旗怎么打
+
+![松风桥争夺招募券](./assets/realm-preview.jpg)
+
+1. 从六位英雄中免费选一位，也可不带英雄出发。点选或框选队员，右键下达命令，按 `WASD` 直接移动。先拿 8 箱普通补给或击败全部敌军即可获胜。
+2. 独占补给圈 1 秒，拿到 1 分、55 金币和一颗强化石。石头归圈内最近且有空位的队员，每人最多三颗，阵亡或本局结束时清除。按 `I` 查看属性与物品。
+3. 招募券提前 22 秒全图通报，按 `J` 定位。独占 12 秒得券，双方同圈暂停，空圈或换边清零。用券可以直接招募一位野外英雄，招募券不计补给分。
+4. 按 `B` 查看英雄，按 `C` 扎营休整，按 `V` 训练已解锁的专属兵。按 `G` 看全图，按 `T` 查地形。暂停菜单可以查看同图布阵或返回经典大厅。
+
+**离线试玩**　完整项目可直接打开 `realm/index.html` 和 `realm/atlas.html`。需要分发单文件时，在仓库根目录运行 `node realm/pack.js`，从 `dist/` 取出两份 HTML。离线单文件不需要服务器，未显示返回大厅入口。
+
+### 经典擂台怎么打
+
+教师电脑运行 Python 服务，同一局域网里的学生用浏览器进房、选组和选角色。教师台、账号、好友、训练场和组队规则沿用经典版。
 
 > **一句话玩法：** 接入能访问教师机的网络 → 浏览器进房 → 选组/选角 → 用 WASD 与 J/K 对战 → 小组计分。
 
@@ -103,7 +127,7 @@
 
 两个 HTML 工具请下载原始文件后双击打开。选题工具不自动登记，认领状态以 #10 和教师确认为准。
 
-## 🚀 三分钟开局
+## 🚀 经典擂台三分钟开局
 
 仓库首页发布局域网擂台共创版，`develop` 用于学生共创提交。
 
@@ -129,7 +153,7 @@
 
 ![局域网擂台游戏内地图素材](./assets/arena.jpg)
 
-> **课程共创进度**　已合并 **4 个学生 PR** · **5 位学生**留有公开贡献记录 · 6 组 × 5 席课堂配置
+> **课程共创进度**　[查看已合并的提交](https://github.com/Nicodemus-Lau/self_game/pulls?q=is%3Apr+is%3Amerged) · 6 组 × 5 席课堂配置
 >
 > [查看贡献者名单 ↓](#贡献者名单)　·　[查看测试报告 ↓](#测试文档列表)　·　[浏览 develop 最新版本](https://github.com/Nicodemus-Lau/self_game/tree/develop)
 
@@ -149,11 +173,11 @@
 
 | 姓名 | 班级 | GitHub | 参与阶段与贡献 | 状态与记录 |
 | --- | --- | --- | --- | --- |
-| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 实现自然回血和移动端触屏操控的初版，补回归记录。后续版本接入这两项后继续保留原作者。 | 已合并 · [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 自然回血、触屏操控初版与回归记录。雾境战旗玩法设计、版本整合与测试。 | 已合并 · [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) · [雾境战旗报告](./test-reports/baiye123434-realm.md) |
 | 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 实现多房间、账号大厅、决斗、角色技能、道具经济与训练。接续触屏、横屏修复和大乱斗入场。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 | 姜怡聪 | 软件2502 | — | 共同参与完整对战版本，负责开发协作、联调与测试。参与横屏、摇杆和大乱斗入场复测。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 | 李远志 | 软件技术2502班 | [@liyuanzhi-xiaoli](https://github.com/liyuanzhi-xiaoli) | 提交对战候选方案，包含六英雄大招、占点、缩圈、开赛调度、结算及程序化音效。 | 在审 · [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
-| 李言浩 | 软件技术2502班 | [@lyh709](https://github.com/lyh709) | 提交短剑、长枪、重锤的分档、耐久和像素贴图方案。当前提交与说明需复核。 | 在审 · [#8](https://github.com/Nicodemus-Lau/self_game/pull/8) |
+| 李言浩 | 软件技术2502班 | [@lyh709](https://github.com/lyh709) | 提交短剑、长枪、重锤的分档、耐久和像素贴图方案。 | 已合并 · [#8](https://github.com/Nicodemus-Lau/self_game/pull/8) |
 | 项目维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 制作并维护项目基础版，整理课程材料、测试流程和审核记录。 | 课堂基础版 · [#1](https://github.com/Nicodemus-Lau/self_game/pull/1)、[#9](https://github.com/Nicodemus-Lau/self_game/pull/9)、[#11](https://github.com/Nicodemus-Lau/self_game/pull/11) |
 
 追加参与者时请在 PR 或报告逐人写明姓名、班级、分工与证据。课程中的小组认领状态请到 [#10](https://github.com/Nicodemus-Lau/self_game/issues/10) 更新。
@@ -166,14 +190,16 @@
 
 | 测试主题 | 提交者 | 报告 | PR |
 | --- | --- | --- | --- |
+| 雾境战旗与版本选择 | 谢广福 | [查看报告](./test-reports/baiye123434-realm.md) | 本次提交 |
+| 经典擂台三档武器与耐久 | 李言浩 | [查看报告](./test-reports/g00-weapon-tiers.md) | [#8](https://github.com/Nicodemus-Lau/self_game/pull/8) |
 | 生命回复机制 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/regen.md) | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) |
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 | 横屏、摇杆与大乱斗入口 | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-front-lobby.md) | [#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 
-在审方案另行查询。[#7 候选版测试报告](https://github.com/liyuanzhi-xiaoli/self_game/blob/2f44ada1b6f6517fb7f9b829a6a74556e6e80106/test-reports/liyuanzhi-battle-system.md) · [#8 评审记录，报告待核对](https://github.com/Nicodemus-Lau/self_game/pull/8)
+在审方案另行查询。[#7 候选版测试报告](https://github.com/liyuanzhi-xiaoli/self_game/blob/2f44ada1b6f6517fb7f9b829a6a74556e6e80106/test-reports/liyuanzhi-battle-system.md)
 
-## 开一局
+## 经典擂台开房与计时
 
 1. **教师开房。** 在 Windows x64 电脑上完整解压项目 ZIP，双击 `启动擂台.bat`。仓库内含 Python 运行环境。保留开房窗口，浏览器会打开本机教师台登录页。
 2. **学生进房。** 通过有线网络或 Wi-Fi 接入能访问教师机的网络。把教师台显示的学生地址发给大家，在浏览器里打开决斗大厅。进入大乱斗后，填写昵称并选组、选角色。默认端口为 `8770`，被占用时程序会自动换端口。
@@ -194,6 +220,8 @@
 
 | 在场上看到什么 | 从哪里读起 |
 | --- | --- |
+| 大厅和登录器的版本选项 | [版本清单](./assets/versions.js)、[入口与静态文件](./web.py) |
+| 雾境战旗里为什么绕路、怎样抢到招募券 | [地图](./realm/world.js)、[地形](./realm/terrain.js)、[寻路](./realm/path.js)、[争夺与战斗](./realm/battle.js) |
 | 加入、退出，角色出现和消失 | [HTTP 接口](./web.py)、[房间与玩家生命周期](./room.py) |
 | 另一个屏幕看到自己移动 | [输入与实时快照](./net.js)、[场景渲染](./render.js) |
 | 命中扣血，小组比分变化 | [服务端战斗规则](./rules/combat.py) |

@@ -13,6 +13,24 @@ async function api(path, body) {
 /* ---------- 状态与地址 ---------- */
 let status = null;
 let selectedAddress = '';
+// 服务轮询只更新网卡，版本选择和快捷按钮跟随用户本次选择。
+const versions = window.gameVersions || [{id:'home', title:'经典擂台', path:'home', detail:'决斗大厅',
+  image:'/assets/arena.jpg', mode:'局域网联机', guide:'登录经典擂台大厅组队。'}];
+const picker = $('version-select');
+for (const v of versions) picker.add(new Option(v.title + (v.latest ? ' · 新版' : ''), v.id));
+const selectedVersion = () => versions.find(v => v.id === picker.value) || versions[0];
+picker.onchange = () => {
+  const v = selectedVersion();
+  const button = document.querySelector('[data-target="home"]');
+  button.querySelector('b').textContent = v.id === 'home' ? '决斗大厅' : v.title;
+  button.querySelector('span').textContent = v.detail;
+  $('version-name').textContent = v.title;
+  $('version-mode').textContent = v.mode;
+  $('version-preview').src = v.image;
+  $('version-guide').textContent = v.guide;
+  $('btn-copy').textContent = '复制';
+  updateAddressText();
+};
 
 function renderStatus(s) {
   status = s;
@@ -49,7 +67,9 @@ function renderAddresses(s) {
 }
 
 function updateAddressText() {
-  $('address-text').textContent = $('address-select').value || '—';
+  const base = $('address-select').value;
+  const v = selectedVersion();
+  $('address-text').textContent = base ? base + (v.id === 'home' ? '' : v.path) : '—';
 }
 
 async function refresh() {
@@ -106,16 +126,18 @@ document.querySelectorAll('.link-btn').forEach(btn => {
     if (!status?.running) { alert('请先启动擂台服务。'); return; }
     const useLan = $('use-lan').checked;
     const base = useLan ? ($('address-select').value || status.loopback) : status.loopback;
-    // 登录器只保留教师台与决斗大厅两个入口；课堂练习由大厅顶部进入，不在这里重复出现。
-    const suffix = {teacher:'teacher', home:'home'}[btn.dataset.target] || '';
+    // 教师台始终使用原路径。新版与地图不接收经典大厅账号参数。
+    const version = selectedVersion();
+    const suffix = btn.dataset.target === 'home' && version.id !== 'home'
+      ? version.path : {teacher:'teacher', home:'home'}[btn.dataset.target];
     const url = base + suffix;
     // 决斗大厅只带入账号登录态；大厅名称固定使用登录账号名。
     const params = new URLSearchParams();
-    if (btn.dataset.target === 'home' && atoken()) {
+    if (btn.dataset.target === 'home' && version.id === 'home' && atoken()) {
       params.set('atoken', atoken());
     }
     const finalUrl = params.toString() ? url + '?' + params.toString() : url;
-    window.open(finalUrl, '_blank');
+    window.open(finalUrl, '_blank', 'noopener');
   };
 });
 
@@ -125,6 +147,7 @@ function atoken() { return localStorage.getItem(ATOKEN_KEY) || ''; }
 
 /* ---------- 初始化 ---------- */
 async function init() {
+  picker.onchange();
   refresh();
   setInterval(refresh, 3000);
 }

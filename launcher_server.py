@@ -113,6 +113,9 @@ def handler_class(arena, launcher_port):
         "/": ("launcher.html", "text/html; charset=utf-8"),
         "/launcher.html": ("launcher.html", "text/html; charset=utf-8"),
         "/launcher.js": ("launcher.js", "text/javascript; charset=utf-8"),
+        "/assets/versions.js": ("assets/versions.js", "text/javascript; charset=utf-8"),
+        **{f"/assets/{image}.jpg": (f"assets/{image}.jpg", "image/jpeg")
+           for image in ("arena", "realm-preview", "realm-atlas")},
         "/launcher.css": ("launcher.css", "text/css; charset=utf-8"),
         "/style.css": ("style.css", "text/css; charset=utf-8"),
     }

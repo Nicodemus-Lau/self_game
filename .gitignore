@@ -11,3 +11,6 @@ __pycache__/
 # 临时文件
 *.log
 *.tmp
+
+# 由 node realm/pack.js 生成的离线发布资产
+/dist/
