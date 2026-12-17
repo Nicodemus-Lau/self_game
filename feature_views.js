@@ -129,7 +129,148 @@ function drawBoost(ctx, items) {
   }
 }
 
-const views = {crates: drawCrates, supply: drawSupply, boost: drawBoost};
+// M28 争夺空投：预告 → 落地争夺 → 唯一归属。
+// 三类空投用不同主色区分：补给金、军械蓝、战术青。位置、剩余秒数、类型
+// 与得主全部来自服务端快照，前端不另起本地时钟。
+const airdropTint = {supply: '#ffd54a', arsenal: '#a8d8ff', surge: '#6ff0e0'};
+
+// 落点上方的类型标签：给一个深色底衬，浅色地图上也读得清。
+function drawAirdropLabel(ctx, text, tint, y) {
+  if (!text) return;
+  ctx.save();
+  ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+  const width = ctx.measureText(text).width;
+  ctx.globalAlpha = .72;
+  ctx.fillStyle = '#0c131b';
+  ctx.fillRect(-width / 2 - 7, y - 12, width + 14, 17);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = tint;
+  ctx.fillText(text, 0, y);
+  ctx.restore();
+}
+
+function drawAirdrop(ctx, items) {
+  const t = seconds();
+  for (const {x, y, r = 46, left = 0, total = 1, phase = 'warn',
+              kind = 'supply', name = '空投', team} of items) {
+    const tint = airdropTint[kind] || airdropTint.supply;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.textAlign = 'center';
+    if (phase === 'warn') {
+      const progress = total > 0 ? Math.max(0, Math.min(1, 1 - left / total)) : 1;
+      // 高空光柱：隔半张地图也能看见落点，不用贴到跟前才发现。
+      const beam = ctx.createLinearGradient(0, -210, 0, 10);
+      beam.addColorStop(0, 'rgba(255,255,255,0)');
+      beam.addColorStop(1, tint);
+      ctx.globalAlpha = .34 + .18 * Math.sin(t * 5);
+      ctx.fillStyle = beam;
+      ctx.fillRect(-5, -250, 10, 256);
+      // 地面光晕：先把落点"点亮"，远看是一团光而不是一个小点。
+      ctx.globalAlpha = .16 + .10 * Math.sin(t * 4);
+      ctx.beginPath(); ctx.ellipse(0, 6, r * 1.35, r * 1.35 * .45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = .55 + .35 * Math.sin(t * 6);
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([9, 7]);
+      ctx.beginPath(); ctx.ellipse(0, 6, r, r * .45, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      // 外圈雷达：缓慢旋转的虚线，隔着半张地图也能看出"这里有东西"。
+      ctx.globalAlpha = .38;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 11]);
+      ctx.lineDashOffset = -t * 30;
+      ctx.beginPath(); ctx.ellipse(0, 6, r * 1.9, r * 1.9 * .45, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = .75;
+      ctx.beginPath();
+      ctx.moveTo(-r, 6); ctx.lineTo(r, 6);
+      ctx.moveTo(0, 6 - r * .45); ctx.lineTo(0, 6 + r * .45);
+      ctx.stroke();
+      // 箱体从上方落到落点，让"还有几秒"变成看得见的下降过程。
+      const dropY = 6 - 150 * (1 - progress);
+      ctx.globalAlpha = .95;
+      ctx.fillStyle = '#7a4d1c';
+      ctx.fillRect(-11, dropY - 24, 22, 22);
+      ctx.fillStyle = '#c98a3c';
+      ctx.fillRect(-9, dropY - 22, 18, 18);
+      ctx.fillStyle = '#fff3c4';
+      ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
+      ctx.fillText(Math.ceil(left) + 's', 0, -26);
+    } else if (phase === 'open') {
+      const pulse = .5 + .5 * Math.sin(t * 5);
+      ctx.globalAlpha = .30 + .30 * pulse;
+      ctx.fillStyle = tint;
+      ctx.beginPath(); ctx.ellipse(0, 6, r, r * .45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      // 落地冲击波：争夺开始的头半秒扩散一圈，告诉玩家"就是现在"。
+      const age = total - left;
+      if (age >= 0 && age < .55) {
+        const k = age / .55;
+        ctx.globalAlpha = (1 - k) * .85;
+        ctx.strokeStyle = tint;
+        ctx.lineWidth = 1 + 3 * (1 - k);
+        ctx.beginPath();
+        ctx.ellipse(0, 6, r * (1 + k * 1.8), r * (1 + k * 1.8) * .45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // 争夺期留一道淡光柱：落地后仍然一眼能找到，不用盯地面。
+      const beam2 = ctx.createLinearGradient(0, -170, 0, 10);
+      beam2.addColorStop(0, 'rgba(255,255,255,0)');
+      beam2.addColorStop(1, tint);
+      ctx.globalAlpha = .26 + .10 * Math.sin(t * 4);
+      ctx.fillStyle = beam2;
+      ctx.fillRect(-5, -200, 10, 206);
+      ctx.globalAlpha = 1;
+      // 外发光：先铺一圈粗的暗色描边，再叠亮线，远看是一团光而不是细线圈。
+      ctx.globalAlpha = .22;
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.ellipse(0, 6, r, r * .45, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 6, r, r * .45, 0, 0, Math.PI * 2); ctx.stroke();
+      // 内圈与争夺阈值同尺寸：站进来才知道自己够得着。
+      ctx.globalAlpha = .5;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(0, 6, r, r * .45, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#7a4d1c'; ctx.fillRect(-13, -20, 26, 26);
+      ctx.fillStyle = '#c98a3c'; ctx.fillRect(-11, -18, 22, 22);
+      // 箱面按类型画符号：十字=补给，斜刃=军械，箭头=战术。
+      ctx.strokeStyle = '#fff9e0'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (kind === 'arsenal') {
+        ctx.moveTo(-5, 1); ctx.lineTo(5, -13);
+      } else if (kind === 'surge') {
+        ctx.moveTo(0, -14); ctx.lineTo(4, -5); ctx.lineTo(-4, -5); ctx.closePath();
+      } else {
+        ctx.moveTo(-4, -7); ctx.lineTo(4, -7);
+        ctx.moveTo(0, -11); ctx.lineTo(0, -3);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#fff3c4';
+      ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+      ctx.fillText(Math.ceil(left) + 's', 0, -30);
+    } else {
+      // claimed / expired：短暂展示结果，随后由服务端回收。
+      const claimed = phase === 'claimed';
+      const color = claimed ? tint : '#9aa4b2';
+      ctx.globalAlpha = .85;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, r + 6, (r + 6) * .45, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const label = claimed ? (team ? '第 ' + team + ' 组夺得' : '已夺得') : '空投已回收';
+      drawAirdropLabel(ctx, label, color, -26);
+    }
+    ctx.restore();
+  }
+}
+
+const views = {crates: drawCrates, supply: drawSupply, boost: drawBoost, airdrop: drawAirdrop};
 
 export function drawFeatures(ctx, snapshots, glow) {
   for (const [key, view] of Object.entries(views)) {

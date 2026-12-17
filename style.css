@@ -232,3 +232,42 @@ body.force-land .rotate-tip span{padding:9px 16px;border:1px solid #4a6a8c;borde
 body.mobile-play #welcome{display:none}
 body.mobile-play .nameplate p::before{content:'·';margin-right:5px;color:#5b7594}
 body.mobile-play .keyboard{pointer-events:none}
+
+/* M28 空投播报：只在空投存在的几秒内出现，贴在擂台上沿，不挡血条与操作区。
+   主色 --tone 由 JS 按空投类型写入，三类空投一眼可分。 */
+.airdrop-banner{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:10px;min-width:210px;
+  padding:7px 14px 12px 12px;border-radius:12px;pointer-events:none;z-index:6;
+  background:linear-gradient(180deg,rgba(22,29,40,.94),rgba(13,18,26,.94));
+  border:1px solid rgba(255,255,255,.10);
+  box-shadow:0 10px 26px rgba(0,0,0,.5);
+  backdrop-filter:blur(6px);
+}
+.airdrop-banner[hidden]{display:none}
+.airdrop-banner::before{
+  content:"";width:4px;align-self:stretch;border-radius:2px;
+  background:var(--tone,#ffd54a);box-shadow:0 0 12px var(--tone,#ffd54a);
+}
+.airdrop-icon{
+  width:16px;height:16px;flex:0 0 auto;border-radius:4px;
+  background:var(--tone,#ffd54a);opacity:.92;
+}
+.airdrop-body{display:flex;flex-direction:column;line-height:1.3}
+.airdrop-body strong{font-size:14px;letter-spacing:.5px;color:#f2f6fb}
+.airdrop-body em{font-style:normal;font-size:11px;color:#9db0c6}
+.airdrop-progress{
+  position:absolute;left:12px;right:12px;bottom:5px;height:2px;
+  border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;
+}
+.airdrop-progress i{
+  display:block;height:100%;width:0;background:var(--tone,#ffd54a);
+  transition:width .12s linear;
+}
+.airdrop-banner.is-open{animation:airdropPulse 1.1s ease-in-out infinite}
+@keyframes airdropPulse{
+  0%,100%{box-shadow:0 10px 26px rgba(0,0,0,.5)}
+  50%{box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 20px var(--tone,#ffd54a)}
+}
+body.mobile-play .airdrop-banner{top:3px;min-width:160px;padding:5px 10px 10px}
+body.mobile-play .airdrop-body strong{font-size:12px}

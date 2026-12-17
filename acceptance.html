@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>局域网擂台 · 交付验收</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#131c2e; --panel2:#0f1728; --line:#243149;
+    --text:#e8eefc; --muted:#93a3bf; --accent:#5ac8fa; --gold:#ffd166; --green:#4ade80; --warn:#ff9c5c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 50% -10%,#1a2a45 0%,var(--bg) 60%);
+    color:var(--text); font:15px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    padding:32px 20px 64px;
+  }
+  .wrap{max-width:1040px;margin:0 auto}
+  header{margin-bottom:26px}
+  h1{font-size:26px;margin:0 0 8px;letter-spacing:.5px}
+  h1 .tag{font-size:12px;vertical-align:middle;margin-left:10px;padding:3px 9px;border-radius:20px;
+    background:#ffd1661f;color:var(--gold);border:1px solid #ffd16644;font-weight:400}
+  .lead{color:var(--muted);margin:0}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+    border-radius:14px;padding:20px 22px;margin-bottom:18px}
+  h2{font-size:16px;margin:0 0 14px;display:flex;align-items:center;gap:9px}
+  h2::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--accent)}
+  .steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .steps li{counter-increment:s;position:relative;padding-left:44px;color:#cfdbf0}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;
+    border-radius:50%;background:#5ac8fa1a;border:1px solid #5ac8fa55;color:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  code{background:#0a101c;border:1px solid var(--line);border-radius:6px;padding:2px 7px;
+    font-family:Consolas,monospace;font-size:13px;color:#a9e6ff}
+  .acct{display:flex;gap:22px;flex-wrap:wrap;margin-top:4px}
+  .acct div{background:#0a101c;border:1px solid var(--line);border-radius:9px;padding:9px 16px}
+  .acct span{color:var(--muted);font-size:12px;display:block}
+  .acct b{font-size:16px;letter-spacing:1px}
+  .acct a{color:var(--accent);font-size:14px;text-decoration:none;border-bottom:1px dashed #5ac8fa66}
+  .acct a:hover{color:#bfe9ff}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:500;font-size:13px;background:#0d1524}
+  tr:last-child td{border-bottom:none}
+  td:first-child{color:#fff;white-space:nowrap}
+  .ok{color:var(--green);font-weight:600}
+  .give{color:var(--warn);font-weight:600}
+  .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .links a{display:inline-block;padding:8px 15px;border-radius:9px;text-decoration:none;font-size:13px;
+    background:#5ac8fa14;border:1px solid #5ac8fa44;color:#9fdcff;transition:.15s}
+  .links a:hover{background:#5ac8fa26;border-color:#5ac8fa88}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .shots figure{margin:0}
+  .shots img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+  .shots figcaption{color:var(--muted);font-size:12px;margin-top:7px;text-align:center}
+  .note{border-left:3px solid var(--warn);background:#ff9c5c12;padding:12px 16px;border-radius:0 9px 9px 0;
+    color:#f0d4c4;font-size:13.5px}
+  .note b{color:var(--warn)}
+  .hint{margin:14px 0 0;padding:11px 14px;border-radius:9px;background:#0a101c;border:1px solid var(--line);
+    color:var(--muted);font-size:12.5px;line-height:1.75}
+  .hint b{color:#cfdbf0}
+  .keys{display:flex;gap:10px;flex-wrap:wrap}
+  .key{background:#0a101c;border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:13px;color:#cfdbf0}
+  .key b{color:var(--gold);font-family:Consolas,monospace;margin-right:6px}
+  footer{color:#5d6d88;font-size:12px;text-align:center;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>局域网擂台 · 交付验收<span class="tag">在基线版上新增机制</span></h1>
+    <p class="lead">本次交付内容：<b>M28 争夺空投</b>（完整机制）、画面表现升级、单人也能开打。全部为本机可复现的实机结果。</p>
+  </header>
+
+  <div class="card">
+    <h2>三步打开</h2>
+    <ol class="steps">
+      <li>双击项目根目录的 <code>老师验收.bat</code>。窗口会保持运行，浏览器自动打开本页和教师台。</li>
+      <li>用下面的账号登入教师台；想看学生视角就另开标签页访问 <code>http://127.0.0.1:8770/</code>。</li>
+      <li>按下方「验收清单」逐条对照；想验证自动化用例，双击 <code>运行自检.bat</code>。</li>
+    </ol>
+    <div class="acct">
+      <div><span>教师台账号</span><b>teacher</b></div>
+      <div><span>教师台密码</span><b>123456</b></div>
+      <div><span>教师台（点此进入）</span><a href="http://127.0.0.1:8770/teacher" target="_blank">127.0.0.1:8770/teacher</a></div>
+      <div><span>学生端（点此进入）</span><a href="http://127.0.0.1:8770/" target="_blank">127.0.0.1:8770/</a></div>
+    </div>
+    <p class="hint">本方式是<b>单机预演</b>，只监听本机 127.0.0.1：其他电脑连不进来，适合一个人在教师机上逐条检查。
+      要让全班学生用手机或第二台电脑加入，请改用 <code>启动擂台.bat</code>（它会打印「学生联机地址」）。
+      若 8770 被占用，窗口会自动换端口，此时以窗口打印的地址为准。</p>
+  </div>
+
+  <div class="card">
+    <h2>验收清单（逐条可复现）</h2>
+    <table>
+      <thead>
+        <tr><th style="width:19%">检查项</th><th style="width:44%">怎么操作</th><th style="width:27%">应看到什么</th><th style="width:10%">结论</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>空投预告</td>
+          <td>教师台选「全班对战」→ 设时长 60 秒 → 开始乱斗，学生端保持不动看地图</td>
+          <td>地图随机位置出现高空光柱、地面光晕、旋转雷达与倒计时数字，箱体从上方降落</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>空投争夺</td>
+          <td>落地后立刻走进光圈内</td>
+          <td>出现落地冲击波；站进圈内即开始争夺，圈外不可得</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>唯一归属</td>
+          <td>两人同时靠近，或等倒计时结束</td>
+          <td>奖励只发给一方；无人到场则显示「无人领取」并回收</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>类型轮换</td>
+          <td>连续看两三轮空投</td>
+          <td>补给（金）／军械（蓝）／战术（青）三类轮换，箱面符号不同</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>画面表现</td>
+          <td>进入任意对战，观察地图与角色</td>
+          <td>暗角与边缘熔岩呼吸光、角色脚下同色柔光与软阴影、跑动留拖尾与浮尘</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>受击反馈</td>
+          <td>被别人打中</td>
+          <td>屏幕边缘红闪一下，角色短暂提亮</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>单人可玩</td>
+          <td>学生端登录 → 首页点「单人开战 · 自动补 5 个人机」</td>
+          <td>自动建房补满 5 个人机并跳到 6 席选角，无需别人在线</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>30 人满员</td>
+          <td>教师台开「全班对战」，学生端多窗口加入</td>
+          <td>30 人全部进场并可移动；第 31 人被提示「这一组已满」</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>自动测试</td>
+          <td>双击 <code>运行自检.bat</code></td>
+          <td>输出 171 项全部通过</td>
+          <td class="ok">通过</td>
+        </tr>
+        <tr>
+          <td>局域网双机</td>
+          <td>另一台电脑访问教师台显示的「学生联机地址」</td>
+          <td>能进入大厅与同一对局</td>
+          <td class="give">需教室实测</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>操作按键</h2>
+    <div class="keys">
+      <div class="key"><b>W A S D</b>移动（或方向键）</div>
+      <div class="key"><b>J</b>攻击</div>
+      <div class="key"><b>K</b>闪避</div>
+      <div class="key"><b>L</b>主动技能</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>测试证据</h2>
+    <div class="links">
+      <a href="./test-reports/m28-airdrop.md">空投机制测试报告</a>
+      <a href="./test-reports/visual-solo.md">画面升级与单人可玩报告</a>
+      <a href="./test-reports/README.md">测试流程与模板</a>
+      <a href="./docs/m28-airdrop.md">机制设计与参数说明</a>
+      <a href="./verify.py">verify.py 自检脚本</a>
+    </div>
+    <div class="shots" style="margin-top:18px">
+      <figure>
+        <img src="./test-reports/m28-airdrop/in-game.jpg" alt="空投进行中的对局画面">
+        <figcaption>空投进行中：光柱、落点、争夺圈</figcaption>
+      </figure>
+      <figure>
+        <img src="./test-reports/m28-airdrop/teacher-events.jpg" alt="教师台事件流">
+        <figcaption>教师台：空投事件中文播报</figcaption>
+      </figure>
+      <figure>
+        <img src="./test-reports/visual-solo/battle.jpg" alt="画面升级后的战斗界面">
+        <figcaption>画面升级后的战斗界面</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>需要说明的三点</h2>
+    <div class="note">
+      <b>局域网双机未在本机验证。</b>本机只能模拟多会话，真机双电脑请用 <code>启动擂台.bat</code>（不要加 <code>--loopback</code>），
+      另一台访问窗口里打印的「学生联机地址」；打不开通常是防火墙或不在同一网段。
+    </div>
+    <div class="note" style="margin-top:10px;border-left-color:var(--accent);background:#5ac8fa10;color:#cfe4f5">
+      <b style="color:var(--accent)">人机默认难度为「标准」。</b>学生刚上手若觉得被压制，在首页开房前把「人机难度」改成「新手」即可。
+    </div>
+    <div class="note" style="margin-top:10px;border-left-color:var(--green);background:#4ade8010;color:#c9f0d8">
+      <b style="color:var(--green)">未登录时「单人开战」是灰色不可点。</b>这是设计行为，不是故障：先在首页注册或登录一个账号，按钮就会变为可点。
+    </div>
+  </div>
+
+  <footer>
+    戴顺　·　软件技术2502班　　　交付日期：2026-12-16　　　基线：self_game-develop
+  </footer>
+</div>
+</body>
+</html>
