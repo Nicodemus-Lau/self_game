@@ -171,8 +171,8 @@
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 | 横屏、摇杆与大乱斗入口 | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-front-lobby.md) | [#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
-| 争夺空投机制（M28） | 戴顺 | [查看报告](./test-reports/m28-airdrop.md) | [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
-| 画面氛围升级与单人可玩入口 | 戴顺 | [查看报告](./test-reports/visual-solo.md) | [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
+| 争夺空投机制（M28） | 戴顺 | [查看报告](./test-reports/dainier-cpw-m28-airdrop.md) | [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
+| 画面氛围升级与单人可玩入口 | 戴顺 | [查看报告](./test-reports/dainier-cpw-visual-solo.md) | [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
 
 在审方案另行查询。[#7 候选版测试报告](https://github.com/liyuanzhi-xiaoli/self_game/blob/2f44ada1b6f6517fb7f9b829a6a74556e6e80106/test-reports/liyuanzhi-battle-system.md) · [#8 评审记录，报告待核对](https://github.com/Nicodemus-Lau/self_game/pull/8)
 
