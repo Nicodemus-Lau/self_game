@@ -67,7 +67,7 @@
 | M25 | 团队占点 | 固定据点按场内队伍与争夺状态计分，双方同时在场时按同一中立规则处理。 | 在审 | 李远志 [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
 | M26 | 分阶段缩圈 | 可选模式逐段缩小安全区，提前显示下一圈。圈外持续受影响，最终圈状态两端一致。 | 在审 | 李远志 [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
 | M27 | Boss 首领争夺 | 可选对局中预告并刷新首领。玩家识别首领的招式提示，按阶段应对，击败后按规则发一次团队奖励。 | 待认领 | — |
-| M28 | 争夺空投事件 | 开局后在预告地点投下稀有补给。各队看到同一到达时间与位置，奖励只发给成功争得的一方。 | 已完成 | 戴顺（PR 待创建） |
+| M28 | 争夺空投事件 | 开局后在预告地点投下稀有补给。各队看到同一到达时间与位置，奖励只发给成功争得的一方。 | 已完成 | 戴顺 [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
 | M29 | 运载护送目标 | 队伍推进一辆运载车到检查点，对手进入争夺区可阻停。到达终点或时间耗尽后结算。 | 待认领 | — |
 | M30 | 轮换出生点与防守保护 | 按场上位置轮换候选重生点，降低刚重生就被围住的概率。短保护在离开区域或主动出手时结束。 | 待认领 | — |
 | M31 | 可破坏掩体 | 让特定墙体承受若干次命中后倒塌，打开一条新通路。同房玩家看到同样的碰撞变化。 | 待认领 | — |
@@ -154,7 +154,7 @@
 | 姜怡聪 | 软件2502 | — | 共同参与完整对战版本，负责开发协作、联调与测试。参与横屏、摇杆和大乱斗入场复测。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 | 李远志 | 软件技术2502班 | [@liyuanzhi-xiaoli](https://github.com/liyuanzhi-xiaoli) | 提交对战候选方案，包含六英雄大招、占点、缩圈、开赛调度、结算及程序化音效。 | 在审 · [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
 | 李言浩 | 软件技术2502班 | [@lyh709](https://github.com/lyh709) | 提交短剑、长枪、重锤的分档、耐久和像素贴图方案。当前提交与说明需复核。 | 在审 · [#8](https://github.com/Nicodemus-Lau/self_game/pull/8) |
-| 戴顺 | 软件技术2502班 | [@dainier-cpw](https://github.com/dainier-cpw) | 实现 M28 争夺空投（预告、落地争夺、唯一归属、三类轮换）与顶部播报条；补充画面氛围、单人可玩入口和自动测试用例。 | 在审 · PR 待创建 |
+| 戴顺 | 软件技术2502班 | [@dainier-cpw](https://github.com/dainier-cpw) | 实现 M28 争夺空投（预告、落地争夺、唯一归属、三类轮换）与顶部播报条；补充画面氛围、单人可玩入口和自动测试用例。 | 在审 · [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
 | 项目维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 制作并维护项目基础版，整理课程材料、测试流程和审核记录。 | 课堂基础版 · [#1](https://github.com/Nicodemus-Lau/self_game/pull/1)、[#9](https://github.com/Nicodemus-Lau/self_game/pull/9)、[#11](https://github.com/Nicodemus-Lau/self_game/pull/11) |
 
 追加参与者时请在 PR 或报告逐人写明姓名、班级、分工与证据。课程中的小组认领状态请到 [#10](https://github.com/Nicodemus-Lau/self_game/issues/10) 更新。
@@ -171,8 +171,8 @@
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 | 横屏、摇杆与大乱斗入口 | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-front-lobby.md) | [#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
-| 争夺空投机制（M28） | 戴顺 | [查看报告](./test-reports/m28-airdrop.md) | PR 待创建 |
-| 画面氛围升级与单人可玩入口 | 戴顺 | [查看报告](./test-reports/visual-solo.md) | PR 待创建 |
+| 争夺空投机制（M28） | 戴顺 | [查看报告](./test-reports/m28-airdrop.md) | [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
+| 画面氛围升级与单人可玩入口 | 戴顺 | [查看报告](./test-reports/visual-solo.md) | [#26](https://github.com/Nicodemus-Lau/self_game/pull/26) |
 
 在审方案另行查询。[#7 候选版测试报告](https://github.com/liyuanzhi-xiaoli/self_game/blob/2f44ada1b6f6517fb7f9b829a6a74556e6e80106/test-reports/liyuanzhi-battle-system.md) · [#8 评审记录，报告待核对](https://github.com/Nicodemus-Lau/self_game/pull/8)
 
