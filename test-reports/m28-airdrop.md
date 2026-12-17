@@ -2,8 +2,8 @@
 
 | 项目 | 填写 |
 | --- | --- |
-| 学生姓名、班级和 GitHub 账号 | 戴顺 · 软件技术2502班 |
-| 测试日期、功能提交号和分支 | 2026-12-14，本地分支 `feature/m28-airdrop`，基线为 `develop` 快照 |
+| 学生姓名、班级和 GitHub 账号 | 戴顺 · 软件技术2502班 · [@dainier-cpw](https://github.com/dainier-cpw) |
+| 测试日期、功能提交号和分支 | 2026-12-17，PR 分支 `feature/airdrop-mechanism`，提交 `1b5a4c2`，基线为上游 `develop`（24fe9bb） |
 | 系统、浏览器版本 | Windows x64，项目内置 Python 3.12，Microsoft Edge |
 | 测试模式与参与端数 | 本机双端（两个独立客户端会话）＋教师台；未做教室路由器双机 |
 | 改动内容与涉及文件 | 新增 `rules/airdrop.py`、`tools/check_m28.py`、`docs/m28-airdrop.md`；修改 `config.py`、`rules/features.py`、`feature_views.js`、`game.js`、`game.html`、`style.css`、`verify.py` |

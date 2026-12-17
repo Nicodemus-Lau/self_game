@@ -2,8 +2,8 @@
 
 | 项目 | 填写 |
 | --- | --- |
-| 学生姓名、班级和 GitHub 账号 | 戴顺 · 软件技术2502班 |
-| 测试日期、功能提交号和分支 | 2026-12-14，本地工作副本（目录非 Git 仓库），基线为 `self_game-develop` 快照 |
+| 学生姓名、班级和 GitHub 账号 | 戴顺 · 软件技术2502班 · [@dainier-cpw](https://github.com/dainier-cpw) |
+| 测试日期、功能提交号和分支 | 2026-12-17，PR 分支 `feature/airdrop-mechanism`，提交 `1b5a4c2`，基线为上游 `develop`（24fe9bb） |
 | 系统、浏览器版本 | Windows x64，项目内置 Python 3.12，Microsoft Edge（Chromium 内核） |
 | 测试模式与参与端数 | 本机单端实机试玩 ＋ 本机多会话模拟（1 真人＋5 人机、30 人满员）；未做教室路由器双机 |
 | 改动内容与涉及文件 | 画面层改 `render.js`；单人入口改 `home.html`、`home.js`；单人提示改 `game.js`；`verify.py` 同步一条结构断言。服务端规则未改动 |
