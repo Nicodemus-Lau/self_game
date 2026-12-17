@@ -169,7 +169,8 @@ button:disabled,.btn:disabled{opacity:1;cursor:default;background:#2a3446;border
 
 /* ===== 手机竖屏：顶部三个入口 + 标题挤不下，收成两行 ===== */
 @media(max-width:640px){
-  .app{padding:14px 12px 28px}
+  /* 给悬浮的好友邀请留出空间，避免挡住版本卡片和账号按钮。 */
+  .app{padding:14px 40px 28px 10px}
   .topbar{flex-wrap:wrap;gap:9px;margin-bottom:14px}
   .brand{gap:9px;min-width:0}
   .logo{width:38px;height:38px;border-radius:11px;font-size:20px}
@@ -194,4 +195,23 @@ button:disabled,.btn:disabled{opacity:1;cursor:default;background:#2a3446;border
 @media(max-width:640px){
   .brawl-form{grid-template-columns:1fr 1fr}
   .brawl-form .btn{grid-column:1 / -1;width:100%}
+}
+/* 三个入口同列比较，在手机上为玩法说明留出独立一行。 */
+#game-versions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#game-versions>*{display:grid;gap:3px;padding-bottom:10px;overflow:hidden;border:1px solid #385470;border-radius:10px;color:#edf5ff;background:linear-gradient(#1d3047,#122037);text-decoration:none}
+#game-versions img{width:100%;height:78px;object-fit:cover;margin-bottom:5px}
+#game-versions strong,#game-versions span span,#game-versions a span{margin:0 10px}
+#game-versions a strong:after{content:'›';float:right;color:#f8d591}
+.version-note{font-size:12px;color:#c0cee0;margin:9px 0 17px}
+#game-versions [aria-current]{border-color:#4abcb8;color:#82efe5;background:#123139}
+#game-versions a:has(small){border-color:#cc9856;background:linear-gradient(120deg,#402d2a,#262232);color:#ffe0a3}
+#game-versions small{display:inline-block;background:#ffd17c;color:#43270d;font-size:11px;border-radius:4px;margin-left:7px;padding:0 5px}
+#game-versions a:hover,#game-versions a:focus-visible{border-color:#fff2c9;filter:brightness(1.2)}
+#game-versions span span,#game-versions a span{color:#bed0e5;font-size:12px}
+@media(max-width:560px){
+  #game-versions{grid-template-columns:1fr;gap:5px}
+  #game-versions>*{grid-template-columns:29% 1fr;align-items:center;gap:0;padding:0}
+  #game-versions img{grid-row:span 2;height:55px;margin:0}
+  #game-versions strong{align-self:end}
+  #game-versions span span,#game-versions a span{align-self:start}
 }

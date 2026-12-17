@@ -2,6 +2,30 @@
 import {watchState} from './net.js';
 
 const $ = id => document.getElementById(id);
+// 大厅保留原有账号和匹配流程。新版用单独页面打开，不复制当前地址里的邀请或登录参数。
+for (const version of window.gameVersions || []) {
+  const current = version.id === 'home';
+  const card = document.createElement(current ? 'span' : 'a');
+  if (current) card.setAttribute('aria-current', 'page');
+  else {
+    card.href = '/' + version.path;
+    card.referrerPolicy = 'no-referrer';
+  }
+  const title = document.createElement('strong');
+  title.textContent = version.title;
+  if (version.latest) {
+    const badge = document.createElement('small');
+    badge.textContent = '新版';
+    title.append(badge);
+  }
+  const detail = document.createElement('span');
+  detail.textContent = version.detail;
+  const preview = document.createElement('img');
+  preview.src = version.image;
+  preview.alt = '';
+  card.append(preview, title, detail);
+  $('game-versions').append(card);
+}
 let token = null;
 let info = null;
 let accountData = null;
@@ -317,7 +341,7 @@ $('btn-back-lobby').onclick = async () => {
   $('enter-msg').textContent = '';
   $('match-progress').textContent = '已匹配 0 / 6 人';
   $('net-pill').className = 'pill';
-  $('net-pill').querySelector('span').textContent = '连接中';
+  $('net-pill').querySelector('span').textContent = '未进房';
   show('enter-view');
 };
 

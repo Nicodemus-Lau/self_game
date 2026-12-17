@@ -4,23 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0d1420">
-<title>擂台大厅 · 3v3 决斗</title>
+<title>擂台大厅 · 经典擂台与雾境战旗</title>
 <link rel="stylesheet" href="/home.css">
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><span class="logo">擂</span><div><h1>擂台大厅</h1><p>3v3 决斗 · 30 人大乱斗 · 好友组队</p></div></div>
+    <div class="brand"><span class="logo">擂</span><div><h1>共创游戏大厅</h1><p>经典擂台 · 雾境战旗</p></div></div>
     <div class="top-right">
       <a id="to-class" class="pill pill-link" href="/play">课堂练习</a>
       <div id="account-pill" class="pill acct-pill"><i></i><span id="account-label">未登录</span></div>
-      <div id="net-pill" class="pill"><i></i><span>连接中</span></div>
+      <div id="net-pill" class="pill"><i></i><span>未进房</span></div>
     </div>
   </header>
 
+  <nav id="game-versions" aria-label="游戏版本"></nav>
+  <p class="version-note">雾境战旗免登录，每台设备独立开局。下方是经典擂台的账号与联机房间。</p>
+
   <!-- 玩家账号中心（未登录时默认展开） -->
   <section id="account-view" class="card">
-    <div class="card-head"><h2>玩家账号</h2><div class="acct-head-actions"><span id="account-badge" class="badge">未登录</span><button id="btn-acct-close" class="btn tiny" hidden>收起</button></div></div>
+    <div class="card-head"><h2>经典擂台 · 玩家账号</h2><div class="acct-head-actions"><span id="account-badge" class="badge">未登录</span><button id="btn-acct-close" class="btn tiny" hidden>收起</button></div></div>
 
     <div id="account-guest">
       <p class="quiet">进入决斗大厅必须先登录账号。注册后获得唯一 UID，可加好友、看在线、记录战绩。</p>
@@ -211,7 +214,7 @@
     <p id="pick-hint" class="msg" role="status"></p>
   </section>
 
-  <footer class="foot">局域网擂台 · 3v3 决斗大厅</footer>
+  <footer class="foot">共创游戏大厅 · 经典擂台 / 雾境战旗</footer>
 </div>
 
 <!-- 好友邀请侧边栏：所有界面共用，右侧把手可折叠 -->
@@ -230,6 +233,7 @@
     <ul id="sidebar-friends" class="contact-list"></ul>
   </div>
 </aside>
+<script src="/assets/versions.js"></script>
 <script type="module" src="/home.js"></script>
 </body>
 </html>

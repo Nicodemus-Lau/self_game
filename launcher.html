@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>擂台登录器</title>
+<title>共创游戏登录器 · 经典擂台与雾境战旗</title>
 <link rel="stylesheet" href="/launcher.css">
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><span class="logo">擂</span><div><h1>局域网擂台</h1><p>登录器 · 一键开课</p></div></div>
+    <div class="brand"><span class="logo">擂</span><div><h1>共创游戏登录器</h1><p>经典擂台 · 雾境战旗</p></div></div>
     <div id="net-pill" class="pill"><i></i><span>连接中</span></div>
   </header>
 
@@ -26,7 +26,7 @@
     </section>
 
     <section class="card">
-      <div class="card-head"><h2>学生登录地址</h2><button id="btn-copy" class="btn tiny" disabled>复制</button></div>
+      <div class="card-head"><h2>学生访问地址</h2><button id="btn-copy" class="btn tiny" disabled>复制</button></div>
       <p class="quiet">选择学生网络能访问的网卡，用浏览器打开对应地址。</p>
       <label class="field-label" for="address-select">选择网卡</label>
       <select id="address-select" class="select" disabled></select>
@@ -36,7 +36,9 @@
 
     <section class="card">
       <div class="card-head"><h2>快速打开</h2></div>
-      <p class="quiet">在开房电脑上打开各页面，可直接投屏或分发链接。</p>
+      <label class="field-label" for="version-select">游戏版本</label>
+      <select class="select" id="version-select"></select>
+      <p class="quiet">切换后即可复制对应地址。教师台只管理经典擂台。</p>
       <div class="link-grid">
         <button class="link-btn" data-target="teacher"><b>教师台</b><span>上课控制台</span></button>
         <button class="link-btn" data-target="home"><b>决斗大厅</b><span>3v3 匹配 · 实时观战</span></button>
@@ -44,10 +46,16 @@
       <label class="check"><input type="checkbox" id="use-lan"> 使用学生局域网地址打开（默认本机）</label>
     </section>
 
+    <section class="card">
+      <div class="card-head"><h2 id="version-name">经典擂台</h2><span id="version-mode" class="badge soft"></span></div>
+      <img id="version-preview" alt="">
+      <p id="version-guide" aria-live="polite"></p>
+    </section>
   </main>
 
-  <footer class="foot">局域网擂台 · 登录器 · 账号请到决斗大厅注册登录</footer>
+  <footer class="foot">经典擂台账号在大厅注册。雾境战旗可直接试玩。</footer>
 </div>
+<script src="/assets/versions.js"></script>
 <script src="/launcher.js"></script>
 </body>
 </html>

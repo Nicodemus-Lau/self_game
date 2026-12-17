@@ -39,6 +39,17 @@ def handler_class(hub, addresses):
         "/login": ("login.html", "text/html; charset=utf-8"),
         "/home.js": ("home.js", "text/javascript; charset=utf-8"),
         "/home.css": ("home.css", "text/css; charset=utf-8"),
+        # 新版脚本保留独立路径，避免覆盖经典版同名文件。只登记运行时资源。
+        "/assets/versions.js": ("assets/versions.js", "text/javascript; charset=utf-8"),
+        **{f"/assets/{image}.jpg": (f"assets/{image}.jpg", "image/jpeg")
+           for image in ("realm-preview", "realm-atlas")},
+        "/realm/": ("realm/index.html", "text/html; charset=utf-8"),
+        "/realm/index.html": ("realm/index.html", "text/html; charset=utf-8"),
+        "/realm/atlas.html": ("realm/atlas.html", "text/html; charset=utf-8"),
+        "/realm/style.css": ("realm/style.css", "text/css; charset=utf-8"),
+        **{f"/realm/{name}.js": (f"realm/{name}.js", "text/javascript; charset=utf-8")
+           for name in ("world", "terrain", "path", "heroes", "fighters", "sprites",
+                        "battle", "scene", "game", "atlas")},
         "/screen.js": ("screen.js", "text/javascript; charset=utf-8"),
         "/login.js": ("login.js", "text/javascript; charset=utf-8"),
         "/feature_views.js": ("feature_views.js", "text/javascript; charset=utf-8"),
