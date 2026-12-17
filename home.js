@@ -302,6 +302,35 @@ $('btn-create-room').onclick = async () => {
   finally { $('btn-create-room').disabled = false; }
 };
 
+// 单人开战：一次点完「建房 → 补满 5 个人机 → 开局」。
+// 教室里只有自己一个人时，这就是"立刻能打起来"的入口，不用记三步操作。
+$('btn-solo-start').onclick = async () => {
+  const name = lobbyName();
+  if (!name) { $('enter-msg').textContent = '请先登录账号。'; return; }
+  const btn = $('btn-solo-start');
+  btn.disabled = true;
+  $('enter-msg').textContent = '正在准备人机对局…';
+  try {
+    let current = token;
+    if (!current) {
+      const r = await api('/api/duel_join', {name, atoken: atoken()});
+      current = r.token;
+      saveToken(current);
+    }
+    let s = await api('/api/duel_action', {token: current, action: 'create_room'});
+    for (let i = 0; i < 5 && s.room && s.room.count < 6; i++) {
+      s = await api('/api/duel_action', {token: current, action: 'add_bot'});
+    }
+    s = await api('/api/duel_action', {token: current, action: 'start_room'});
+    connected();
+    $('enter-msg').textContent = '人机已就位，正在进入选角…';
+    if (s.match) refresh();
+    else $('enter-msg').textContent = '开局失败，请再试一次。';
+  } catch (e) {
+    $('enter-msg').textContent = e.message;
+  } finally { btn.disabled = false; }
+};
+
 $('btn-open-room').onclick = async () => {
   const s = await act('create_room');
   if (s) $('queue-status').textContent = '';
@@ -409,6 +438,8 @@ function renderAccount() {
   for (const id of ['btn-enter', 'btn-enter-room', 'btn-create-room']) {
     $(id).disabled = !on;
   }
+  // 单人开战入口与上面三个入口同样要求登录，单独处理以保持既有列表不变。
+  if ($('btn-solo-start')) $('btn-solo-start').disabled = !on;
   $('login-hint').hidden = on;
   if (!on) {
     accountPanelOpen = false;

@@ -40,7 +40,148 @@ export function startRenderer({canvas, ctx, size, poses, ground, sprites, color,
      ctx.restore();
    }
  }
- preloadStrips();
+  // ---------- 氛围层（只影响观感，不参与任何判定） ----------
+ // 软阴影预渲染成一张贴图：30 人同屏时如果每人每帧都建一次径向渐变会明显掉帧，
+ // 这里只画一次，之后按需缩放贴上去。
+ const shadowSprite=(()=>{
+   const c=document.createElement('canvas');c.width=64;c.height=32;
+   const g=c.getContext('2d'),grad=g.createRadialGradient(32,16,2,32,16,30);
+   grad.addColorStop(0,'rgba(0,0,0,.66)');
+   grad.addColorStop(.45,'rgba(0,0,0,.34)');
+   grad.addColorStop(1,'rgba(0,0,0,0)');
+   g.fillStyle=grad;g.fillRect(0,0,64,32);
+   return c;
+ })();
+ // 调色 + 暗角 + 顶部冷光：整张地图合成一张图，每帧只贴一次。
+ let grade=null,gradeKey='';
+ function buildGrade(){
+   const key=size.w+'x'+size.h;
+   if(grade&&gradeKey===key)return;
+   gradeKey=key;
+   const c=document.createElement('canvas');c.width=size.w;c.height=size.h;
+   const g=c.getContext('2d');
+   // 统一色温：原始贴图偏亮偏灰，压一层冷色后角色与特效才跳得出来。
+   g.fillStyle='rgba(16,32,56,.24)';g.fillRect(0,0,size.w,size.h);
+   const top=g.createLinearGradient(0,0,0,size.h*.52);
+   top.addColorStop(0,'rgba(168,220,255,.13)');
+   top.addColorStop(1,'rgba(168,220,255,0)');
+   g.fillStyle=top;g.fillRect(0,0,size.w,size.h*.52);
+   const vig=g.createRadialGradient(size.w*.5,size.h*.46,size.h*.30,size.w*.5,size.h*.5,size.w*.66);
+   vig.addColorStop(0,'rgba(4,10,20,0)');
+   vig.addColorStop(.60,'rgba(4,10,20,.26)');
+   vig.addColorStop(1,'rgba(3,7,14,.62)');
+   g.fillStyle=vig;g.fillRect(0,0,size.w,size.h);
+   grade=c;
+ }
+ // 自己掉血时的屏幕边缘红闪：整屏合成一次，按剩余时间提透明度。
+ let hurtLayer=null,hurtKey='',hurtAt=-1e9,hurtPower=0,lastOwnHp=null;
+ function buildHurt(){
+   const key=canvas.width+'x'+canvas.height;
+   if(hurtLayer&&hurtKey===key)return;
+   hurtKey=key;
+   const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+   const g=c.getContext('2d'),w=c.width,h=c.height;
+   const grd=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.26,w/2,h/2,Math.max(w,h)*.62);
+   grd.addColorStop(0,'rgba(255,60,60,0)');
+   grd.addColorStop(.55,'rgba(255,58,58,.20)');
+   grd.addColorStop(1,'rgba(255,40,40,.62)');
+   g.fillStyle=grd;g.fillRect(0,0,w,h);
+   hurtLayer=c;
+ }
+ // 浮尘与跑动残影：固定容量，不随人数增长。
+ const dust=Array.from({length:64},()=>({
+   x:Math.random()*size.w,y:Math.random()*size.h,
+   r:.9+Math.random()*1.7,p:Math.random()*Math.PI*2,s:.08+Math.random()*.22
+ }));
+ const trail=[];
+ const trailAt=new Map();
+
+ // 角色自带的柔光：把角色从深色地面上"抬"起来，30 人同屏也不会糊成一片。
+ const roleGlows=new Map();
+ function roleGlow(hue){
+   let c=roleGlows.get(hue);
+   if(c)return c;
+   c=document.createElement('canvas');c.width=96;c.height=96;
+   const g=c.getContext('2d'),grad=g.createRadialGradient(48,48,4,48,48,46);
+   grad.addColorStop(0,hue);
+   grad.addColorStop(.45,hue+'66');
+   grad.addColorStop(1,'rgba(0,0,0,0)');
+   g.fillStyle=grad;g.fillRect(0,0,96,96);
+   roleGlows.set(hue,c);
+   return c;
+ }
+ function drawAtmosphere(now){
+   buildGrade();
+   if(grade)ctx.drawImage(grade,0,0,size.w,size.h);
+   // 边缘熔岩的呼吸光：地图四边本来就有岩浆装饰，让它亮起来，画面立刻有纵深。
+   const pulse=.5+.5*Math.sin(now/1500);
+   const rim=.13+.07*pulse;
+   ctx.save();
+   ctx.globalCompositeOperation='lighter';
+   const top=ctx.createLinearGradient(0,0,0,96);
+   top.addColorStop(0,`rgba(255,112,44,${rim})`);
+   top.addColorStop(1,'rgba(255,112,44,0)');
+   ctx.fillStyle=top;ctx.fillRect(0,0,size.w,96);
+   const bottom=ctx.createLinearGradient(0,size.h,0,size.h-96);
+   bottom.addColorStop(0,`rgba(255,112,44,${rim})`);
+   bottom.addColorStop(1,'rgba(255,112,44,0)');
+   ctx.fillStyle=bottom;ctx.fillRect(0,size.h-96,size.w,96);
+   const left=ctx.createLinearGradient(0,0,70,0);
+   left.addColorStop(0,`rgba(255,112,44,${rim*.9})`);
+   left.addColorStop(1,'rgba(255,112,44,0)');
+   ctx.fillStyle=left;ctx.fillRect(0,0,70,size.h);
+   const right=ctx.createLinearGradient(size.w,0,size.w-70,0);
+   right.addColorStop(0,`rgba(255,112,44,${rim*.9})`);
+   right.addColorStop(1,'rgba(255,112,44,0)');
+   ctx.fillStyle=right;ctx.fillRect(size.w-70,0,70,size.h);
+   ctx.restore();
+   // 三团缓慢游移的光斑：让静态贴图有"场地被照亮"的呼吸感。
+   ctx.save();
+   ctx.globalCompositeOperation='lighter';
+   for(let i=0;i<3;i++){
+     const cx=size.w*(.22+i*.28)+Math.sin(now/9000+i*2.1)*size.w*.05;
+     const cy=size.h*(.32+i*.16)+Math.cos(now/11000+i)*size.h*.04;
+     const r=size.h*(.40+i*.05);
+     const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+     g.addColorStop(0,'rgba(120,190,255,.05)');
+     g.addColorStop(1,'rgba(120,190,255,0)');
+     ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();
+   // 浮尘：贴着地面往上飘，慢到不会被误认成道具。
+   ctx.save();
+   ctx.fillStyle='#cfe8ff';
+   for(const d of dust){
+     d.y-=d.s*14;d.x+=Math.sin(now/1600+d.p)*.16;
+     if(d.y<-4){d.y=size.h+4;d.x=Math.random()*size.w}
+     ctx.globalAlpha=.14+.09*Math.sin(now/700+d.p);
+     ctx.fillRect(d.x,d.y,d.r,d.r);
+   }
+   ctx.restore();
+ }
+
+ function pushTrail(p,now,speed){
+   const last=trailAt.get(p.id)||0;
+   if(now-last<48)return;
+   trailAt.set(p.id,now);
+   trail.push({x:p.x+(Math.random()-.5)*9,y:p.y+2+(Math.random()-.5)*4,
+               r:8+Math.random()*7,at:now,hue:color(p.role),dash:speed>400});
+   if(trail.length>240)trail.splice(0,trail.length-240);
+ }
+ function drawTrail(now){
+   ctx.save();
+   for(let i=trail.length-1;i>=0;i--){
+     const t=trail[i],age=(now-t.at)/420;
+     if(age>=1){trail.splice(i,1);continue}
+     const k=1-age;
+     ctx.globalAlpha=k*.20;
+     ctx.fillStyle=t.dash?t.hue:'#9fb6cf';
+     ctx.beginPath();ctx.ellipse(t.x,t.y,t.r*k+4,t.r*k*.42,0,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();
+ }
+
+preloadStrips();
  function changeResolution(){
   const dpr=Math.min(devicePixelRatio||1,1.5);
   // 取布局尺寸（clientWidth/Height），不用 getBoundingClientRect：
@@ -156,7 +297,19 @@ function sprite(p, now, animNow){
   const v=poses.get(p.id), {x,y}=v;
   if(!p.hp)return;
   const hue=color(p.role), img=sprites[p.role], self=p.id===player?.id, dummy=p.team===0;
-  circle(x,y+2,22,5);ctx.fillStyle='#080d16b3';ctx.fill();
+  // 软阴影：脚下椭圆用径向渐变贴图，跑动时略微拉长、变淡，读作"人离开地面"。
+  const moveSpeed=Math.hypot(v.xv||0,p.y-v.y||0);
+  const stretch=1+Math.min(.5,moveSpeed/460);
+  // 角色柔光：脚下贴一团同色光，深色地面上更容易一眼分出六个人。
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=.15;
+  ctx.drawImage(roleGlow(hue||'#8cccf7'),x-46,y-42,92,88);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha=.9;
+  ctx.drawImage(shadowSprite,x-24*stretch,y-7,48*stretch,21);
+  ctx.restore();
   if(dummy){
     ctx.save();ctx.strokeStyle='#ff9c5c';ctx.lineWidth=2;
     circle(x,y+2,26,9);ctx.stroke();
@@ -225,7 +378,8 @@ function sprite(p, now, animNow){
     circle(x,y-40,10,4);ctx.stroke();ctx.restore();
   }
   const h=self?48:44;
-  const speed=Math.hypot(v.xv||0,p.y-v.y||0);
+  const speed=moveSpeed;
+  if(speed>26)pushTrail(p,now,speed);
   const attack=attackFor(p,animNow);
   const moving=speed>1.2;
   const action=attack?'attack':'move';
@@ -604,6 +758,8 @@ function animate(now){
     ctx.fillStyle='#282e39';ctx.fillRect(0,0,size.w,size.h);
     if(ground.complete&&!sourceError){sourceError='场地图加载失败';onError(sourceError);}
   }
+  drawAtmosphere(now);
+  drawTrail(now);
   drawFeatures(ctx,state?.features,glow);
   if(state?.zones)for(const [zx,zy,left,role] of state.zones){
     const hue=color(role),fade=Math.min(1,left/.3),pulse=.6+.4*Math.sin(now/110);
@@ -618,6 +774,25 @@ function animate(now){
   for(const p of [...players].sort((a,b)=>a.y-b.y))sprite(p,now,animNow);
   if(state)for(const effect of state.fx)visual(effect,now);
   drawWeaponFloats(now);
+  // 自己掉血：屏幕边缘红闪 260ms。只做受击反馈，不做常驻特效。
+  const own=players.find(q=>q.id===player?.id);
+  if(own){
+    if(lastOwnHp!==null&&own.hp<lastOwnHp){
+      hurtAt=now;
+      hurtPower=Math.min(1,.4+(lastOwnHp-own.hp)/55);
+    }
+    lastOwnHp=own.hp;
+  }
+  if(now-hurtAt<260&&hurtPower>0){
+    buildHurt();
+    if(hurtLayer){
+      const k=1-(now-hurtAt)/260;
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.globalAlpha=k*k*hurtPower;
+      ctx.drawImage(hurtLayer,0,0,canvas.width,canvas.height);
+      ctx.globalAlpha=1;
+    }
+  }
   requestAnimationFrame(animate);
 }
 

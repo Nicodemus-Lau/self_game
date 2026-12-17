@@ -11,6 +11,7 @@ from rules.supply import SupplyRule
 from rules.combo import ComboRule
 from rules.boost import BoostRule
 from rules.regen import RegenRule
+from rules.airdrop import AirdropRule
 from rules.features import make_features
 from skills import emit
 from skills.common import apply_damage
@@ -3060,6 +3061,257 @@ class LiveNetworkChecks(unittest.TestCase):
                 self.assertFalse(valid_host_header("other.example:8772", address, 8772))
         self.assertTrue(valid_host_header("localhost:8770", "127.0.0.1", 8770))
         self.assertFalse(valid_host_header("localhost:8770", "10.4.3.2", 8770))
+
+
+class AirdropChecks(unittest.TestCase):
+    """M28 争夺空投：预告 → 落地争夺 → 唯一归属 → 回收/重开。"""
+
+    def _arena(self, seed=7):
+        rule = AirdropRule(random.Random(seed))
+        arena = Arena([rule])
+        return rule, arena
+
+    def test_airdrop_warns_then_opens(self):
+        from config import AIRDROP_FIRST, AIRDROP_WARN
+        rule, arena = self._arena()
+        self.assertEqual(rule.snapshot(0), [], "开局不该有空投")
+        rule.tick(arena, AIRDROP_FIRST - .1)
+        self.assertEqual(rule.snapshot(AIRDROP_FIRST - .1), [], "预告时间未到不该出现")
+        rule.tick(arena, AIRDROP_FIRST)
+        snap = rule.snapshot(AIRDROP_FIRST)
+        self.assertEqual(len(snap), 1)
+        self.assertEqual(snap[0]["phase"], "warn")
+        self.assertGreater(snap[0]["left"], 0)
+        # 预告阶段不可拾取：即使有人站在落点上也拿不到。
+        rule.tick(arena, AIRDROP_FIRST + AIRDROP_WARN)
+        self.assertEqual(rule.snapshot(AIRDROP_FIRST + AIRDROP_WARN)[0]["phase"], "open")
+
+    def test_airdrop_only_nearest_player_claims(self):
+        from config import AIRDROP_FIRST, AIRDROP_WARN, AIRDROP_HEAL, AIRDROP_ENERGY
+        rule, arena = self._arena(seed=11)
+        p, _ = arena.join("甲", 0, 0, 1)
+        q, _ = arena.join("乙", 0, 0, 1)
+        x, y = arena.players[p], arena.players[q]
+        arena.set_mode("combat", 0)
+        rule.tick(arena, AIRDROP_FIRST)
+        ox, oy = rule.drop["x"], rule.drop["y"]
+        x.x, y.x, y.y = ox + 10, ox - 30, oy
+        x.y = oy
+        x.hp = y.hp = 60
+        x.energy = y.energy = 0
+        open_at = AIRDROP_FIRST + AIRDROP_WARN
+        rule.tick(arena, open_at)
+        rule.tick(arena, open_at + .1)
+        self.assertEqual(rule.drop["phase"], "claimed")
+        self.assertEqual(rule.drop["winner"], "甲")
+        self.assertEqual(x.hp, 60 + AIRDROP_HEAL)
+        self.assertEqual(y.hp, 60, "同一处空投只能结算一个人")
+        self.assertEqual(x.energy, 0 + AIRDROP_ENERGY)
+        self.assertEqual(y.energy, 0)
+        claims = [e for e in arena.log if e["kind"] == "airdrop"]
+        self.assertEqual(len(claims), 1, "教师台应只收到一次领取事件")
+
+    def test_airdrop_tie_breaks_by_player_id(self):
+        from config import AIRDROP_FIRST, AIRDROP_WARN
+        rule, arena = self._arena(seed=3)
+        p, _ = arena.join("甲", 0, 0, 1)
+        q, _ = arena.join("乙", 0, 0, 1)
+        x, y = arena.players[p], arena.players[q]
+        arena.set_mode("combat", 0)
+        rule.tick(arena, AIRDROP_FIRST)
+        ox, oy = rule.drop["x"], rule.drop["y"]
+        # 两人与落点完全等距：按约定取玩家 ID 升序，先入场的「甲」得。
+        x.x, y.x, x.y, y.y = ox - 20, ox + 20, oy, oy
+        x.energy = y.energy = 0
+        open_at = AIRDROP_FIRST + AIRDROP_WARN
+        rule.tick(arena, open_at)
+        rule.tick(arena, open_at + .1)
+        self.assertEqual(rule.drop["winner"], "甲")
+        self.assertGreater(x.energy, 0)
+        self.assertEqual(y.energy, 0)
+
+    def test_airdrop_full_hp_still_gains_energy(self):
+        from config import AIRDROP_FIRST, AIRDROP_WARN, AIRDROP_ENERGY
+        rule, arena = self._arena(seed=5)
+        p, _ = arena.join("甲", 0, 0, 1)
+        x = arena.players[p]
+        arena.set_mode("combat", 0)
+        rule.tick(arena, AIRDROP_FIRST)
+        x.x, x.y = rule.drop["x"] + 8, rule.drop["y"]
+        x.hp = x.max_hp
+        x.energy = 0
+        open_at = AIRDROP_FIRST + AIRDROP_WARN
+        rule.tick(arena, open_at)
+        rule.tick(arena, open_at + .1)
+        self.assertEqual(x.hp, x.max_hp, "满血不该溢出上限")
+        self.assertEqual(x.energy, AIRDROP_ENERGY, "满血玩家仍应拿到能量")
+
+    def test_airdrop_ignores_down_player(self):
+        from config import AIRDROP_FIRST, AIRDROP_WARN
+        rule, arena = self._arena(seed=9)
+        p, _ = arena.join("甲", 0, 0, 1)
+        x = arena.players[p]
+        arena.set_mode("combat", 0)
+        rule.tick(arena, AIRDROP_FIRST)
+        x.x, x.y = rule.drop["x"] + 5, rule.drop["y"]
+        x.hp = 0
+        open_at = AIRDROP_FIRST + AIRDROP_WARN
+        rule.tick(arena, open_at)
+        rule.tick(arena, open_at + .1)
+        self.assertEqual(rule.drop["phase"], "open", "倒地玩家不该替队友吞掉空投")
+
+    def test_airdrop_expires_and_recycles(self):
+        from config import AIRDROP_FIRST, AIRDROP_WARN, AIRDROP_LIFETIME, AIRDROP_FADE
+        rule, arena = self._arena(seed=13)
+        rule.tick(arena, AIRDROP_FIRST)
+        open_at = AIRDROP_FIRST + AIRDROP_WARN
+        close_at = open_at + AIRDROP_LIFETIME
+        rule.tick(arena, open_at)
+        rule.tick(arena, close_at)
+        self.assertEqual(rule.drop["phase"], "expired")
+        self.assertTrue(any(e["kind"] == "airdrop_expired" for e in arena.log))
+        snap = rule.snapshot(close_at)
+        self.assertEqual(snap[0]["left"], 0)
+        rule.tick(arena, close_at + AIRDROP_FADE)
+        self.assertIsNone(rule.drop, "回收后应清空，等待下一轮预告")
+
+    def test_airdrop_reset_on_mode_switch(self):
+        from config import AIRDROP_FIRST
+        rule, arena = self._arena(seed=17)
+        arena.join("甲", 0, 0, 1)
+        arena.set_mode("combat", 0)
+        rule.tick(arena, AIRDROP_FIRST)
+        self.assertIsNotNone(rule.drop)
+        arena.set_mode("match", 5)
+        self.assertIsNone(rule.drop, "切阶段必须清空上一局的空投")
+        self.assertEqual(rule.snapshot(5), [])
+
+    def test_airdrop_snapshot_is_json(self):
+        from config import AIRDROP_FIRST
+        rule, arena = self._arena(seed=19)
+        rule.tick(arena, AIRDROP_FIRST)
+        packed = json.dumps(rule.snapshot(AIRDROP_FIRST), ensure_ascii=False)
+        row = json.loads(packed)[0]
+        for field in ("phase", "kind", "name", "x", "y", "r", "left", "total",
+                      "winner", "team"):
+            self.assertIn(field, row)
+
+    def _reach_round(self, rule, arena, want=1):
+        """按 0.1 秒步进，停在第 want 轮刚进入预告的时刻，返回 (now, drop)。"""
+        t, count, last = 0.0, 0, None
+        while t < 500:
+            t = round(t + .1, 2)
+            rule.tick(arena, t)
+            if rule.drop and rule.drop["phase"] == "warn":
+                key = rule.drop["open_at"]
+                if key != last:
+                    last = key
+                    count += 1
+                    if count == want:
+                        return t, rule.drop
+        raise AssertionError("没有等到第 %d 轮空投" % want)
+
+    def test_airdrop_kinds_rotate_in_order(self):
+        from config import AIRDROP_ORDER
+        rule, arena = self._arena(seed=41)
+        seen, last, t = [], None, 0.0
+        while t < 160:
+            t = round(t + .2, 2)
+            rule.tick(arena, t)
+            if rule.drop and rule.drop["phase"] == "warn":
+                key = rule.drop["open_at"]
+                if key != last:
+                    last = key
+                    seen.append(rule.drop["kind"])
+        self.assertGreaterEqual(len(seen), 4, "160 秒内应至少刷出 4 轮空投")
+        expect = [AIRDROP_ORDER[i % len(AIRDROP_ORDER)] for i in range(len(seen))]
+        self.assertEqual(seen, expect, "三类空投必须按固定顺序轮换")
+
+    def test_arsenal_airdrop_swaps_weapon(self):
+        from config import WEAPONS, AIRDROP_KINDS
+        rule, arena = self._arena(seed=31)
+        p, _ = arena.join("甲", 0, 0, 1)
+        x = arena.players[p]
+        arena.set_mode("combat", 0)
+        x.hp = x.max_hp - 30
+        x.energy = 0
+        x.weapon, x.weapon_uses, x.bonus_damage = "sword", 4, 20
+        _, drop = self._reach_round(rule, arena, 2)
+        self.assertEqual(drop["kind"], "arsenal")
+        x.x, x.y = drop["x"] + 5, drop["y"]
+        rule.tick(arena, drop["open_at"])
+        rule.tick(arena, drop["open_at"] + .1)
+        self.assertEqual(rule.drop["phase"], "claimed")
+        self.assertEqual(x.weapon, "spear", "军械空投应把已有武器换成长期枪")
+        self.assertEqual(x.weapon_uses, WEAPONS["spear"]["uses"])
+        self.assertEqual(x.bonus_damage, WEAPONS["spear"]["damage"])
+        self.assertEqual(x.hp, x.max_hp - 30, "军械空投不回血")
+        self.assertEqual(x.energy, AIRDROP_KINDS["arsenal"]["energy"])
+
+    def test_surge_airdrop_grants_speed_and_energy(self):
+        from config import AIRDROP_KINDS
+        spec = AIRDROP_KINDS["surge"]
+        rule, arena = self._arena(seed=37)
+        p, _ = arena.join("甲", 0, 0, 1)
+        x = arena.players[p]
+        arena.set_mode("combat", 0)
+        x.hp = 100
+        x.energy = 0
+        _, drop = self._reach_round(rule, arena, 3)
+        self.assertEqual(drop["kind"], "surge")
+        x.x, x.y = drop["x"], drop["y"] - 5
+        rule.tick(arena, drop["open_at"])
+        rule.tick(arena, drop["open_at"] + .1)
+        self.assertEqual(x.speed_boost, spec["boost"])
+        self.assertGreater(x.boost_until, drop["open_at"])
+        self.assertEqual(x.energy, spec["energy"])
+        self.assertEqual(x.hp, 100 + spec["heal"])
+
+    def test_airdrop_round_counter_resets(self):
+        rule, arena = self._arena(seed=43)
+        arena.join("甲", 0, 0, 1)
+        arena.set_mode("combat", 0)
+        self._reach_round(rule, arena, 2)
+        self.assertEqual(rule.round, 2)
+        arena.set_mode("match", 5)
+        self.assertEqual(rule.round, 0, "切阶段后类型序列要从头开始")
+        self.assertIsNone(rule.drop)
+
+    def test_airdrop_energy_capped_at_max(self):
+        from config import SKILL_ENERGY_MAX
+        rule, arena = self._arena(seed=47)
+        p, _ = arena.join("甲", 0, 0, 1)
+        x = arena.players[p]
+        arena.set_mode("combat", 0)
+        x.energy = 95
+        x.hp = x.max_hp
+        _, drop = self._reach_round(rule, arena, 1)
+        x.x, x.y = drop["x"], drop["y"]
+        rule.tick(arena, drop["open_at"])
+        rule.tick(arena, drop["open_at"] + .1)
+        self.assertEqual(x.energy, SKILL_ENERGY_MAX, "能量不得溢出上限")
+        self.assertEqual(x.hp, x.max_hp, "满血不得溢出上限")
+
+    def test_airdrop_is_wired_into_features_and_render(self):
+        keys = {rule.key for rule in make_features()}
+        self.assertIn("airdrop", keys)
+        arena = Arena(make_features())
+        arena.join("甲", 0, 0, 1)
+        arena.set_mode("combat", 0)
+        self.assertIn("airdrop", json.loads(arena._payload)["features"])
+        view = Path("feature_views.js").read_text("utf-8")
+        self.assertIn("function drawAirdrop(", view)
+        self.assertIn("airdrop: drawAirdrop", view)
+        page = Path("game.js").read_text("utf-8")
+        for kind in ("airdrop_warn", "airdrop_open", "airdrop_expired"):
+            self.assertIn(kind, page)
+        # 播报条三处齐备：DOM、样式、JS 调用——少一处界面上就看不见。
+        html = Path("game.html").read_text("utf-8")
+        for node in ("airdrop-banner", "airdrop-name", "airdrop-hint", "airdrop-bar"):
+            self.assertIn('id="%s"' % node, html)
+        css = Path("style.css").read_text("utf-8")
+        self.assertIn(".airdrop-banner{", css)
+        self.assertIn("syncAirdropBanner(state,isMatch);", page)
 
 
 if __name__=="__main__":

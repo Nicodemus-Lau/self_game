@@ -243,6 +243,7 @@ function hud(){
     const remaining=$('arena-seconds');
     if(remaining.textContent!==String(seconds))remaining.textContent=seconds;
   }
+  syncAirdropBanner(state,isMatch);
   if(teacher){
     $('brawl-clock').textContent=isMatch?timeText:'—';
     $('brawl-control-timer').classList.toggle('ending',lastTen);
@@ -656,6 +657,55 @@ function initPlayer(){
   };
 }
 
+// M28 空投播报条：类型、剩余秒数与进度全部来自服务端快照，不另起本地计时。
+// 只在大乱斗里显示，练习与训练场保持原界面，避免打扰。
+const airdropTone={supply:'#ffd54a',arsenal:'#a8d8ff',surge:'#6ff0e0'};
+function syncAirdropBanner(state,isMatch){
+  const banner=$('airdrop-banner');
+  if(!banner)return;
+  // 等待开局和本轮结束时，服务端本来就不处理输入，角色动不了。
+  // 这里直接说明原因，否则玩家只会觉得"按键坏了"。
+  if(state.mode==='join'||state.finished){
+    banner.hidden=false;
+    banner.style.setProperty('--tone','#8ea3bb');
+    $('airdrop-name').textContent=state.finished?'本轮已结束':'等待教师开局';
+    $('airdrop-hint').textContent=state.finished?'等待教师开下一局':'开始后才能移动';
+    $('airdrop-bar').style.width='0%';
+    banner.classList.remove('is-open');
+    return;
+  }
+  const drop=isMatch?(state?.features?.airdrop||[])[0]:null;
+  if(!drop){
+    // 场上只有自己时给一句明确的下一步，否则学生会以为"没对手 = 玩不了"。
+    if(isMatch&&players.length<=1){
+      banner.hidden=false;
+      banner.style.setProperty('--tone','#ffd54a');
+      $('airdrop-name').textContent='场上只有你';
+      $('airdrop-hint').textContent='可先打箱子、抢空投；想对战请回首页点「单人开战」补人机';
+      $('airdrop-bar').style.width='0%';
+      banner.classList.remove('is-open');
+      return;
+    }
+    banner.hidden=true;return;
+  }
+  const tone=airdropTone[drop.kind]||airdropTone.supply;
+  banner.hidden=false;
+  banner.style.setProperty('--tone',tone);
+  $('airdrop-name').textContent=drop.name||'空投';
+  const left=Math.max(0,Math.ceil(drop.left));
+  // 学生端不重复坐标：坐标留给教师台事件，玩家只需要"还有多久、能不能抢"。
+  let hint='';
+  if(drop.phase==='warn')hint=left+' 秒后落地';
+  else if(drop.phase==='open')hint='争夺中 · 还剩 '+left+' 秒';
+  else if(drop.phase==='claimed')hint=drop.team?'第 '+drop.team+' 组夺得':'已被夺取';
+  else hint='无人争夺 · 已回收';
+  $('airdrop-hint').textContent=hint;
+  const ratio=drop.phase==='open'
+    ?drop.left/(drop.total||1)
+    :1-drop.left/(drop.total||1);
+  $('airdrop-bar').style.width=(Math.max(0,Math.min(1,ratio))*100).toFixed(1)+'%';
+  banner.classList.toggle('is-open',drop.phase==='open');
+}
 function eventText(e){
   if(e.kind==='join')return e.player+' 加入，玩家 #'+e.player_id+'，角色 '+e.role;
   if(e.kind==='leave')return e.player+' 离场 · '+e.reason;
@@ -666,6 +716,10 @@ function eventText(e){
   if(e.kind==='supply')return e.player+' 拾取补给 · 回复 '+e.healed+(e.energy?' · 能量 +'+e.energy:'');
   if(e.kind==='boost')return e.player+' 踏入加速带 · 移速 ×'+e.boost+(e.energy?' · 能量 +'+e.energy:'');
   if(e.kind==='combo')return e.player+' 达成 '+e.hits+' 连击';
+  if(e.kind==='airdrop_warn')return (e.name||'空投')+'预告 · 地点 ('+e.x+', '+e.y+') · '+e.warn+' 秒后落地';
+  if(e.kind==='airdrop_open')return (e.name||'空投')+'已落地 · 地点 ('+e.x+', '+e.y+') · 争夺开始';
+  if(e.kind==='airdrop')return e.player+'（第 '+e.team+' 组）夺得'+(e.name||'空投')+' · 回复 '+e.healed+' · 能量 +'+e.energy+(e.weapon?' · 换'+weaponNamesByKey[e.weapon]:'');
+  if(e.kind==='airdrop_expired')return (e.name||'空投')+'无人争夺 · 已回收';
   if(e.kind==='skill')return e.player+' 释放【'+e.skill+'】· 目标 '+e.target;
   if(e.kind==='dash')return e.player+' 闪避位移 {dx:'+e.dx+', dy:'+e.dy+'}';
   if(e.kind==='hit')return e.player+' 命中 '+e.target+' · 距离 '+e.distance+' · 对方生命值 '+e.hp+' · 当前 '+e.score+' 分';

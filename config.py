@@ -184,6 +184,29 @@ BOOST_LIFETIME, BOOST_DURATION, BOOST_MULTIPLIER, BOOST_RADIUS = 14.0, 3.5, 1.35
 # 上限在规则里取 p.max_hp（原版是写死的 100，本版每角色 180~260）。
 REGEN_INTERVAL, REGEN_CHANCE, REGEN_HEAL = 10.0, .5, 2
 
+# 争夺空投（M28，rules/airdrop.py）：预告 → 落地争夺 → 唯一归属。
+# 一局 120 秒大约经历两到三轮：18 秒首次预告，4 秒后落地，落地后 6 秒内可争夺，
+# 展示 1.4 秒结果再回收，回收后 26 秒重新预告。数值按"值得抢一次、但不至于每十秒一次"定。
+AIRDROP_FIRST, AIRDROP_INTERVAL = 18.0, 26.0
+AIRDROP_WARN, AIRDROP_LIFETIME = 4.0, 6.0
+AIRDROP_RADIUS = 46          # 争夺半径，逻辑单位
+AIRDROP_HEAL, AIRDROP_ENERGY = 40, 34
+AIRDROP_FADE = 1.4           # 得主/回收结果的展示时间，秒
+AIRDROP_MIN_GAP = 220        # 落点与任何存活玩家的最小间距，逻辑单位
+
+# 三类空投按 AIRDROP_ORDER 依次轮换：补给续命、军械换枪、战术给爆发。
+# 用固定顺序而不是随机，一是让双方都能预期"下一次值不值得抢"，
+# 二是出问题时可复现——同一局的第几轮一定是什么类型。
+AIRDROP_KINDS = {
+    "supply":  dict(name="补给空投", heal=AIRDROP_HEAL, energy=AIRDROP_ENERGY,
+                    weapon=None, boost=0, boost_time=0),
+    "arsenal": dict(name="军械空投", heal=0, energy=18,
+                    weapon="spear", boost=0, boost_time=0),
+    "surge":   dict(name="战术空投", heal=15, energy=60,
+                    weapon=None, boost=1.35, boost_time=3.5),
+}
+AIRDROP_ORDER = ("supply", "arsenal", "surge")
+
 # 按 ROLES / ROLE_STATS 同索引：每个角色的被动与主动技能参数。
 # 六个主动分别绑定独有判定维度：多段位移 / 场地机关 / 多重打击 / 持续范围 / 护盾反伤 / 多目标穿刺。
 # 主动技能是"攒满 100 能量才放一次"的大招，所以数值按"一次技能 ≈ 2.5~3 次普攻"来定，
