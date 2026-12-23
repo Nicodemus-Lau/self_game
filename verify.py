@@ -17,6 +17,90 @@ from skills.common import apply_damage
 from web import ArenaServer,handler_class
 
 class Checks(unittest.TestCase):
+    def test_broadcast_milestones_tie_and_reset(self):
+        """M47 正常用例：关键时点、比分追平、终局；边界：到期回收、无人得分、重开清理。"""
+        from rules.broadcast import BroadcastRule
+        rule=BroadcastRule(); a=Arena([rule])
+        a.join("甲",0,0,1); a.join("乙",1,0,2)
+        a.set_mode("match",0,match_seconds=90)
+        def step(now):
+            for p in a.players.values():
+                p.seen=now
+            a.step(now,0)
+            return json.loads(a._payload)["features"]["broadcast"]
+        # 剩余 30 秒：服务端统一生成时点提示。
+        self.assertEqual(step(60)["text"],"距本轮结束还有 30 秒")
+        self.assertEqual(rule.serial,1)
+        # 同一时点不重复播报；横幅 3.6 秒后回收。
+        self.assertEqual(rule.serial,1)
+        self.assertEqual(step(64.0),{})
+        # 剩余 10 秒：第二个时点（与 develop 已有的「最后 10 秒」倒数互不干扰）。
+        self.assertEqual(step(80)["text"],"距本轮结束还有 10 秒")
+        self.assertEqual(rule.serial,2)
+        # 两组同分：新出现并列第一才播报，持续并列不刷屏。
+        a.team_scores[1]=1; a.team_scores[2]=1
+        tie=step(81)
+        self.assertEqual(tie["kind"],"tie")
+        self.assertIn("并列第一",tie["text"])
+        self.assertEqual(rule.serial,3)
+        step(81.5); self.assertEqual(rule.serial,3)
+        # 终局提醒由 on_finish 在结束当帧发布，且只发一次。
+        end=step(90.1)
+        self.assertEqual(end["kind"],"end")
+        self.assertIn("本轮结束",end["text"])
+        self.assertIn("第 1 组",end["text"])
+        step(91); self.assertEqual(rule.serial,4)
+        self.assertEqual(sum(1 for e in a.log if e["kind"]=="broadcast"),4)
+        # 重开：不遗留上一局的时点、追平状态与横幅。
+        a.set_mode("match",100,match_seconds=90)
+        self.assertEqual(json.loads(a._payload)["features"]["broadcast"],{})
+        self.assertEqual(rule.announced,set())
+        self.assertEqual(step(160)["text"],"距本轮结束还有 30 秒")
+
+    def test_broadcast_end_without_score(self):
+        """边界：全程无人得分时，终局提醒仍给出明确结论。"""
+        from rules.broadcast import BroadcastRule
+        rule=BroadcastRule(); a=Arena([rule])
+        a.join("甲",0,0,1)
+        a.set_mode("match",0,match_seconds=90)
+        for p in a.players.values():
+            p.seen=90.1
+        a.step(90.1,0)
+        self.assertEqual(json.loads(a._payload)["features"]["broadcast"]["text"],
+                         "本轮结束 · 本轮没有产生小组得分")
+
+    def test_broadcast_two_clients_same_banner(self):
+        """双端同步：两个客户端读同一份服务端快照，落点文本与剩余时间一致。"""
+        hub=MultiArena(); a=hub.lobby
+        rule=next(r for r in a.features if r.key=="broadcast")
+        self.assertIsNotNone(rule)  # make_features 已登记 M47
+        a.join("甲",0,0,1)
+        a.set_mode("match",0,match_seconds=90)
+        for p in a.players.values():
+            p.seen=60
+        a.step(60,0)
+        with ArenaServer(("127.0.0.1",0),handler_class(hub,[])) as server:
+            t=threading.Thread(target=server.serve_forever,daemon=True); t.start()
+            base=f"http://127.0.0.1:{server.server_port}"
+            def get(path,opener=None):
+                with (opener or build_opener(ProxyHandler({}))).open(base+path,timeout=8) as r:
+                    return json.loads(r.read())
+            try:
+                first,second=get("/api/state"),get("/api/state")
+                self.assertEqual(first["features"]["broadcast"],second["features"]["broadcast"])
+                self.assertEqual(first["features"]["broadcast"]["text"],"距本轮结束还有 30 秒")
+                self.assertEqual(first["features"]["broadcast"]["remaining"],3.6)
+                # 教师台事件日志（需教师登录）也能读到同一次播报。
+                login=Request(base+"/api/login",
+                              json.dumps({"username":"teacher","password":"123456"}).encode(),
+                              {"Content-Type":"application/json"})
+                with build_opener(ProxyHandler({})).open(login,timeout=8) as r:
+                    cookie=r.headers.get("Set-Cookie","").split(";")[0]
+                teacher=build_opener(ProxyHandler({})); teacher.addheaders=[("Cookie",cookie)]
+                self.assertEqual(get("/api/log",teacher)["events"][0]["kind"],"broadcast")
+            finally:
+                server.shutdown();t.join()
+
     def test_crates_team_score_and_round(self):
         rule=CrateRule(random.Random(42)); a=Arena([rule])
         p,_=a.join("甲",0,0,1); q,_=a.join("乙",1,0,1); e,_=a.join("丙",2,0,2)

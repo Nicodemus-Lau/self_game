@@ -633,6 +633,11 @@ class Arena:
             self.results = sorted(
                 [[p.name, p.role, p.score] for p in self.players.values()], key=lambda e: -e[2])
             self.event("round_end")
+            # 终局不再调用 tick，可选钩子让播报类规则在结束当帧发布统一提示。
+            for rule in self.features:
+                finish = getattr(rule, "on_finish", None)
+                if finish:
+                    finish(self, now)
         if self.mode == "join" or self.finished:
             for p in self.players.values():
                 p.attack = p.dash = p.skill = False

@@ -331,6 +331,21 @@ function hud(){
       ?(modes[state.mode]?.[1]||''):'点击「进入训练场」后可调整假人、能量、冷却与实时倍率；退出后恢复常规课堂状态。';
     syncTrainingPanel(training);
   }
+  renderBroadcast();
+}
+
+const broadcastLabel={time:'关键时点',tie:'比分追平',end:'终局提醒'};
+function renderBroadcast(){
+  const box=$('broadcast');
+  if(!box)return;
+  // 文本由服务端统一生成，两端读同一份快照；用 textContent 避免注入。
+  const info=state?.features?.broadcast;
+  if(!info?.text){box.hidden=true;return;}
+  box.hidden=false;box.dataset.kind=info.kind||'time';
+  $('broadcast-kind').textContent=broadcastLabel[info.kind]||'战况播报';
+  $('broadcast-text').textContent=info.text;
+  $('broadcast-progress').style.width=
+    Math.round(100*Math.max(0,Math.min(1,(Number(info.remaining)||0)/3.6)))+'%';
 }
 
 function formatSeconds(n){
@@ -672,6 +687,7 @@ function eventText(e){
   if(e.kind==='miss')return e.player+' 攻击未命中 · 范围内没有可命中的角色';
   if(e.kind==='block')return e.player+' 攻击被 '+e.target+' 的出生护盾挡下';
   if(e.kind==='mode')return '教师切换到 '+e.label;
+  if(e.kind==='broadcast')return '战况播报 · '+e.text;
   if(e.kind==='training')return '训练参数已更新 · '+Object.entries(e.config||{}).map(([k,v])=>k+'='+v).join('，');
   return '本轮结束，服务端已保留本轮结果';
 }
@@ -687,6 +703,7 @@ async function teacherLog(){
         for(const event of sample){
           const item=document.createElement('li');item.textContent=eventText(event);
           if(event.kind==='skill')item.className='skill-log';
+          else if(event.kind==='broadcast')item.className='broadcast-log';
           else if(['crate','pickup','supply','boost','combo'].includes(event.kind))item.className='loot-log';
           $('events').append(item);
         }

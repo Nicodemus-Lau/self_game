@@ -14,7 +14,16 @@ button.accent{background:var(--cyan);color:#08202b;border-color:transparent;font
 .arena-countdown{position:absolute;z-index:2;top:clamp(8px,2vw,24px);left:50%;transform:translateX(-50%);min-width:clamp(84px,13vw,160px);padding:6px 15px 9px;border:1px solid #d9a35c;border-radius:10px;background:#101827f0;color:#ffc571;text-align:center;line-height:1.1;box-shadow:0 4px 18px #0008;pointer-events:none}
 .arena-countdown-label{display:block;color:#ffd9a6;font-size:clamp(11px,1.4vw,16px);font-weight:700}
 .arena-countdown strong{font:800 clamp(30px,5vw,72px)/1.06 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-canvas{width:100%;height:100%;display:block}.field-message{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);text-align:center;width:min(600px,88%);border:1px solid #415776;border-radius:10px;background:#101a2de8;padding:11px 15px;pointer-events:none}
+canvas{width:100%;height:100%;display:block}
+/* M47 战况播报：三类横幅共用服务端 features.broadcast 快照，放在最后 10 秒倒数下方 */
+.broadcast{position:absolute;top:clamp(58px,12%,112px);left:50%;transform:translateX(-50%);z-index:4;min-width:min(420px,82%);padding:8px 20px 12px;text-align:center;border:1px solid var(--amber);border-radius:10px;background:#12203af2;box-shadow:0 10px 28px #080b14a6;pointer-events:none;overflow:hidden}
+.broadcast strong{display:block;font-size:12px;letter-spacing:.14em;color:var(--amber)}
+.broadcast span{display:block;font-size:clamp(15px,1.9vw,24px);font-weight:700;color:#fff3d6;overflow-wrap:anywhere}
+.broadcast i{position:absolute;bottom:0;left:0;height:3px;width:0;background:var(--amber)}
+.broadcast[data-kind="tie"]{border-color:var(--cyan)}.broadcast[data-kind="tie"] strong{color:var(--cyan)}.broadcast[data-kind="tie"] i{background:var(--cyan)}
+.broadcast[data-kind="end"]{border-color:#ffd166}.broadcast[data-kind="end"] strong{color:#ffd166}.broadcast[data-kind="end"] i{background:#ffd166}
+.broadcast-log{border-left:3px solid #ffd166;background:#2a2418;color:#ffe6b0}
+.field-message{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);text-align:center;width:min(600px,88%);border:1px solid #415776;border-radius:10px;background:#101a2de8;padding:11px 15px;pointer-events:none}
 .field-message strong{display:block;font-size:clamp(18px,2.3vw,32px);color:var(--cyan);overflow-wrap:anywhere}.field-message span{font-size:14px;color:#c2d0e1}
 .welcome{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 26px));z-index:3}
 .entry{padding:17px;background:#111d31f5;border:1px solid #51668a;border-radius:12px;box-shadow:0 16px 36px #080b14b0}

@@ -86,7 +86,7 @@
 | M44 | 账号战绩与对局历史 | 已登录的玩家查看已记录的对局信息，例如胜负、时间和表现。战绩与自己的账号关联。 | 已完成 | 罗俊杰、姜怡聪 [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 | M45 | 班赛导播与事件回放 | 教师投影显示赛程、当前对局和关键事件，可选择回看最近事件。回放有明确标识，直播保持推进。 | 待认领 | — |
 | M46 | 赛后战报与数据复盘 | 按局产出匿名的小组得分、占点或首领事件时间线，让学生对照比分变动解释关键局势。 | 待认领 | — |
-| M47 | 战况播报与终局提醒 | 对关键时间、比分追平和局末发简短提示。玩家在不同设备上看到的公共时点一致，重开不遗留旧提示。 | 待认领 | — |
+| M47 | 战况播报与终局提醒 | 对关键时间、比分追平和局末发简短提示。玩家在不同设备上看到的公共时点一致，重开不遗留旧提示。 | 在审 | 谭齐泽（软件2502） [#28](https://github.com/Nicodemus-Lau/self_game/pull/28) |
 | M48 | 画面可读性与个人设置 | 提供减少闪动、敌友高对比和独立音量选项。在同一局里，个人设置只影响本人的显示与听感。 | 待认领 | — |
 
 [最终版发展路线](./docs/ai-studio/ROADMAP.md) · [贡献者名单](#贡献者名单)
@@ -145,7 +145,7 @@
 
 ## 贡献者名单
 
-按项目全过程登记。设计、原型实现、美术、后续接入、联调、测试和提交评审有记录即可署名。同一机制后来由其他同学迭代时，前期成员和证据继续保留。当前确认有 5 位学生留有公开贡献记录。
+按项目全过程登记。设计、原型实现、美术、后续接入、联调、测试和提交评审有记录即可署名。同一机制后来由其他同学迭代时，前期成员和证据继续保留。当前确认有 6 位学生留有公开贡献记录。
 
 | 姓名 | 班级 | GitHub | 参与阶段与贡献 | 状态与记录 |
 | --- | --- | --- | --- | --- |
@@ -154,6 +154,7 @@
 | 姜怡聪 | 软件2502 | — | 共同参与完整对战版本，负责开发协作、联调与测试。参与横屏、摇杆和大乱斗入场复测。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 | 李远志 | 软件技术2502班 | [@liyuanzhi-xiaoli](https://github.com/liyuanzhi-xiaoli) | 提交对战候选方案，包含六英雄大招、占点、缩圈、开赛调度、结算及程序化音效。 | 在审 · [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
 | 李言浩 | 软件技术2502班 | [@lyh709](https://github.com/lyh709) | 提交短剑、长枪、重锤的分档、耐久和像素贴图方案。当前提交与说明需复核。 | 在审 · [#8](https://github.com/Nicodemus-Lau/self_game/pull/8) |
+| 谭齐泽 | 软件2502 | [@1325irhgurh](https://github.com/1325irhgurh) | 实现 M47 战况播报与终局提醒：关键时点、比分追平、终局提示与重开清理，补自动用例与测试报告。 | 在审 · [#28](https://github.com/Nicodemus-Lau/self_game/pull/28) |
 | 项目维护者 | — | [@Nicodemus-Lau](https://github.com/Nicodemus-Lau) | 制作并维护项目基础版，整理课程材料、测试流程和审核记录。 | 课堂基础版 · [#1](https://github.com/Nicodemus-Lau/self_game/pull/1)、[#9](https://github.com/Nicodemus-Lau/self_game/pull/9)、[#11](https://github.com/Nicodemus-Lau/self_game/pull/11) |
 
 追加参与者时请在 PR 或报告逐人写明姓名、班级、分工与证据。课程中的小组认领状态请到 [#10](https://github.com/Nicodemus-Lau/self_game/issues/10) 更新。
@@ -170,6 +171,7 @@
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
 | 横屏、摇杆与大乱斗入口 | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-front-lobby.md) | [#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
+| 战况播报与终局提醒（M47） | 谭齐泽 | [查看报告](https://github.com/1325irhgurh/self_game/blob/feature/m47-broadcast/test-reports/1325irhgurh-m47-broadcast.md) | [#28](https://github.com/Nicodemus-Lau/self_game/pull/28) |
 
 在审方案另行查询。[#7 候选版测试报告](https://github.com/liyuanzhi-xiaoli/self_game/blob/2f44ada1b6f6517fb7f9b829a6a74556e6e80106/test-reports/liyuanzhi-battle-system.md) · [#8 评审记录，报告待核对](https://github.com/Nicodemus-Lau/self_game/pull/8)
 

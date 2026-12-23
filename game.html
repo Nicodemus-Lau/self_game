@@ -19,6 +19,9 @@
 <main>
   <section id="field" class="field" aria-label="同场擂台">
     <canvas id="world" width="1600" height="806" aria-label="俯视擂台，角色、血条与近身对战"></canvas>
+    <div id="broadcast" class="broadcast" hidden aria-live="polite">
+      <strong id="broadcast-kind"></strong><span id="broadcast-text"></span><i id="broadcast-progress"></i>
+    </div>
     <div id="arena-countdown" class="arena-countdown" role="timer" aria-labelledby="arena-countdown-label" hidden>
       <span id="arena-countdown-label" class="arena-countdown-label">最后 10 秒</span>
       <div><strong id="arena-seconds"></strong> 秒</div>
