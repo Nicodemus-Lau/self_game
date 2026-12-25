@@ -119,6 +119,14 @@
 | --- | --- | --- | --- |
 | `W` `A` `S` `D` / 方向键 | `J` | `K` | `L` |
 
+### 穆大陆 · 独立即时战略
+
+在下载或克隆的仓库内打开 [mu-campaign/index.html](./mu-campaign/index.html)，点击「战场观摩」可以直接查看围城、救护与重建。点伤员跟随，点空地解除。观摩不改动单人存档。
+
+- 选择部落后点击**「开始单人游戏」**。滚轮连续缩放，建国后按 `F` 聚焦战线，按 `3` 看详细地图。军务的「战损」页可定位伤亡和修复情况。
+- 在可信**局域网**内，主机安装 Node.js 18 或更高版本后双击 [启动穆大陆联机.cmd](./启动穆大陆联机.cmd)。主机打开终端显示的本机地址建房，其他玩家用浏览器访问同网地址并输入房间码。主机窗口关闭后对局结束。
+- 如需**单文件离线版**，在仓库根目录运行 `node mu-campaign/pack.cjs`，生成可直接打开的 `穆大陆三大战役-RTS.html` 与同内容的试玩版。原擂台启动方式保持不变。
+
 ### 📚 原版课程资料
 
 [授课课件 PDF](./局域网擂台_学生共创项目授课课件.pdf) · [下载授课 PPTX](https://github.com/Nicodemus-Lau/self_game/raw/refs/heads/main/%E5%B1%80%E5%9F%9F%E7%BD%91%E6%93%82%E5%8F%B0_%E5%AD%A6%E7%94%9F%E5%85%B1%E5%88%9B%E9%A1%B9%E7%9B%AE%E6%8E%88%E8%AF%BE%E8%AF%BE%E4%BB%B6.pptx) · [美术与代码规范](./局域网擂台_学生共创美术与代码规范.md)
@@ -149,7 +157,7 @@
 
 | 姓名 | 班级 | GitHub | 参与阶段与贡献 | 状态与记录 |
 | --- | --- | --- | --- | --- |
-| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 实现自然回血和移动端触屏操控的初版，补回归记录。后续版本接入这两项后继续保留原作者。 | 已合并 · [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
+| 谢广福 | 软件2504 | [@baiye123434](https://github.com/baiye123434) | 实现自然回血和移动端触屏操控的初版，补回归记录。后续版本接入这两项后继续保留原作者。另设计穆大陆国家模式和围城救护玩法。 | 已合并 · [#2](https://github.com/Nicodemus-Lau/self_game/pull/2)、[#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 罗俊杰 | 软件2502 | [@Luo-j-j](https://github.com/Luo-j-j) | 实现多房间、账号大厅、决斗、角色技能、道具经济与训练。接续触屏、横屏修复和大乱斗入场。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 | 姜怡聪 | 软件2502 | — | 共同参与完整对战版本，负责开发协作、联调与测试。参与横屏、摇杆和大乱斗入场复测。 | 已合并 · [#4](https://github.com/Nicodemus-Lau/self_game/pull/4)、[#5](https://github.com/Nicodemus-Lau/self_game/pull/5) |
 | 李远志 | 软件技术2502班 | [@liyuanzhi-xiaoli](https://github.com/liyuanzhi-xiaoli) | 提交对战候选方案，包含六英雄大招、占点、缩圈、开赛调度、结算及程序化音效。 | 在审 · [#7](https://github.com/Nicodemus-Lau/self_game/pull/7) |
@@ -166,6 +174,7 @@
 
 | 测试主题 | 提交者 | 报告 | PR |
 | --- | --- | --- | --- |
+| 穆大陆国家模式、战损与救护 | 谢广福 | [查看报告](./test-reports/baiye123434-mu-campaign.md) | 本次提交 |
 | 生命回复机制 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/regen.md) | [#2](https://github.com/Nicodemus-Lau/self_game/pull/2) |
 | 手机端触屏摇杆与操作按钮 | 谢广福 | [查看报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/touch-controls.md) | [#3](https://github.com/Nicodemus-Lau/self_game/pull/3) |
 | 完整对战版本（3v3、技能、账号大厅与道具） | 罗俊杰、姜怡聪 | [查看联合报告](https://github.com/Nicodemus-Lau/self_game/blob/develop/test-reports/luo-j-j-full-baseline.md) | [#4](https://github.com/Nicodemus-Lau/self_game/pull/4) |
