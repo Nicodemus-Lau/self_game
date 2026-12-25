@@ -1,0 +1,119 @@
+/* 常设横栏提供一级入口，右侧卷宗仅展示一个部门和一个子项。隐藏时地图尺寸不变。 */
+#realm:not([data-hud]) #ministries{display:none}
+#realm[data-hud]{--nav-h:47px;--hud-top:calc(var(--band) + var(--nav-h))}
+#realm #ministries{
+ position:absolute;inset:var(--band) 0 auto;height:var(--nav-h);z-index:4;
+ display:grid;grid-template-columns:minmax(0,1fr) var(--hud-side);
+ background:linear-gradient(#0002,#0806059c),var(--strip);box-shadow:0 3px 9px #0907049c
+}
+#realm #ministries #sections{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:0}
+#realm #ministries #sections button{flex-direction:row;min-width:0;font-size:15px;gap:8px;padding:3px 0;white-space:nowrap;letter-spacing:2px}
+#realm #ministries #sections .muIcon{height:24px;width:24px}
+#realm #ministries #agenda{min-width:0}
+#realm #ministries #agenda>*{height:100%;align-items:center;font-size:14px;margin:0;gap:6px}
+#realm #agenda b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#realm #agenda span{white-space:nowrap}
+#realm[data-hud="hidden"] #ministries{visibility:hidden;pointer-events:none}
+#realm[data-hud] #ledger{margin-top:var(--nav-h);min-height:0}
+#realm #dossier .subpages{margin:0 0 16px}
+#realm #dossier .subpages button{font-size:14px;padding:8px 4px}
+#realm #broadcast{
+ position:fixed;inset:10px 0 auto;margin:auto;width:fit-content;max-width:94vw;pointer-events:none;
+ z-index:25;padding:13px 29px;border:2px ridge #bf9d68;box-shadow:0 3px 13px #171103ad;
+ background:var(--pin),linear-gradient(#132921c7,#0a1915bd),var(--weave);
+ text-shadow:1px 2px 2px #110d07;color:#ffe4a8;letter-spacing:1px;font:700 18px var(--title)
+}
+/* 研究院展开时借用地图的部分面积。横向卷动只发生在路线图内部。 */
+#realm[data-hud][data-office="2"] #ledger{width:min(1268px,98vw);justify-self:center;z-index:3}
+@media(min-width:736px){
+ #realm[data-hud][data-office="2"] #ledger{
+  grid-area:2/1/3/-1;align-self:center;height:min(558px,calc(100% - var(--nav-h) - 14px));
+  border-block:3px ridge #ae925c;box-shadow:0 11px 35px #020201bc,0 0 0 100vmax #0a101850
+ }
+ #realm[data-hud][data-office="2"] :is(#focusTools,#coordinate,#layers,#engagement,#alarm){visibility:hidden;pointer-events:none}
+}
+#realm #dossier .research-head .back-map{margin-left:auto;white-space:nowrap}
+#realm[data-hud][data-office="2"] #panorama{display:none}
+#realm #dossier .research-head{display:flex;gap:20px;align-items:center;border-bottom:1px solid var(--rule);padding:2px 0 13px;margin:0 0 14px}
+#realm #dossier .research-head .subpages{width:240px;margin:0}
+#realm .research-head>div:nth-child(2){display:flex;align-items:center;gap:15px;flex-wrap:wrap;font-size:14px;color:var(--edge-ink)}
+#realm .research-head span{font-size:13px;color:var(--label)}
+#realm .research-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(226px,22vw,292px);gap:18px}
+#realm .research-field{min-width:0}
+#realm .project{padding:0 0 10px 16px;border-left:1px solid var(--rule)}
+#realm #dossier .project .prime,#realm #dossier .project .frameBtn{margin:12px 0 0;width:100%;font-size:15px;white-space:normal;min-height:41px;padding:8px 10px}
+#realm #dossier .project .resume{width:100%;margin-top:12px}
+#realm .tech-scroll{
+ width:100%;overflow:auto;scrollbar-width:thin;scrollbar-color:#ba9357 #16140f;
+ border:2px ridge #b69157;background:var(--pin),linear-gradient(#100d0d75,#0e0a05b3),var(--inlay);box-shadow:var(--sink)
+}
+#realm .tech-map{position:relative;margin:auto;height:320px}
+#realm .tech-map svg{position:absolute;width:100%;height:100%;left:0;top:0;stroke:#c8b59899;stroke-width:1.6;fill:none}
+#realm .tech-map path.learned{stroke:#7ac89e}
+#realm .tech-map path.target{stroke:#f6d17d;stroke-width:2.5}
+#realm .tech-map button.topic{
+ display:flex;flex-direction:column;position:absolute;width:115px;height:60px;gap:4px;overflow:hidden;
+ color:#e4d6b5;box-shadow:var(--depth);border:1px solid #997d54;
+ background:linear-gradient(#1918167a,#15110dbd),var(--control)
+}
+#realm .tech-map button.topic:hover{filter:brightness(1.2)}
+#realm .topic b{font:700 16px var(--title);letter-spacing:1px}
+#realm .topic small{color:inherit;font-size:11px}
+#realm .topic.locked{filter:saturate(.45);color:#bdb7ad;border-style:dashed}
+#realm .topic.route{border-color:#f5ce81}
+#realm .topic.known{color:#bce4bf;background:linear-gradient(#142f25ba,#0e211cd1),var(--cloth)}
+#realm .topic.now{color:#fff2cf;background:var(--on)}
+#realm .topic[aria-pressed="true"]{outline:2px solid #ffda89;outline-offset:3px;filter:none}
+#realm .topic i{position:absolute;bottom:0;left:0;height:3px;background:var(--fill)}
+#realm .topic.known i{background:#8dba8c}
+/* 考评和遗物共用卷宗配色。农耕时代的浅色纸面只在正文使用深墨。 */
+#realm #briefcase[data-sheet="era"]{width:min(568px,94vw)}
+#realm .era-score,#realm .grade{display:flex;justify-content:space-between;align-items:center;gap:7px}
+#realm .era-score{flex-wrap:wrap;color:#ffe3a7;background:var(--pin),linear-gradient(#06191f99,#0c1417ba),var(--weave);padding:14px 16px;box-shadow:var(--sink);font-size:14px}
+#realm .era-score strong{font:700 26px Georgia,serif}
+#realm .era-score small{font-size:13px}
+#realm .grade{border-bottom:1px solid var(--rule);padding:8px 0;font-size:14px}
+#realm .grade div small{display:block;font-size:12px;opacity:.89;margin-top:2px}
+#realm .grade strong{white-space:nowrap}
+#realm .grade strong small{font-size:11px;font-weight:400}
+#realm .era-bonus{margin:12px 0;color:#f3daa0;font-weight:700;text-align:center;border:1px solid #be995f;background:var(--on);padding:9px}
+#realm .era-result button.prime{width:100%;margin-top:11px}
+#realm #briefcase blockquote{font:700 17px/1.8 var(--title);background:var(--vellum);padding:16px 19px;margin:14px 0;box-shadow:var(--depth);color:#452817}
+@media(max-width:1060px){
+ #realm #ministries #sections button{font-size:14px;gap:4px;letter-spacing:1px}
+ #realm #ministries #sections .muIcon{width:18px;height:18px}
+ #realm #ministries #agenda>*{font-size:13px;padding-inline:10px}
+}
+@media(max-width:895px){
+ #realm #ministries #sections .muIcon{display:none}
+ #realm .research-grid{gap:11px}
+ #realm #dossier .research-head{gap:12px}
+ #realm .research-head>div:nth-child(2){gap:4px}
+}
+@media(max-width:735px){
+ #realm[data-hud]{--hud-top:133px;--nav-h:63px}
+ #realm #ministries{top:70px;grid-template-columns:1fr;grid-template-rows:34px 29px}
+ #realm #ministries #sections button{font-size:13px;letter-spacing:0}
+ #realm #ministries #agenda>*{padding:3px 11px;font-size:12px}
+ #realm #ministries #agenda .muIcon{width:15px;height:15px}
+ #realm[data-hud] #ledger{margin-top:0}
+ #realm[data-hud] #headband{height:70px}
+ #realm[data-hud][data-office="2"] #ledger{width:100%;grid-area:2/1/4/-1}
+ #realm .research-grid{display:flex;flex-direction:column}
+ #realm .project{padding:8px 0;border-left:none}
+ #realm #dossier .research-head{position:relative;align-items:flex-start;flex-direction:column;margin-bottom:9px;gap:10px}
+ #realm #dossier .research-head .subpages{width:calc(100% - 90px)}
+ #realm #dossier .research-head .back-map{position:absolute;top:2px;right:0;font-size:12px}
+ #realm .research-head>div:nth-child(2){font-size:13px;gap:7px}
+ #realm #dossier .subpages{margin-bottom:9px}
+ #realm .research-field .tech-scroll{max-height:clamp(185px,39dvh,340px)}
+ #realm #broadcast{font-size:15px;padding:10px 13px}
+}
+@media(max-width:735px) and (max-height:555px){
+ #realm[data-hud]{--hud-top:104px;--nav-h:34px}
+ #realm #ministries{grid-template-rows:34px}
+ #realm #ministries #agenda{position:absolute;right:0;top:100%;max-width:70vw}
+ #realm #ministries #agenda .nextup{display:none}
+ #realm #ministries #agenda .summon{min-height:30px}
+ #realm[data-hud][data-office="2"] #ledger{width:100vw}
+}

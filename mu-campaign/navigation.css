@@ -1,0 +1,166 @@
+/* 正式对局的地图始终占满视口。政务抽屉和镜头控制互相独立，
+   收起面板不会改变画布投影、鼠标命中点或游戏时钟。 */
+#realm #flyover{position:absolute;inset:0;z-index:1;pointer-events:none}
+#realm:not([data-hud]) :is(#drawerTools,#scaleTools,#agenda),#realm #restoreMap{display:none}
+#realm[data-hud]{
+ --rail:54px;--rail-item:clamp(40px,6.45vh,58px);--band:54px;--hud-top:var(--band);--nav-h:0px;
+ --hud-bottom:0px;--hud-side:0px;--drawer:clamp(346px,28vw,439px);--rail-offset:9px;
+ grid-template-columns:minmax(0,1fr);grid-template-rows:var(--band) minmax(0,1fr);grid-template-areas:"title" "globe"
+}
+#realm[data-hud] #headband{height:var(--band);z-index:6}
+#realm[data-hud] #headband .muSeal{max-height:40px}
+#realm[data-hud] #controls button{min-height:32px;padding-block:6px}
+#realm[data-hud] #theater{grid-area:1/1/-1/-1}
+#realm[data-hud] #ministries{
+ --closed-width:var(--rail);
+ position:absolute;inset:calc(var(--band) + 14px) auto auto var(--rail-offset);width:var(--closed-width);height:auto;
+ display:flex;flex-direction:column;grid-area:auto;max-height:calc(100% - var(--band) - 92px);
+ overflow:hidden;z-index:5;transition:width .16s ease-out;
+ border:1px solid #b8975d;outline:1px solid #241506;
+ background:linear-gradient(95deg,#120b08ad,#1c0b0340 18%,#1009066e 88%,#1b0d04ae),var(--inlay);
+ box-shadow:0 3px 11px #030300b0,inset 0 0 0 2px #24130788,inset 0 0 0 3px #cda66843
+}
+#realm[data-hud] #ministries #sections{display:flex;flex-direction:column;grid-template-columns:none;overflow-y:auto;scrollbar-width:none;background:none;box-shadow:none;border:0;padding:0 4px 5px;min-height:0}
+#realm[data-hud] #ministries #sections button,#realm[data-hud] #expand{
+ width:100%;position:relative;display:flex;flex:0 0 var(--rail-item);flex-direction:row;justify-content:flex-start;
+ gap:0;font-weight:600;white-space:nowrap;border:0;border-top:1px solid #c8a96c44;
+ color:#f8e1b9;text-shadow:0 1px 2px #060200;box-shadow:0 -1px #0907018a;
+ background:none;font-size:14px;overflow:hidden;letter-spacing:2px;padding:0
+}
+#realm[data-hud] #ministries #sections .muIcon{
+ display:block;flex:none;box-sizing:content-box;width:26px;height:26px;padding-inline:calc((var(--rail) - 36px)/2)
+}
+#realm[data-hud] #ministries button span{margin-left:7px;opacity:0;transition:opacity .1s}
+#realm[data-hud] #expand{flex-basis:32px;background:var(--strip);color:var(--warm);margin-bottom:3px}
+#realm[data-hud] #expand i{display:block;flex:none;margin:0 calc((var(--rail) - 11px)/2);width:9px;height:9px;border:solid #ecd299;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#realm[data-hud="visible"] #expand i{transform:rotate(-135deg)}
+#realm[data-hud] #ministries #sections button:hover,#realm[data-hud="visible"] #ministries #sections button.active{
+ background:var(--on);box-shadow:var(--sink);color:#fff1b9
+}
+#realm[data-hud="visible"] #sections .active:after{content:"";position:absolute;background:var(--metal);width:3px;inset:2px 0 2px auto}
+@media(hover:hover) and (pointer:fine) and (min-width:736px){
+ #realm[data-hud="rail"] #ministries:is(:hover,:has(:focus-visible)){width:138px}
+ #realm[data-hud="rail"] #ministries:is(:hover,:has(:focus-visible)) button span{opacity:1}
+}
+#realm[data-hud] #ledger{
+ position:absolute;grid-area:auto;inset:calc(var(--band) + 12px) auto 13px calc(var(--rail-offset) + var(--rail) + 7px);
+ margin:0;width:var(--drawer);max-height:none;z-index:4;min-height:0;border-block:2px ridge var(--frame);
+ box-shadow:0 5px 18px #07090abc;transition:translate .21s ease-out,opacity .16s ease-out,visibility 0s;
+}
+#realm[data-hud="rail"] #ledger,#realm[data-hud="hidden"] #ledger{
+ translate:calc(-100% - var(--rail) - 24px) 0;visibility:hidden;opacity:0;pointer-events:none;
+ transition:translate .2s ease-in,opacity .14s ease-in,visibility 0s linear .2s;
+}
+#realm[data-hud="visible"][data-office="2"] #ledger{
+ grid-area:auto;inset:calc(var(--band) + 12px) 10px 12px calc(var(--rail) + 25px);
+ width:min(1268px,calc(100% - var(--rail) - 40px));height:min(560px,calc(100% - var(--band) - 42px));
+ margin:auto;box-shadow:0 12px 40px #010409bc,0 0 0 100vmax #0007
+}
+#realm[data-hud] #drawerTools{position:absolute;top:7px;right:16px;display:flex;gap:4px}
+#realm #drawerTools button{display:flex;padding:3px 8px;height:26px;color:#efd5a9;font-size:12px;border:1px solid var(--frame);background:#100f0cbd;text-shadow:1px 1px 2px #16100e}
+#realm #drawerTools button:last-child{font-size:23px;width:26px}
+#realm #drawerTools button[aria-pressed=true],#realm #drawerTools button:hover{background:var(--on)}
+#realm[data-office="2"] #drawerTools{display:none}
+#realm[data-hud] #agenda{
+ position:absolute;top:calc(var(--band) + 12px);right:var(--edge);width:min(322px,38vw);z-index:3;pointer-events:auto
+}
+#realm[data-hud] #agenda .nextup{display:none}
+#realm[data-hud] #agenda .summon{min-height:40px;align-items:center;gap:6px;box-shadow:0 3px 10px #07060480,var(--depth);border:1px solid #d3af6f}
+#realm[data-hud][data-office="2"] #agenda{z-index:5;top:var(--band);width:254px;right:calc(50% - 127px)}
+#realm[data-hud][data-office="2"] #agenda .summon{min-height:26px;line-height:18px;font-size:12px;padding:2px 8px}
+#realm[data-hud="hidden"] :is(#agenda,#scaleTools){visibility:hidden;pointer-events:none}
+#realm[data-hud="hidden"] #restoreMap{display:flex;position:absolute;left:0;top:40%;z-index:5;background:#15120b5e;border:1px solid #eedba85e;border-left:0;color:#ffebbf96;font:20px Georgia;width:13px;height:45px}
+#realm[data-hud] #adviser{grid-area:auto;position:absolute;bottom:12px;left:var(--rail-offset);max-width:var(--rail);padding:0;background:none;box-shadow:none;border:0;z-index:5;overflow:hidden}
+#realm[data-hud] #adviser:before,#realm[data-hud] #trail,#realm[data-hud] #guide b,#realm[data-hud] #guide #prompt{display:none}
+#realm[data-hud] #adviser #guide{width:var(--rail);padding:3px;justify-content:center;margin:0}
+#realm[data-hud] #adviser #muDock{width:calc(var(--rail) - 7px)}
+/* 镜头、地点卡和快速定位分组。默认清空画面中央，选中地点才显示操作卡片。 */
+#realm[data-hud] #focusTools{top:calc(var(--band) + 13px);right:var(--edge);gap:4px}
+#realm[data-hud]:has(#agenda .summon) #focusTools{top:calc(var(--band) + 62px)}
+#realm[data-hud] #focusTools button.rBtn{min-width:35px;min-height:34px;padding:5px 9px;font-size:12px;gap:4px}
+#realm[data-hud] #focusTools button .muIcon{height:19px;width:19px}
+#realm[data-hud] #layers,#realm[data-hud] #scaleTools{
+ position:absolute;left:auto;right:var(--edge);bottom:13px;top:auto;z-index:2;
+ padding:3px;display:flex;align-items:center;gap:2px;border:1px solid #ac864c;
+ background:linear-gradient(#0a06029c,#171309bc),var(--inlay);box-shadow:0 3px 10px #07060480,var(--depth)
+}
+#realm[data-hud] #layers{bottom:56px;min-width:174px;justify-content:center}
+#realm[data-hud] #layers button{padding:5px 8px;gap:4px;font-size:12px;flex:1}
+#realm[data-hud] #layers .muIcon,#realm[data-hud] #layers kbd{display:none}
+#realm[data-hud] #scaleTools{min-width:174px;justify-content:space-between}
+#realm #scaleTools button{height:29px;width:32px;font:700 17px Georgia;color:#f4d798;border:1px solid #bd985268;background:var(--control)}
+#realm #scaleTools button:hover{background:var(--on)}
+#realm #lens{display:grid;gap:4px;text-align:center;width:84px;color:#ffedc9;font-size:12px;font-variant-numeric:tabular-nums}
+#realm #lens i{height:3px;background:#000a;position:relative}
+#realm #lens em{height:3px;position:absolute;left:0;width:var(--depth-pct);background:var(--fill)}
+#realm[data-hud] #coordinate{bottom:13px;left:calc(var(--rail) + 18px);max-width:calc(100% - var(--rail) - 225px)}
+#realm[data-hud="visible"] #coordinate{left:calc(var(--drawer) + var(--rail) + 28px);max-width:calc(100% - var(--drawer) - var(--rail) - 235px)}
+#realm[data-hud="rail"]:not(.showPlace) #coordinate{visibility:hidden;opacity:0;pointer-events:none}
+#realm[data-hud] #alarm{top:calc(var(--band) + 14px);left:50%}
+#realm[data-hud] #bulletin{bottom:125px;left:50%}
+#realm[data-hud] #engagement:not(:empty){top:auto;right:var(--edge);bottom:108px;left:auto;transform:none}
+#realm[data-hud] #courier{right:var(--edge);top:calc(var(--band) + 107px);bottom:auto;max-height:calc(100% - var(--band) - 120px)}
+#realm[data-hud][data-office="2"] :is(#scaleTools,#engagement){visibility:hidden}
+@media(max-width:1000px){
+ #realm[data-hud]{--rail:47px;--rail-offset:5px;--drawer:325px}
+ #realm[data-hud="visible"] #coordinate{bottom:112px;max-width:calc(100% - var(--drawer) - var(--rail) - 45px)}
+ #realm[data-hud="visible"] #alarm{left:69%;top:calc(var(--band) + 122px)}
+}
+@media(max-width:735px){
+ #realm[data-hud]{--band:69px;--rail:42px;--rail-item:clamp(37px,6.5dvh,48px);--drawer:min(390px,calc(100vw - 56px));--rail-offset:3px}
+ #realm[data-hud] #headband{padding:1px 10px 4px}
+ #realm[data-hud] #ministries{top:calc(var(--band) + 7px);max-height:calc(100% - var(--band) - 75px)}
+ #realm[data-hud] #ministries #sections .muIcon{width:22px;height:22px;padding-inline:calc((var(--rail) - 32px)/2)}
+ #realm[data-hud] #ledger{left:calc(var(--rail) + 7px);top:calc(var(--band) + 7px);bottom:7px;max-height:none}
+ #realm[data-hud="visible"][data-office="2"] #ledger{inset:calc(var(--band) + 4px) 4px 5px;width:calc(100vw - 8px);margin:0;height:calc(100dvh - var(--band) - 9px);min-width:0}
+ #realm[data-office="2"] #ministries,#realm[data-office="2"] #adviser{visibility:hidden}
+ #realm[data-office="2"] #dossier .research-head{position:sticky;top:-1px;z-index:2;background:var(--back);padding:5px 0 10px}
+ #realm[data-office="2"] #dossier{padding-top:1px;min-width:0}
+ #realm[data-hud="visible"] #drawerTools{top:5px;right:12px}
+ #realm[data-hud="visible"] #panorama{display:flex;height:77px;padding:0 9px 5px}
+ #realm[data-hud] #panorama .identity h2{font-size:17px}
+ #realm[data-hud] #panorama .identity p{font-size:11px}
+ #realm[data-hud] #panorama .arms{width:32px}
+ #realm[data-hud] #dossier{padding-inline:9px}
+ #realm[data-hud] #agenda{width:calc(100% - 68px);top:calc(var(--band) + 8px);right:8px}
+ #realm[data-hud] #focusTools{right:7px;top:calc(var(--band) + 8px)}
+ #realm[data-hud] #focusTools button.rBtn{font-size:12px;padding:4px 7px;min-width:28px}
+ #realm[data-hud] #focusTools button .muIcon{display:none}
+ #realm[data-hud] #layers,#realm[data-hud] #scaleTools{min-width:151px;right:7px;bottom:6px}
+ #realm[data-hud] #layers{bottom:46px}
+ #realm[data-hud] #lens{width:72px}
+ #realm[data-hud] #coordinate{left:calc(var(--rail) + 8px);bottom:92px;max-width:calc(100% - var(--rail) - 18px);padding:6px}
+ #realm[data-hud] #alarm{top:calc(var(--band) + 112px)}
+ #realm[data-hud] #engagement:not(:empty){right:8px;bottom:167px;max-width:calc(100% - 66px)}
+ #realm[data-hud="visible"] :is(#coordinate,#scaleTools,#focusTools,#layers,#engagement,#alarm){visibility:hidden}
+ #realm[data-hud="visible"] #agenda{display:none}
+ #realm[data-hud] #courier{inset:calc(var(--band) + 5px) 6px 7px 6px;width:auto;max-height:none;z-index:6}
+ #realm[data-hud]:has(#courier:not([hidden])) :is(#ledger,#ministries,#agenda,#adviser){visibility:hidden}
+ #realm[data-hud] #guide #muDock{width:34px}
+}
+@media(prefers-reduced-motion:reduce){
+ #realm[data-hud] :is(#ministries,#ledger){transition:none}
+}
+/* 观摩与实际地图共用分辨率。保持画布长宽比，防止宽屏裁掉城南的墓园。 */
+#realm #briefcase[data-sheet="playback"]{width:min(96vw,1240px,calc((100dvh - 170px)*1.78 + 36px));min-width:min(96vw,540px);max-height:96dvh}
+#realm #briefcase[data-sheet="playback"] #insert{padding:14px 18px 16px}
+#realm #briefcase[data-sheet="playback"] .folio{padding-bottom:7px;margin:0 0 10px}
+#realm #battleFilm{width:100%;height:auto;aspect-ratio:16/9;display:block;cursor:crosshair;outline:1px solid #a98755}
+#realm #battleJumps,.battleLine{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#realm #battleJumps button{flex:1 0 auto;padding:7px 10px;font-size:14px}
+#realm .battleLine{justify-content:space-between;padding:10px 0;font-size:14px;color:#e7d8bd}
+#realm .battleLine b,#realm .lossTable b{color:var(--warm)}
+#realm .lossTable{padding:5px 12px;background:#120e0860;box-shadow:inset 0 0 14px #0005}
+#realm .lossTable div{display:grid;grid-template-columns:1fr 1fr 1.2fr;align-items:center;gap:5px;padding:8px 0;font-size:14px}
+#realm .lossTable div+div{border-top:1px solid #c8a36547}
+#realm .lossTable small{text-align:right}
+#realm #dossier .subpages:has(button:nth-child(4)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#realm .startbar [data-g="spectate"]{grid-column:1/-1}
+@media(max-width:600px){
+ #realm #briefcase[data-sheet="playback"] #insert{padding:13px 10px}
+ #realm #briefcase[data-sheet="playback"] .folio h2{font-size:17px}
+ #realm #battleJumps{display:grid;grid-template-columns:repeat(4,1fr)}
+ #realm #battleJumps button{padding:7px 1px}
+ #realm .battleLine{font-size:12px}
+ #realm .lossTable{padding:4px 7px}
+}

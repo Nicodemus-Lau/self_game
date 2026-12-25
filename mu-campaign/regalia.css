@@ -1,0 +1,558 @@
+/* 穆大陆的三代器物。材质图上排为胡桃木、鞣皮和羊皮纸，下排为松绿亚麻、黄铜和钢。
+   每个背景只取其中一个样本，四周留出余量，避免缩放时相邻纹理串色。 */
+#realm{
+ --material:url("materials.webp");--scenery:url("vistas.webp");--coins:url("medals.webp");
+ --wood:var(--material) 1% 1%/307% 207% no-repeat;
+ --leather:var(--material) 50% 1%/307% 207% no-repeat;
+ --vellum:var(--material) 99% 1%/307% 207% no-repeat;
+ --cloth:var(--material) 1% 99%/307% 207% no-repeat;
+ --copper:var(--material) 50% 99%/307% 207% no-repeat;
+ --steel:var(--material) 99% 99%/307% 207% no-repeat;
+ --grain:var(--material) 1% 15%/307% 440% no-repeat;
+ --hide:var(--material) 50% 20%/306% 680% no-repeat;
+ --weave:var(--material) 1% 80%/306% 670% no-repeat;
+ --sheet:var(--material) 99% 16%/306% 570% no-repeat;
+ --plate:var(--material) 99% 78%/306% 680% no-repeat;
+ --metal:linear-gradient(125deg,#6e4925,#d5ad68 14%,#f6df99 22%,#99703a 32%,#503317 46%,#a17b43 65%,#e2c184 76%,#654522 95%);
+ --bead:radial-gradient(circle at 34% 27%,#fff5c4 0 9%,#c89b5b 24%,#603916 54%,#241306 64%,#1c0e0700 73%);
+ --pin:var(--bead) left 5px top 5px/9px 9px no-repeat,var(--bead) right 5px top 5px/9px 9px no-repeat,var(--bead) left 5px bottom 5px/9px 9px no-repeat,var(--bead) right 5px bottom 5px/9px 9px no-repeat;
+ --river:0.5%;--strip:var(--grain);--control:var(--hide);--inlay:var(--leather);
+ --back:linear-gradient(110deg,#100a07a3,#1f1008bf 78%,#0e0806d4),var(--leather);
+ --flank:linear-gradient(90deg,#0e05038f,#2b0d0352 49%,#1e0b057a),var(--grain);
+ --light:#f7e9cc;--label:#dbc9aa;--mild:#c8b89d;--edge-ink:#efd595;--link:#ffda85;
+ --header-label:#dec18d;--scoring:#ecc282;--stitch:#d5ac6b6e;--rule:#93704577;
+ --mute:#cfbfa6;--brass:#efcb86;--warm:#ffe2a1;--fog:#f7edda;--aqua:#abd8c0;
+ --frame:#9e7745;--rim:#e6c284;--rim-d:#543819;--highlight:#ffe4ae48;--pressed:#8e3d1f;--glaze:#6f361d82;
+ --depth:inset 0 2px 1px #ffeab841,inset 2px 0 #ffe5ac14,inset 0 -3px 2px #0b050789,0 1px 0 #000c,0 2px 4px #04010095;
+ --sink:inset 0 3px 9px #090402ab,inset 1px 0 4px #1b0804a3,0 1px 0 #edce8f3b;
+ --on:linear-gradient(180deg,#d588351c,#9b40178c 54%,#4a180678),var(--hide);
+ --rail:linear-gradient(135deg,#66340b,#fff0ad 18%,#98602e 38%,#492a12 50%,#c28c48 70%,#f1cb84 80%,#553117);
+ --fill:linear-gradient(#fde49c 0,#eab453 25%,#c67421 66%,#ffe18b);
+ --pattern:repeating-linear-gradient(135deg,transparent 0 4px,#eac07c60 4px 5px,transparent 5px 7px);
+ --title:'STKaiti','KaiTi','FangSong','SimSun',serif;
+ --edge:clamp(14px,1.55vw,27px);--band:66px;--foot:61px;
+ grid-template-columns:minmax(0,1fr) clamp(385px,30vw,492px);grid-template-rows:var(--band) minmax(0,1fr) var(--foot);
+ color:var(--fog);background:#16130f;font-variant-numeric:tabular-nums;
+}
+#realm[data-era="agrarian"]{
+ --river:50%;--strip:var(--weave);--control:var(--weave);--inlay:var(--cloth);
+ --back:linear-gradient(90deg,#6e401a43,#ffeec12b 6%,#ffefcc32 90%,#6b451e42),var(--vellum);
+ --flank:linear-gradient(170deg,#2d432457,#0b231ca1),var(--cloth);
+ --light:#2d2214;--label:#3d3220;--mild:#534324;--edge-ink:#483012;--link:#165340;
+ --frame:#826636;--rim:#caa757;--rim-d:#4d3612;--stitch:#e4d99f79;--rule:#6542145c;
+ --highlight:#fff0bb55;--pressed:#2f563d;--glaze:#30634273;--scoring:#276145;
+ --on:linear-gradient(#5978344a,#3a733d50 40%,#1335209c),var(--weave);
+ --fill:linear-gradient(#b3d77a,#5e9055 37%,#185a3d 68%,#5d9b6c);
+ --pattern:repeating-linear-gradient(-55deg,transparent 0 3px,#c2a0549c 3px 5px,transparent 5px 9px);
+}
+#realm[data-era="state"]{
+ --river:99.5%;--strip:var(--plate);--control:var(--plate);--inlay:var(--steel);
+ --back:linear-gradient(110deg,#0816229e,#0c1722bc 75%,#0e1822d6),var(--steel);
+ --flank:linear-gradient(172deg,#142d3c80,#0a1724bb),var(--steel);
+ --light:#f2efe3;--label:#c7d3dc;--mild:#afc7cf;--edge-ink:#ede1bc;--link:#98e3f2;
+ --header-label:#ccdde4;--scoring:#a3dfef;--frame:#9a8354;--rim:#dbbf7c;--rim-d:#584224;
+ --stitch:#9fa9ad7d;--rule:#98abc33a;--mute:#b8cdd7;--aqua:#9bd9ef;
+ --highlight:#dcfbff46;--pressed:#21516a;--glaze:#243e5780;
+ --on:linear-gradient(#539bb85c,#1054739c 55%,#092c4e93),var(--plate);
+ --fill:linear-gradient(#e3fdff,#86e6f1 20%,#2c91ba 65%,#73ccd9);
+ --pattern:repeating-linear-gradient(90deg,#171a1d 0 2px,#c6ae7980 2px 3px,#3645534d 3px 5px);
+}
+#realm button,#realm a{font-family:inherit;color:inherit}
+#realm button:focus-visible,#realm input:focus-visible{outline:2px solid #fdec9b;outline-offset:1px;z-index:4}
+#realm button:disabled{filter:saturate(.63);opacity:.75}
+#realm button:not(:disabled):active{filter:brightness(.89);transform:translateY(1px)}
+#realm svg.muIcon{width:22px;height:22px;filter:drop-shadow(0 1px 1px #0b050582);overflow:visible}
+/* 珐琅章保持图中不同铸模的实际中心，圆形裁边只作用于显示，避免黑底泄露。 */
+#realm .arms{display:inline-block;width:42px;aspect-ratio:1;flex:none;border-radius:50%;vertical-align:middle;
+ background:var(--coins) var(--mx) var(--my)/316.7% 211.1% no-repeat;
+ box-shadow:0 2px 3px #000b,0 0 0 1px #29190b,0 0 0 2px #b992564d,0 4px 7px #1909008c}
+.badge0,.badge3{--mx:1.12%}.badge1,.badge4{--mx:50%}.badge2,.badge5{--mx:98.9%}
+.badge0,.badge1,.badge2{--my:1.83%}.badge3,.badge4,.badge5{--my:98.17%}
+/* 顶边压条和侧边衬板。木框压出斜齿纹，农耕期换为斜织带，国家期为铆接钢条。 */
+#headband,#adviser{
+ position:relative;background:var(--pin),linear-gradient(#0002,#08050382),var(--strip);
+ box-shadow:inset 0 1px #ffedbb67,inset 0 4px 5px #08030396,inset 0 -4px 9px #000a,0 3px 12px #02030085;
+ border:0;text-shadow:0 1px 2px #000;color:var(--fog)}
+#headband:after,#adviser:before{content:'';position:absolute;inset:auto 0 0;pointer-events:none;height:4px;background:var(--metal);box-shadow:inset 0 1px #f4de9a8c,inset 0 -1px #1c0e05,0 1px 3px #0e070496}
+#adviser:before{inset:0 0 auto}
+#realm #headband{padding:0 max(21px,var(--edge)) 3px;gap:clamp(15px,1.55vw,32px)}
+#realm .muBrand{font:700 clamp(24px,2.1vw,34px)/1 var(--title);letter-spacing:3px;color:#ffdfa1;text-shadow:0 2px #5a350d,0 3px 5px #100700;gap:12px}
+.muSeal{position:relative;display:inline-grid;place-items:center;width:44px;aspect-ratio:1;border-radius:50%;background:linear-gradient(#2d1b096b,#1308048a),var(--copper);box-shadow:0 0 0 1px #251809,0 0 0 2px #ac8653,inset 0 0 0 2px #f7d181,inset 0 0 0 4px #503413,0 3px 5px #0009}
+.muSeal:before{content:'';position:absolute;inset:6px;background:linear-gradient(115deg,#583310,#fff1a4 31%,#ae722e 60%,#ffe18d);clip-path:polygon(50% 0,61% 28%,87% 13%,72% 39%,100% 50%,72% 61%,87% 87%,61% 72%,50% 100%,39% 72%,13% 87%,28% 61%,0 50%,28% 39%,13% 13%,39% 28%)}
+.muSeal:after{content:'';display:block;width:11px;height:17px;border-radius:50%;background:radial-gradient(ellipse at 37% 26%,#fff,#5fe4dd 11%,#0e968f 36%,#0b454a 70%);box-shadow:0 0 0 1px #57361a,0 1px 4px #240d00}
+#realm #resources .overline{color:var(--warm);font:17px var(--serif);letter-spacing:3px;border-color:#a77a3c;padding-left:21px}
+#realm #resources .trim,#realm #trail{color:var(--header-label)}
+#realm #resources{gap:clamp(13px,1.65vw,31px)}
+#realm .banner{font-family:var(--title);font-size:20px;text-shadow:0 2px 2px #000}
+#realm .banner .arms{width:35px}
+#realm .metric{display:grid;grid-template-columns:30px 1fr;gap:3px 8px;align-items:center;line-height:1.1;color:var(--header-label)}
+#realm .metric svg.muIcon{grid-row:1/3;width:29px;height:29px}
+#realm .metric b{font:600 16px/1.1 Georgia,'Microsoft YaHei',sans-serif;color:#fff1d8}
+#realm #controls .timer{font:bold 17px Georgia;padding:8px 9px;background:#09090791;color:#ffedae;border:1px solid var(--frame);box-shadow:var(--sink)}
+#realm #adviser{padding:3px max(19px,var(--edge)) 0;background:var(--pin),linear-gradient(#150f0c61,#0e0a0682),var(--strip)}
+#realm #guide #muDock{width:48px;padding:2px;background:radial-gradient(ellipse,#173450,#020909);border-radius:50%;border:2px solid #ac8958;box-shadow:0 0 0 2px #120e09,inset 0 2px 8px #000,0 1px 1px #ffeea9a8}
+#realm #guide b{font:700 17px var(--title);color:var(--warm)}
+#realm #guide #prompt{color:#eee2c8}
+#realm #trail span{color:#f8d996}
+/* 地图框四个包角使用同一锻铜件旋转排布，不遮挡输入。 */
+.chartFrame{position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 2px #332313,inset 0 0 0 3px #b79154,inset 0 0 13px 3px #0d0907ca}
+.chartFrame i{position:absolute;width:45px;height:45px;background:var(--bead) 3px 3px/10px 10px no-repeat,var(--rail);clip-path:polygon(0 0,100% 0,91% 10%,60% 10%,56% 17%,46% 16%,16% 46%,17% 56%,10% 60%,10% 91%,0 100%)}
+.chartFrame i:nth-child(1){left:0;top:0}.chartFrame i:nth-child(2){right:0;top:0;transform:rotate(90deg)}
+.chartFrame i:nth-child(3){right:0;bottom:0;transform:rotate(180deg)}.chartFrame i:nth-child(4){left:0;bottom:0;transform:rotate(270deg)}
+#realm #layers,#realm #coordinate,#realm #hoverTip,#realm #engagement:not(:empty),#realm #alarm button,#realm #bulletin{
+ background:linear-gradient(160deg,#09090845,#0a07049c),var(--inlay);border:1px solid var(--frame);color:#ede2c9;
+ box-shadow:inset 0 0 0 2px #160b09b3,inset 0 0 0 3px #eac47a78,inset 0 0 17px #10090294,0 0 0 1px #0f0905,0 5px 12px #0305098a}
+#realm #layers{padding:5px;gap:2px}
+#realm #layers button{color:#eee1cf;letter-spacing:1px;padding:7px 11px;text-shadow:1px 1px #0b0503}
+#realm #layers button.active,#realm #layers button:hover{background:var(--on);border-color:var(--rim);color:var(--warm);box-shadow:var(--depth)}
+#realm #layers kbd{color:#dfc597}
+#realm #coordinate{padding:13px 17px;background:var(--pin),linear-gradient(155deg,#0e0a06a1,#0e0906cf),var(--control);border-radius:3px}
+#realm #coordinate b{color:#fff0cc;text-shadow:0 1px 2px #000}
+#realm #coordinate span{color:#d6cdbd}
+#realm #coordinate .locationKey{color:var(--warm);font-size:13px}
+#realm #focusTools button.rBtn{min-height:44px}
+#realm #hoverTip{padding:8px 14px}
+#realm #alarm .alert{color:#ffbf88}
+/* 右侧为有内衬的案匣。背景和左右侧轨独立取样，文字区域保持稳定反差。 */
+#realm #ledger{position:relative;padding:0 9px;background:var(--back);border:0;box-shadow:inset 0 0 30px #13060176,-3px 0 9px #0b0603ad;color:var(--light)}
+#realm #ledger:before,#realm #ledger:after{
+ content:'';position:absolute;z-index:3;inset:0 auto 0 0;width:9px;pointer-events:none;
+ background:var(--bead) center 7px/8px 8px no-repeat,var(--bead) center calc(100% - 7px)/8px 8px no-repeat,var(--pattern),linear-gradient(90deg,#201811,#a78049 13%,#41301b 23%,#80582a 57%,#dab672 80%,#291b0e 98%);
+ box-shadow:1px 0 3px #0009}
+#realm #ledger:after{left:auto;right:0;transform:scaleX(-1)}
+#realm #dossier{padding:15px clamp(13px,1.28vw,22px) 20px;scrollbar-color:#987044 #24191154;background:linear-gradient(90deg,#10060520,transparent 5%,transparent 95%,#0d080629)}
+#realm #dossier p{color:var(--label);font-size:13px;line-height:1.65}
+#realm #panorama,#realm #briefcase[data-sheet="event"] #insert:before,#realm #briefcase[data-sheet="finish"] #insert:before{
+ position:relative;background:linear-gradient(90deg,#1309039e,transparent 76%),linear-gradient(0deg,#0c0603cf,transparent 58%),var(--scenery) center var(--river)/100% 311% no-repeat;
+ border-bottom:2px solid #cfa96b;box-shadow:inset 0 0 0 2px #311906aa,inset 0 0 0 3px #edcf936b,inset 0 0 18px 3px #0c070388,0 3px 7px #170c038f}
+#realm #panorama{height:clamp(93px,12vh,138px);flex:none;display:flex;align-items:end;padding:0 20px 13px}
+#realm.planning #panorama{height:clamp(124px,17vh,174px)}
+#realm #panorama:before,#realm #panorama:after{content:'';position:absolute;inset:0 auto auto 0;width:34px;height:34px;background:var(--bead) 4px 5px/7px 7px no-repeat,var(--metal);clip-path:polygon(0 0,100% 0,85% 15%,63% 15%,15% 63%,15% 85%,0 100%)}
+#realm #panorama:after{left:auto;right:0;transform:scaleX(-1)}
+#realm #panorama .chronicle h2,#realm #panorama .identity h2{font:700 clamp(23px,1.9vw,31px)/1.2 var(--title);color:#ffeabc;letter-spacing:3px;text-shadow:0 2px #4e2d14,0 2px 6px #050401,0 0 12px #000b}
+#realm #panorama .chronicle h2{font-size:clamp(28px,2.48vw,39px)}
+#realm #panorama .chronicle span,#realm #panorama .identity p{display:block;font:13px/1.6 'Microsoft YaHei';letter-spacing:1px;color:#ffe6b9;margin:4px 0 0;text-shadow:0 1px 3px #000,0 1px 7px #000}
+#realm #panorama .arms{width:49px}
+#realm #ledger .subhead{gap:10px;min-height:22px;margin:17px 0 9px}
+#realm #ledger .subhead:first-child{margin-top:0}
+#realm #ledger .subhead:before{height:8px;width:8px;background:var(--rail);border:1px solid #553418;box-shadow:0 0 0 1px #e9be7475}
+#realm #ledger .subhead:after{background:linear-gradient(90deg,var(--frame),var(--rule));box-shadow:0 1px #ffdda31c}
+#realm #ledger .subhead b{font-size:17px;letter-spacing:1px;color:var(--edge-ink)}
+#realm #ledger .subhead span{color:var(--mild)}
+#realm #ledger .subhead button,#realm #ledger .resume{color:var(--link)}
+#realm .subhead:has(>span:empty)>span{display:none}
+#realm #ledger .branch{border-color:var(--rule)}
+#realm .nextup,#realm .spectator,#realm #agenda .summon{padding:9px 15px;background:linear-gradient(#160d055e,#140c06a6),var(--control);color:#e3cfaa;border-bottom:1px solid #946c39;box-shadow:inset 0 -3px 4px #150e0c7f}
+#realm #agenda .summon{color:#ffeab5;background:linear-gradient(#8e2d10a4,#7e2110bb),var(--hide);text-shadow:1px 1px #451b07}
+#realm #sections{background:linear-gradient(#0002,#0806059c),var(--strip);border-top:1px solid #39271c;border-bottom:3px ridge #be955a;box-shadow:0 2px 4px #1107055e}
+#realm #sections button{font-size:13px;line-height:1.2;padding:8px 0 9px;gap:4px;letter-spacing:1.5px;color:#e8d7b7;border:1px solid #0e0a05a1;box-shadow:inset 1px 1px #f1c6952e;text-shadow:1px 1px 1px #000}
+#realm #sections .muIcon{width:27px;height:27px}
+#realm #sections button.active,#realm #sections button:hover{color:var(--warm);border-color:#f7da8f8c;background:var(--on);box-shadow:inset 0 -3px #d3a454,inset 0 3px 8px #1006098a}
+#realm #ledger .census{display:flex;align-items:center;gap:7px;color:var(--label);font-size:13px}
+/* 按钮有凸起斜面、凹槽和内高光，按下时反转阴影。主操作使用红漆嵌金，
+   所有阶段沿用同一位置与动作，避免过渡时玩家找不到常用命令。 */
+#realm button:is(.rBtn,.frameBtn,.option,.seat,.reading),#realm #focusTools button.rBtn,#realm #briefcase .frameBtn{
+ background:linear-gradient(180deg,#f4cc8922 0%,#0b090567 20%,#0d070495 95%),var(--control);
+ color:#f9ecd6;border:1px solid var(--frame);border-radius:3px;box-shadow:var(--depth);text-shadow:0 1px 2px #0b0804}
+#realm button.rBtn{font-size:13px;min-height:34px;padding:8px 12px}
+#realm button.rBtn.bare{background:#140e075c;box-shadow:inset 0 2px 5px #0008;border-color:#c99a5550;color:#f4dfb9}
+#realm button:is(.seat,.rBtn,.frameBtn,.reading,.option):not(:disabled):hover,#realm #focusTools .rBtn:hover,#realm button:is(.option,.rBtn,.seat).chosen{
+ background:var(--on);border-color:#e6b767;box-shadow:inset 0 0 0 2px #1a130b7a,inset 0 0 0 3px #d6ac6266,0 0 5px #ecb44033,0 2px 5px #0009;color:#ffecb2}
+#realm button:is(.rBtn,.prime,.frameBtn,.reading,.seat):not(:disabled):active{box-shadow:var(--sink)}
+#realm button:disabled.chosen{opacity:1;filter:none}
+#realm .prime,#realm a.prime{position:relative;color:#ffecb4!important;background:linear-gradient(#e8b65138,#7a1d10a1 33%,#7c130db3 64%,#391008a1),var(--hide);
+ border:2px solid #e2b766;text-shadow:0 1px 1px #361304,0 2px 2px #361304;
+ box-shadow:0 0 0 1px #321506,0 3px 0 #51300e,0 6px 10px #1705027d,inset 0 0 0 2px #451907,inset 0 0 0 3px #ddaf63ad,inset 0 6px 7px #ffca7855,inset 0 -6px 9px #23100096;
+ font:700 20px/1.35 var(--serif);letter-spacing:3px;border-radius:4px;padding:11px 15px}
+#realm .prime:before,#realm .prime:after{content:'';position:absolute;top:50%;width:11px;height:11px;transform:translateY(-50%) rotate(45deg);background:var(--metal);box-shadow:1px 1px 3px #280c04}
+#realm .prime:before{left:15px}#realm .prime:after{right:15px}
+#realm .startbar .frameBtn,#realm .gen .rBtn,#realm #briefcase .frameBtn{background:var(--pin),linear-gradient(#112b2377,#0a1a18a3),var(--weave);color:#f7e1b7;border-color:#b3995f}
+#realm .startbar .frameBtn{min-height:44px}
+#realm .startbar{gap:14px}
+#realm .gen .rBtn{background:linear-gradient(#f2c88a0a,#140a027d),var(--control)}
+#realm input{background:linear-gradient(#0e0a07cc,#15100ab3),var(--hide);box-shadow:var(--sink);border:1px solid var(--frame);color:#ffeabd;letter-spacing:2px;border-radius:2px}
+#realm .gen input{font:18px/1 Georgia,'Microsoft YaHei';letter-spacing:3px;height:42px}
+#realm .setup .gen{gap:9px}
+#realm.planning #dossier{padding-top:clamp(12px,2.15vh,24px);padding-bottom:clamp(12px,2.45vh,30px)}
+#realm .setup{margin:auto 0}
+#realm #ledger .setup .subhead{margin:clamp(14px,2.5vh,27px) 0 12px}
+#realm #ledger .setup .subhead:first-child{margin-top:0}
+#realm #ledger .setup .subhead b{font-size:18px;letter-spacing:2px}
+#realm .setup .seats{gap:clamp(7px,1.15vh,12px) 10px}
+#realm button.seat{position:relative;isolation:isolate;padding:clamp(9px,1.55vh,19px) 10px clamp(9px,1.55vh,19px) 14px;gap:13px;justify-content:flex-start;
+ background:linear-gradient(115deg,#110d0870 30%,#09090476 91%),var(--grain);
+ border:1px solid #967445;box-shadow:0 0 0 1px #1c1009,0 2px 4px #14090494,inset 0 0 0 2px #1d110b9c,inset 0 0 0 3px #b08a4f64,inset 0 0 12px #110c04ad}
+#realm .clan0{--fabric:#135747}#realm .clan1{--fabric:#802816}#realm .clan2{--fabric:#422764}
+#realm .clan3{--fabric:#915420}#realm .clan4{--fabric:#1b446e}#realm .clan5{--fabric:#751d35}
+#realm .seat:before{content:'';z-index:-1;position:absolute;inset:3px;opacity:.86;
+ background:linear-gradient(100deg,#180d093a,var(--fabric) 42%,#180b0555),var(--hide);mix-blend-mode:normal;mask-image:linear-gradient(90deg,#000 0%,#000 30%,#0008 70%,transparent)}
+#realm .seat .arms{width:clamp(38px,5.7vh,58px)}
+#realm .seat strong{font:700 21px/1.2 var(--title);color:#f9e8c8;letter-spacing:3px;text-shadow:0 2px 2px #130803}
+#realm .seat small{color:#d7c6a8;margin-top:3px;font-size:12px}
+#realm button.seat.chosen,#realm button.seat:hover:not(:disabled){background:linear-gradient(130deg,#e4b76052,#daa54c14),var(--hide);border-color:#ffdc85;box-shadow:0 0 0 1px #b28042,0 2px 9px #1708069e,inset 0 0 0 2px #452919,inset 0 0 0 3px #ffe4939c,inset 0 1px 13px #ffd98452}
+#realm .seat.chosen:after,#realm .option.chosen:after{content:'';top:7px;right:7px;border:none;width:8px;height:8px;transform:rotate(45deg);box-shadow:0 0 0 1px #3d1907,0 0 5px #ffe0849c;background:var(--metal)}
+#realm #ledger .heritage{color:#402715;text-shadow:0 1px #fff4ce5c;padding:13px 17px 12px;border:1px solid #a5763c;background:var(--pin),linear-gradient(95deg,#9c652441,transparent 10%,#fce4b224 70%,#78441445),var(--sheet);
+ box-shadow:inset 0 0 9px #78461c77,inset 0 0 1px 2px #fff0b6a1,0 2px 6px #0e08078c;margin:clamp(13px,2.1vh,26px) 0}
+#realm .heritage>div>div{border-bottom:1px solid #60421f69;padding-bottom:7px}
+#realm .heritage small,#realm .heritage b{color:#412b17;display:flex;align-items:center;gap:4px}
+#realm .heritage b{font-size:15px}
+#realm #ledger .heritage p{display:flex;align-items:center;justify-content:space-between;color:#392611;font-size:13px;min-height:0;margin:7px 0 0;font-weight:500}
+.heritage p span{display:flex;align-items:center;gap:5px}
+#realm .heritage small svg.muIcon{width:16px;height:16px}
+/* 滑动面板与议案。仅把说明文字印在纸面上，选项保持较深的底衬。 */
+#realm .gauge{height:8px;border-radius:1px;background:#1c1710;box-shadow:inset 0 2px 3px #140a04,0 1px 0 #f0d1a269;gap:1px;padding:1px}
+#realm .gauge i{background:var(--fill);box-shadow:inset 0 1px #ffea9890}
+#realm .gauge.hurt i{background:linear-gradient(#ffa56b,#af4127)}
+#realm .ratios{height:10px;padding:2px;box-shadow:0 0 0 1px var(--frame)}
+#realm #ledger .counts button{color:var(--label)}
+#realm .counts button:has(.paint) .paint{box-shadow:0 0 0 1px #3d281c}
+#realm .counts button:not(:has(.paint)){color:var(--link)}
+#realm .option,#realm .reading{margin:9px 0}
+#realm .option.illustrated{position:relative;padding-left:57px;padding-right:16px}
+/* 圆章占据第一个子元素。将标题与状态分列，避免“研究中”黏在科技名末尾。 */
+#realm .illustrated>.token+div{display:flex;align-items:baseline;justify-content:space-between;gap:9px}
+#realm .illustrated>.token+div small{flex-shrink:0}
+#realm .illustrated.chosen>.token+div{padding-right:8px}
+#realm .illustrated .token{position:absolute;left:11px;top:13px;display:grid;place-items:center;width:36px;height:36px;
+ background:linear-gradient(#0005,#170e075c),var(--strip);border-radius:50%;border:1px solid #b09664;box-shadow:var(--sink)}
+#realm .illustrated svg.muIcon{width:26px;height:26px}
+#realm .option small,#realm .reading span{color:#d5c6ac}
+#realm #ledger .option p,#realm #insert .option p{color:#e1d4bb}
+#realm #ledger .option.chosen small,#realm #insert .option.chosen small{color:#fde494}
+#realm #ledger .option:disabled:not(.chosen){color:#f9e1be;opacity:.8}
+#realm .treaty,#realm .epoch{padding:11px 13px;border:1px solid var(--rule);background:linear-gradient(#0f0d0a3b,#0f090826);box-shadow:inset 0 1px 7px #13060559,0 1px #ffe3bc25}
+#realm .treaty .arms,#realm .country .arms{width:32px}
+#realm .treaty .country span,#realm .country span{color:var(--mild)}
+#realm .epoch b{color:var(--edge-ink)}
+#realm .epoch small{color:var(--scoring)}
+#realm[data-era="agrarian"] .treaty,#realm[data-era="agrarian"] .epoch{background:#99733519;box-shadow:inset 0 1px 4px #78431e50,0 1px #fff4c050}
+#realm[data-era="agrarian"] #ledger .treaty button.country:hover,#realm[data-era="agrarian"] #ledger .counts button:hover{color:#70441a;filter:none}
+#realm #briefcase,#realm #courier{background:linear-gradient(165deg,#0c08055c,#0c0704be),var(--inlay);border:2px solid #c7a26a;color:#f9e6c3;box-shadow:0 0 0 2px #241c0f,0 0 0 3px #c8a875,inset 0 0 0 4px #28160393,inset 0 0 0 5px #f3d09347,0 15px 40px #000c}
+#realm #briefcase{width:min(510px,94vw);scrollbar-color:#8d6630 #20160e}
+#realm #briefcase::backdrop{background:#0a0a08b0;backdrop-filter:blur(2px)}
+#realm #briefcase[data-sheet="event"] #insert:before,#realm #briefcase[data-sheet="finish"] #insert:before{
+ content:'';display:block;height:clamp(72px,16vh,154px);margin:-20px -23px 16px;box-shadow:inset 0 0 10px #1c0c06a1,0 4px 7px #07040088}
+#realm #insert p,#realm #insert small,#realm #insert .subhead span{color:#e3d4b9}
+#realm #insert .folio{border-color:#e5be795c}
+#realm #insert .folio h2{font:700 23px var(--title)}
+#realm #insert .closeSheet{background:#11090482;border:1px solid var(--frame);color:var(--warm)}
+#realm #insert .subhead:after{background:linear-gradient(90deg,#d1ae7094,transparent)}
+#realm #insert .subhead b{color:var(--warm)}
+#realm #courier .comTitle,#realm #chatLocation{color:var(--warm)}
+#realm #courier .postcard{background:linear-gradient(#ffe6a822,#ffb44d29),var(--control);border-left:2px solid var(--frame);box-shadow:var(--depth)}
+#realm #courier #mailbox{background:#05040352;color:#ddcdb3}
+#realm #courier #mailbox p{color:#f6ebd5}
+#realm #courier #recipients{color:#d6bf99}
+#realm #courier .postcard span{color:#eee1cd}
+#realm #courier #compose{padding-top:6px}
+/* 窄屏优先保留相同的按键位置。缩短画幅后仍只取所在时代的横幅。 */
+/* 有存档时为继续按钮留出一行，让常见笔记本分辨率能直接进入上局。 */
+@media(min-width:736px) and (min-height:821px) and (max-height:990px){
+ #realm.planning #panorama{height:clamp(118px,calc(30vh - 130px),164px)}
+ #realm button.seat{padding-block:clamp(9px,calc(3vh - 16px),14px)}
+ #realm #ledger .setup .subhead{margin:15px 0 9px}
+ #realm #ledger .heritage{margin:14px 0;padding-block:10px}
+ #realm .startbar{gap:10px}
+ #realm .setup .resume{padding:5px}
+ #realm.planning #dossier{padding-block:14px}
+}
+@media(max-height:820px){
+ #realm{--band:58px;--foot:52px}
+ #realm #panorama{height:92px;padding:0 16px 11px}
+ #realm.planning #panorama{height:112px}
+ #realm .setup .seats{gap:8px}
+ #realm #ledger .setup .subhead{margin:14px 0 10px}
+ #realm.planning #dossier{padding:12px 16px 15px}
+ #realm .seat .arms{width:42px}
+ #realm button.seat{padding:9px 10px 9px 13px;gap:11px}
+ #realm .seat strong{font-size:20px}
+ #realm .seat small{margin-top:2px}
+ #realm #ledger .heritage{margin:13px 0;padding:10px 16px}
+ #realm .startbar{gap:10px}
+ #realm .startbar .prime{min-height:46px;padding:9px}
+ #realm .startbar .frameBtn{min-height:38px;padding:8px}
+ #realm #guide #muDock{width:42px}
+ #realm .muSeal{width:40px}
+ #realm #sections button{padding:7px 0}
+ #realm #ledger .subhead{margin:13px 0 8px}
+ #realm .nextup,#realm #agenda .summon{padding:8px 14px}
+ #realm #ledger .reading{margin:6px 0}
+ #realm .identity .arms{width:43px}
+}
+@media(max-height:735px){
+ #realm.planning #panorama{height:98px}
+ #realm .seat .arms{width:38px}
+ #realm button.seat{padding:7px 9px 7px 13px}
+ #realm .setup .gen>*{height:37px}
+ #realm #ledger .heritage{margin:10px 0;padding:8px 16px}
+ #realm #ledger .setup .subhead{margin:11px 0 7px}
+ #realm #sections button{flex-direction:row}
+ #realm #sections .muIcon{width:23px;height:23px}
+ #realm #ledger .heritage p{margin-top:5px}
+ #realm.planning #dossier{padding:11px 15px}
+ #realm .setup .resume{padding:4px}
+}
+@media(max-width:1180px){
+ #realm{grid-template-columns:minmax(0,1fr) 355px}
+ #realm .metric{grid-template-columns:24px 1fr;gap:2px 5px}
+ #realm .metric svg.muIcon{width:24px;height:24px}
+ #realm #resources{gap:14px}
+ #realm .seat strong{font-size:18px}
+ #realm .seat small{font-size:11px}
+ #realm button.seat{gap:10px;padding-left:12px}
+ #realm .seat .arms{width:39px}
+ #realm .muBrand{font-size:22px;gap:9px}
+ #realm .muSeal{width:36px}
+ #realm .rBtn{padding:7px 9px}
+ #realm #headband{gap:13px}
+ #realm #coordinate{padding:10px 14px;gap:8px}
+ #realm #layers button{padding:6px 8px;gap:5px}
+ #realm .metric b{font-size:14px}
+ #realm #layers kbd{display:none}
+}
+@media(max-width:1050px){
+ #realm{grid-template-columns:minmax(0,1fr) 334px}
+ #realm #resources{gap:12px}
+ #realm .metric{grid-template-columns:1fr}
+ #realm .banner .arms{width:30px}
+ #realm .muSeal,#realm .metric svg.muIcon{display:none}
+ #realm #dossier,#realm.planning #dossier{padding-left:12px;padding-right:12px}
+ #realm .seat .arms{width:34px}
+ #realm .seat strong{font-size:18px}
+ #realm #coordinate .locationKey{font-size:12px}
+ #realm .seat small{font-size:11px}
+ #realm .heritage b{font-size:14px}
+ #realm #coordinate b{font-size:16px}
+ #realm #focusTools button.rBtn{min-height:40px}
+ #realm #sections button{padding:8px 0}
+ #realm #ledger .setup .subhead{gap:7px}
+ #realm #ledger .heritage{padding-left:12px;padding-right:12px}
+ #realm .heritage small svg.muIcon{display:none}
+}
+@media(max-width:860px){
+ #realm #layers svg.muIcon,#realm .banner .arms{display:none}
+ #realm #resources .metric:nth-child(5){display:none}
+ #realm .rBtn.bare svg.muIcon{display:none}
+ #realm #headband{padding-left:14px;padding-right:14px}
+ #realm #layers button{padding:6px}
+ #realm #resources{gap:8px}
+ #realm .banner{font-size:15px}
+ #realm #coordinate .rBtn{padding:4px 8px;min-height:27px}
+ #realm #controls .timer{font-size:15px;margin:0;padding:6px}
+ #realm .option.illustrated{padding-left:52px}
+ #realm #controls .rBtn{padding:6px 8px}
+ #realm .setup .seats{gap:7px}
+}
+@media(max-width:735px){
+ #realm{grid-template-columns:100%;grid-template-rows:70px minmax(190px,39%) minmax(0,1fr) 43px}
+ #realm.planning{grid-template-rows:48px minmax(218px,40%) minmax(0,1fr) 43px}
+ #realm #resources .metric,#realm #resources .metric:nth-child(5){display:flex;gap:3px}
+ #realm .metric b{font:600 12px/1 Georgia}
+ #realm #headband{row-gap:2px;padding-bottom:3px}
+ #realm #controls .rBtn{padding:4px 7px;min-height:28px;font-size:12px}
+ #realm #controls svg.muIcon,#realm #layers svg.muIcon,#realm #coordinate svg.muIcon{display:none}
+ #realm #controls .timer{padding:4px 5px}
+ #realm .muBrand{font-size:19px;gap:7px}
+ #realm .muBrand .muSeal{display:inline-grid;width:29px}
+ #realm .muSeal:before{inset:4px}
+ #realm .muSeal:after{width:9px;height:13px}
+ #realm #adviser{padding:2px 13px 0}
+ #realm #guide #muDock{width:36px}
+ #realm #guide b{font-size:14px}
+ #realm #guide #prompt{font-size:12px}
+ #realm .chartFrame i{width:25px;height:25px}
+ #realm #layers{padding:3px}
+ #realm #layers button{padding:5px 6px;font-size:12px}
+ #realm #focusTools button.rBtn{min-height:33px;min-width:28px;padding:4px}
+ #realm #focusTools button .muIcon{width:19px;height:19px}
+ #realm #coordinate{padding:7px 10px;gap:5px;background:linear-gradient(145deg,#120b07aa,#0a070590),var(--control)}
+ #realm #coordinate .locationKey{font-size:11px}
+ #realm #coordinate b{font-size:14px}
+ #realm #coordinate .rBtn{min-height:28px;padding:4px 6px;font-size:11px}
+ #realm #ledger{padding:0 5px}
+ #realm #ledger:before,#realm #ledger:after{width:5px}
+ #realm #panorama,#realm.planning #panorama{height:65px;padding:0 11px 7px}
+ #realm #panorama .chronicle h2,#realm #panorama .identity h2{font-size:21px}
+ #realm #panorama .chronicle span,#realm #panorama .identity p{font-size:11px;line-height:1.1;margin:3px 0}
+ #realm #panorama .arms{width:37px}
+ #realm #panorama:before,#realm #panorama:after{width:18px;height:18px}
+ #realm #sections .muIcon{width:18px;height:18px}
+ #realm #sections button{padding:6px 0;gap:3px;letter-spacing:0}
+ #realm #agenda .summon,#realm #agenda .nextup{padding:6px 10px;font-size:12px}
+ #realm #dossier,#realm.planning #dossier{padding:9px 10px 15px}
+ #realm .setup .gen>*{height:33px;min-height:33px;padding:5px 9px}
+ #realm .gen input{font-size:16px}
+ #realm #ledger .setup .subhead{margin:9px 0 6px;min-height:16px}
+ #realm #ledger .setup .subhead:first-child{display:none}
+ #realm #ledger .setup .subhead b{font-size:15px}
+ #realm button.seat{gap:7px;justify-content:center;padding:6px 4px}
+ #realm .seat .arms{display:block;width:31px}
+ #realm .seat strong{font-size:16px;letter-spacing:1px}
+ #realm .seat small{font-size:10px}
+ #realm .seat.chosen:after{width:5px;height:5px;top:5px;right:5px}
+ #realm #ledger .heritage{padding:7px 13px;margin:9px 0}
+ #realm #ledger .heritage p{font-size:12px;margin-top:3px}
+ #realm .heritage>div>div{padding-bottom:3px}
+ #realm .heritage p .muIcon{height:17px;width:17px}
+ #realm .startbar{gap:7px}
+ #realm .startbar .prime,#realm .startbar .frameBtn{min-height:39px;font-size:14px;letter-spacing:0;padding:6px 7px}
+ #realm .startbar .prime:before,#realm .startbar .prime:after{display:none}
+ #realm .setup .resume{min-height:25px;padding-block:3px}
+ #realm #briefcase[data-sheet] #insert:before{margin:-9px -9px 12px}
+ #realm #insert{padding:14px}
+ #realm #insert .folio h2{font-size:19px}
+}
+@media(max-width:390px){
+ #realm #focusTools .chatKey svg.muIcon,#realm #layers svg.muIcon{display:none}
+ #realm #focusTools .chatKey{font-size:11px}
+ #realm #ledger .seat .arms{width:26px}
+ #realm #ledger button.seat{gap:4px}
+ #realm #controls{gap:4px}
+ #realm #headband{padding-left:12px;padding-right:12px;gap:3px}
+ #realm .muBrand .muSeal{display:none}
+}
+@media(max-height:670px) and (min-width:736px){
+ #realm.planning #panorama{height:82px}
+ #realm #panorama{height:71px}
+ #realm .setup .gen>*{height:33px}
+ #realm #ledger .heritage{padding-block:6px}
+ #realm .startbar .prime{min-height:39px;padding:6px}
+ #realm .startbar .frameBtn{min-height:35px;padding:6px}
+}
+@media(min-width:736px) and (min-height:736px) and (max-height:820px){
+ #realm .setup:has(.resume) .seats{gap:7px}
+ #realm .setup:has(.resume) .seat{padding-block:7px}
+ #realm .setup .resume{padding-block:4px}
+}
+@media(min-width:736px) and (max-height:693px){
+ #realm .startbar{grid-template-columns:1.16fr 1fr;gap:6px}
+ #realm .startbar .prime,#realm .startbar .frameBtn{font-size:14px;min-height:37px;letter-spacing:0;padding:6px 2px}
+ #realm .startbar .prime:before,#realm .startbar .prime:after{display:none}
+ #realm .setup .resume{grid-column:1/-1}
+}
+@media(max-width:735px) and (max-height:865px){
+ /* 将大地图可变部分让给选席页，实际开局立即恢复地图高度。 */
+ #realm.planning{grid-template-rows:48px clamp(194px,calc(100dvh - 521px),39%) minmax(0,1fr) 43px}
+ #realm.planning #panorama{height:60px}
+ #realm.planning #dossier{padding-block:8px}
+}
+@media(max-width:735px) and (max-height:865px){
+ /* 选席页南端的营地常与地名牌重合。压成一行后仍能直接点经纬度复制，
+    进入对局则恢复含归属信息的双行地名牌。 */
+ #realm.planning:has(.setup):not(:has(.resume)){grid-template-rows:48px clamp(202px,calc(100dvh - 480px),40%) minmax(0,1fr) 43px}
+ #realm.planning #coordinate{left:50%;bottom:3px;transform:translateX(-50%);max-width:calc(100% - 12px);width:max-content;gap:9px;padding:3px 7px}
+ #realm.planning #coordinate>div:first-child{display:flex;align-items:center;gap:9px}
+ #realm.planning #coordinate small{display:none}
+ #realm.planning #coordinate b{font-size:13px}
+ #realm.planning #coordinate .locationKey{letter-spacing:0}
+ #realm.planning #coordinate .rBtn{min-height:23px;padding:2px 5px;white-space:nowrap}
+}
+/* 对局中的地图铺满所有网格，案匣和顶底木条仍在各自的格子里叠放。
+   切换显隐只移动叠层，画布、投影中心和指针坐标系都不变化。 */
+#realm[data-hud]{
+ --hud-side:clamp(385px,30vw,492px);
+ --hud-top:var(--band);--hud-bottom:var(--foot);
+ --hud-gap:15px;
+ grid-template-columns:minmax(0,1fr) var(--hud-side);
+}
+#realm[data-hud] #theater{grid-area:1/1/-1/-1}
+#realm[data-hud] #theater:after,#realm[data-hud] .chartFrame{display:none}
+#realm[data-hud] #adviser{z-index:2}
+#realm[data-hud] #layers,#realm[data-hud] #focusTools{top:calc(var(--hud-top) + var(--hud-gap))}
+#realm[data-hud] #focusTools{right:calc(var(--hud-side) + var(--edge))}
+#realm[data-hud] #focusTools button.hideHud{font-size:13px;white-space:nowrap;color:var(--warm)}
+#realm[data-hud] #coordinate{bottom:calc(var(--hud-bottom) + var(--hud-gap));max-width:calc(100% - var(--hud-side) - 2 * var(--edge))}
+#realm[data-hud] #engagement:not(:empty){right:calc(var(--hud-side) + var(--edge));bottom:calc(var(--hud-bottom) + var(--hud-gap))}
+#realm[data-hud] #alarm,#realm[data-hud] #bulletin{left:calc((100% - var(--hud-side)) / 2)}
+#realm[data-hud] #alarm{top:calc(var(--hud-top) + 78px)}
+#realm[data-hud] #bulletin{bottom:calc(var(--hud-bottom) + 121px)}
+#realm[data-hud] #courier{
+ top:calc(var(--hud-top) + 77px);right:calc(var(--hud-side) + var(--edge));
+ max-height:calc(100% - var(--hud-top) - var(--hud-bottom) - 90px)
+}
+/* 保留提示框原有的居中 transform，另用独立的 translate 控制收放。
+   visibility 配合 inert 确保隐藏的按钮既不拦截点击，也不接受键盘焦点。 */
+#realm[data-hud] :is(#headband,#adviser,#ledger,#layers,#focusTools,#coordinate,#engagement,#alarm,#bulletin,#hoverTip){
+ transition:opacity .18s ease,translate .22s ease-out,visibility 0s;
+}
+#realm[data-hud="hidden"] :is(#headband,#adviser,#ledger,#layers,#focusTools,#coordinate,#engagement,#alarm,#bulletin,#hoverTip){
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .17s ease,translate .2s ease-in,visibility 0s linear .2s;
+}
+#realm[data-hud="hidden"] #alarm button{pointer-events:none}
+#realm[data-hud="hidden"] :is(#headband,#layers,#focusTools){translate:0 -16px}
+#realm[data-hud="hidden"] #ledger{translate:22px 0}
+#realm[data-hud="hidden"] :is(#adviser,#coordinate){translate:0 16px}
+#realm[data-hud].hudBoot :is(#headband,#adviser,#ledger,#layers,#focusTools,#coordinate,#engagement,#alarm,#bulletin,#hoverTip){
+ transition:none;
+}
+@media(prefers-reduced-motion:reduce){
+ #realm[data-hud] :is(#headband,#adviser,#ledger,#layers,#focusTools,#coordinate,#engagement,#alarm,#bulletin,#hoverTip){transition:none}
+}
+@media(max-width:1180px){
+ #realm[data-hud]{--hud-side:355px}
+ #realm[data-hud] #engagement:not(:empty){top:calc(var(--hud-top) + 81px);bottom:auto}
+}
+@media(max-width:1050px){
+ #realm[data-hud]{--hud-side:334px}
+ #realm[data-hud] #focusTools button.hideHud{padding:6px}
+}
+@media(min-width:736px) and (max-width:864px){
+ #realm[data-hud] #focusTools{gap:4px}
+ #realm[data-hud] #focusTools button.rBtn{min-width:30px;font-size:0;padding:4px}
+ #realm[data-hud] #focusTools button.chatKey svg.muIcon{display:block}
+ #realm[data-hud] #focusTools button.hideHud{font-size:12px}
+ #realm[data-hud] #layers button{font-size:12px;padding:7px 6px}
+ #realm[data-hud] #layers svg.muIcon{display:none}
+}
+@media(max-width:735px){
+ /* 竖屏案匣压在地图下部，留出屏幕中心作为手势区。 */
+ #realm[data-hud]{
+  --hud-side:0px;--hud-top:70px;--hud-bottom:clamp(240px,38dvh,410px);--hud-gap:7px;
+  grid-template-columns:100%;
+  grid-template-rows:var(--hud-top) minmax(0,1fr) calc(var(--hud-bottom) - 43px) 43px;
+ }
+ #realm[data-hud="hidden"] #ledger{translate:0 20px}
+ #realm[data-hud] #focusTools{gap:4px}
+ #realm[data-hud] #focusTools button.hideHud{padding:4px 7px;font-size:12px}
+ #realm[data-hud] #engagement:not(:empty){left:50%;right:auto;top:calc(var(--hud-top) + 53px);transform:translateX(-50%)}
+ #realm[data-hud] #alarm{top:calc(var(--hud-top) + 53px)}
+ #realm[data-hud] #bulletin{bottom:calc(var(--hud-bottom) + 78px);width:max-content;max-width:94%;padding:8px 14px}
+ #realm[data-hud] #courier{
+  inset:calc(var(--hud-top) + 49px) 7px calc(var(--hud-bottom) + 6px) 7px;
+  width:auto;max-height:none;
+ }
+}
+@media(max-width:735px) and (max-height:780px){
+ #realm[data-hud] #panorama{display:none}
+}
+@media(max-width:360px){
+ #realm[data-hud] #layers button{padding:6px 4px}
+ #realm[data-hud] #focusTools button.rBtn{font-size:0;min-width:26px;padding:3px}
+ #realm[data-hud] #focusTools button.chatKey svg.muIcon{display:block}
+ #realm[data-hud] #focusTools button.hideHud{font-size:12px}
+}
+@media(max-width:735px) and (max-height:555px){
+ /* 横握小屏或键盘挤压视口时，输入区和消息记录优先占用可用高度。 */
+ #realm[data-hud]{--hud-bottom:46dvh}
+ #realm[data-hud] #engagement:not(:empty){display:none}
+ #realm[data-hud] #coordinate{padding:3px 7px}
+ #realm[data-hud] #coordinate .locationKey{display:none}
+ #realm[data-hud]:has(#courier:not([hidden])) #ledger{visibility:hidden}
+ #realm[data-hud] #courier{bottom:47px}
+}
+@media(min-width:585px) and (max-width:735px) and (max-height:555px){
+ /* 小屏横握时把案匣移到右侧，避免底部案匣只剩一行可阅读内容。 */
+ #realm[data-hud]{
+  --hud-side:47vw;--hud-bottom:43px;
+  grid-template-columns:minmax(0,1fr) var(--hud-side);
+  grid-template-rows:var(--hud-top) minmax(0,1fr) var(--hud-bottom);
+  grid-template-areas:"title title" "globe desk" "tips desk";
+ }
+ #realm[data-hud] #layers button{padding:6px 4px}
+ #realm[data-hud] #focusTools button.rBtn{font-size:0;min-width:26px;padding:3px}
+ #realm[data-hud] #focusTools button.hideHud{font-size:12px}
+ #realm[data-hud] #focusTools button.chatKey svg.muIcon{display:block}
+ #realm[data-hud] #coordinate .locationKey{display:flex}
+ #realm[data-hud] #bulletin{max-width:calc(100% - var(--hud-side) - 16px)}
+}

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102522">
+<title>穆大陆 · 国家意志　即时战略</title>
+<link rel="stylesheet" href="campaign.css">
+<link rel="stylesheet" href="regalia.css">
+<link rel="stylesheet" href="departments.css">
+<link rel="stylesheet" href="navigation.css">
+</head>
+<body>
+<main id="realm" data-era="origin" aria-label="穆大陆国家意志">
+ <header id="headband">
+  <button data-g="menu" class="muBrand"><span class="muSeal" aria-hidden="true"></span><span>穆大陆</span></button>
+  <div id="resources"></div>
+  <div id="controls"></div>
+ </header>
+ <section id="ministries" aria-label="政务部门">
+  <button id="expand" data-g="expand" title="展开或收回政务栏 · Tab" aria-label="展开或收回政务栏" aria-controls="ledger"><i></i><span>政务</span></button>
+  <nav id="sections" aria-label="部门"></nav>
+ </section>
+ <div id="agenda" aria-live="polite"></div>
+ <button id="restoreMap" data-g="expand" aria-label="恢复界面" title="恢复界面 · Tab">›</button>
+ <div id="broadcast" popover="manual" role="status" hidden></div>
+ <section id="theater">
+  <div class="chartFrame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <canvas id="atlas" aria-label="世界与国家地图"></canvas>
+  <canvas id="district" hidden aria-label="详细地图，点选个人跟随"></canvas>
+  <canvas id="flyover" hidden aria-hidden="true"></canvas>
+  <div id="scaleTools" aria-label="镜头缩放">
+   <button data-g="zoom:-1" title="缩小 · −" aria-label="缩小">−</button>
+   <div id="lens"><span id="scaleName"></span><i><em></em></i></div>
+   <button data-g="zoom:1" title="放大 · +" aria-label="放大">＋</button>
+  </div>
+  <div id="layers"></div><div id="focusTools"></div>
+  <div id="coordinate"></div><div id="hoverTip" hidden></div>
+  <div id="engagement"></div>
+  <section id="courier" hidden aria-label="同盟频道">
+   <div class="comTitle"><strong>同盟频道</strong><button data-g="allies">管理盟约</button><button data-g="chat" aria-label="关闭同盟频道">×</button></div>
+   <div id="recipients"></div>
+   <div id="mailbox" role="log" aria-live="polite"></div>
+   <div id="chatLocation"></div>
+   <form id="compose" autocomplete="off">
+    <input id="letter" maxlength="160" aria-label="给盟友的消息" placeholder="输入消息，回车发送">
+    <button type="submit" class="rBtn" id="sendLetter">发送</button>
+   </form>
+  </section>
+  <div id="alarm"></div><div id="bulletin" role="status"></div>
+ </section>
+ <section id="ledger" aria-label="国家面板">
+  <div id="panorama"></div>
+  <div id="drawerTools"><button data-g="pinDrawer" aria-pressed="false" title="固定面板">固定</button><button data-g="collapse" title="收回政务栏 · Tab" aria-label="收回政务栏">‹</button></div>
+  <div id="dossier"></div>
+ </section>
+ <footer id="adviser">
+  <button data-g="help" id="guide"><span id="muDock"></span><b>弥光</b><span id="prompt"></span></button>
+  <div id="trail"></div>
+ </footer>
+ <dialog id="briefcase"><div id="insert"></div></dialog>
+</main>
+<main id="home" hidden>
+  <canvas id="scene" aria-hidden="true"></canvas><div class="shade"></div><div id="sparks"></div>
+  <div class="insignia"><span class="crest"></span>雾境战旗<span class="sep"></span>单人即时战略</div>
+  <section id="hostess">
+    <div id="showcase" class="model"></div>
+    <button class="signature" data-do="rules"><span>弥光</span>前文明战术终端　·　玩法指引  ›</button>
+    <small>拖动旋转　双击复位</small>
+  </section>
+  <section id="welcome">
+    <div class="eyebrow"><i></i> 即 时 战 略 <i></i></div>
+    <h1>穆大陆</h1><div class="subtitle">三 大 战 役</div>
+    <p id="opening">左键选兵，右键下令。<br>按 Q、W、E 在战场上施法。</p>
+    <button class="primary play" data-do="play" id="play">开始战役</button>
+    <div class="choices"><button data-do="chapters">选择战役</button><button data-do="shelf">遗物志</button><button data-do="rules">玩法</button></div>
+  </section>
+  <footer><span id="status"></span><button data-g="realm">返回国家模式</button><button data-do="files">存档管理</button></footer>
+</main>
+<main id="game" hidden>
+  <header id="top">
+    <button data-do="home" id="back"><span class="crest"></span>穆大陆</button>
+    <div id="ch-name"></div><div class="space"></div>
+    <nav id="links"></nav>
+  </header>
+  <div id="board">
+   <section id="left">
+    <div class="mapHeader"><span id="location"></span><small id="maphelp"></small></div>
+    <div class="viewport"><div id="map">
+     <canvas id="land" width="1200" height="840" aria-label="穆大陆河谷战场"></canvas>
+     <canvas id="units" width="1200" height="840" aria-hidden="true"></canvas>
+     <div id="sites"></div><div id="freeze" hidden>已暂停　按空格继续</div><div id="flash" aria-live="polite"></div>
+    </div></div>
+    <div id="console">
+      <button id="coach" data-do="rules" title="查看详细操作">
+        <span class="miniModel" id="pilot"></span>
+        <span class="advice"><span class="guideHead"><b>弥光</b><strong id="hintTitle"></strong><em>玩法 ›</em></span>
+        <span id="adviceText"></span></span>
+      </button>
+      <section id="magic" aria-label="战场魔法">
+        <div class="flow"><b>魔力</b><span class="gemline"><i id="flow"></i></span><span id="mana"></span><small>+3 / 秒</small></div>
+        <div id="spells"></div>
+      </section>
+    </div>
+   </section>
+   <aside>
+     <div id="ribbon"></div>
+     <div id="details"></div>
+     <div id="command">
+      <button class="key" data-do="all" title="选中所有行军部队 (A)">全选 A</button>
+      <button class="key" data-do="stop" title="停止行军 (S)">停止 S</button>
+      <button id="speed" class="key" data-do="speed" title="切换速度 (V)">1×</button>
+      <button id="pause" class="primary" data-do="hold" title="暂停或继续 (空格)">Ⅱ 暂停</button>
+     </div>
+   </aside>
+  </div>
+</main>
+<dialog id="panel"><div id="inside"></div></dialog>
+<script src="terrain.js"></script>
+<script src="chronicle.js"></script>
+<script src="cover.js"></script>
+<script src="avatar.js"></script>
+<script src="magic.js"></script>
+<script src="front.js"></script>
+<script src="final.js"></script>
+<script src="units.js"></script>
+<script src="spellfx.js"></script>
+<script src="hints.js"></script>
+<script src="field.js"></script>
+<script src="game.js"></script>
+<script src="atlas.js"></script>
+<script src="heritage.js"></script>
+<script src="scars.js"></script>
+<script src="nation.js"></script>
+<!-- 建筑与自然物独立放置。四张图集在目录版和单文件版使用相同的画布坐标。 -->
+<img hidden id="lodges" src="lodges.webp" alt="">
+<img hidden id="woodland" src="woodland.webp" alt="">
+<img hidden id="meadow" src="meadow.webp" alt="">
+<img hidden id="quarter" src="quarter.webp" alt="">
+<script src="town.js"></script>
+<script src="ramparts.js"></script>
+<script src="district-motion.js"></script>
+<script src="valley.js"></script>
+<script src="folk.js"></script>
+<script src="living.js"></script>
+<script src="damage.js"></script>
+<script src="rescue.js"></script>
+<script src="battlefield.js"></script>
+<script src="district.js"></script>
+<script src="session.js"></script>
+<script src="insignia.js"></script>
+<script src="chamber.js"></script>
+<script src="annals.js"></script>
+<script src="insights.js"></script>
+<script src="focus.js"></script>
+<script src="council.js"></script>
+</body></html>
