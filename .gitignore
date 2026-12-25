@@ -11,3 +11,7 @@ __pycache__/
 # 临时文件
 *.log
 *.tmp
+
+# 由 node mu-campaign/pack.cjs 生成的独立游戏入口
+/穆大陆三大战役-RTS.html
+/穆大陆三大战役-试玩版.html
